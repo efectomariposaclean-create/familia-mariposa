@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.5.1 */
+/* Familia Mariposa · pantallas · v3.5.2 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -558,6 +558,8 @@ function tabAva() {
 
   h += `<div class="sec-t">Lumi</div>`;
   h += x.lumiActiva ? '<div class="aviso azul"><b>Lumi está despierta</b>Ava ya puede hablar con ella. Aquí abajo podéis leer lo que hablan.</div>' : '<div class="aviso oro"><b>Lumi todavía no puede chatear</b>Pega aquí la clave de IA para despertarla. Mientras tanto, Lumi saluda y anima con frases propias.</div>';
+  if (x.lumiActiva && x.lumiError && x.lumiError.msg) h += `<div class="aviso rojo"><b>Lumi no ha podido contestar (${esc(String(x.lumiError.ts || '').slice(5, 16).replace('T', ' '))})</b>${esc(x.lumiError.msg)}</div>`;
+  if (x.lumiActiva) h += `<button class="btn sec" onclick="probarLumi()">🦋 Probar Lumi ahora</button>`;
   h += `<div class="fila2"><input class="campo" id="clave-ia" type="password" placeholder="${x.lumiActiva ? 'Clave guardada (escribe para cambiarla)' : 'Clave sk-ant-…'}"><button class="btn" style="margin-top:8px" onclick="guardaClave()">Guardar clave</button></div>`;
   h += `<p class="nota" style="margin-top:12px"><b>Voz natural de Lumi</b> ${x.vozNatural ? '· activada ✓' : '· ahora usa la voz del dispositivo'}</p><div class="fila2"><input class="campo" id="clave-voz" type="password" placeholder="${x.vozNatural ? 'Clave de voz guardada' : 'Clave de Google AIza…'}"><button class="btn" style="margin-top:8px" onclick="act('claveVoz',{clave:$('clave-voz').value},'Voz natural activada')">Guardar voz</button></div><button class="btn sec" onclick="S.d.vozNatural=${x.vozNatural ? 'true' : 'false'};hablar('¡Hola, Ava! Soy Lumi. ¿Qué te apetece hacer hoy?')">🔊 Probar la voz de Lumi</button>`;
   if (otras.length) h += '<p class="nota" style="margin-top:12px"><b>Lo que Lumi recuerda de Ava:</b></p><ul class="lista">' + otras.map((m) => `<li><span>${esc(m.texto)}</span><button class="mini gris" data-id="${m.id}" onclick="act('borrarMemoria',{id:this.dataset.id},'Olvidado')">Borrar</button></li>`).join('') + '</ul>';
@@ -589,6 +591,7 @@ function guardaCumple(id) {
   if (!n || !+dd) { toast('Pon nombre y día'); return; }
   cerrarModal(); act('cumple', { id, nombre: n, relacion: $('cu-r').value.trim(), fecha: (a ? a + '-' : '') + mm + '-' + dd }, 'Cumpleaños guardado');
 }
+function probarLumi() { call('probarIA', {}, (r) => { alert(r.ok ? '✅ ' + r.texto : '❌ ' + r.texto); refrescar(); }); }
 function guardaClave() { const c = $('clave-ia').value.trim(); if (!c) return; act('claveIA', { clave: c }, 'Clave guardada: Lumi ya puede hablar'); }
 
 /* ----- MÁS ----- */

@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.6.2 */
+/* Familia Mariposa · pantallas · v3.7 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -426,7 +426,7 @@ function tabCal() {
   dias.forEach((x) => {
     const evs = evDia(x), ts = taDia(x), hs = c.horario.filter((y) => y.fecha === x);
     h += `<div class="semdia ${x === d.fecha ? 'hoy' : ''}"><h4><span>${esc(S.calVista === 'dia' ? 'Agenda' : diaCorto(x))}</span>${S.calVista === 'semana' ? `<button class="mini gris" onclick="calDia('${x}')">Ver día</button>` : ''}</h4>`;
-    if (hs.length) h += '<div class="horas-d">' + hs.map((y) => `<span class="etq gris">${esc(quienTxt(y.quien))}: ${y.estado === 'libra' ? 'libra' : 'trabaja ' + esc(y.horas || '')}</span>`).join('') + '</div>';
+    if (hs.length) h += '<div class="horas-d">' + hs.map((y) => `<span class="etq gris">${esc(quienTxt(y.quien))}: ${y.estado === 'libra' ? 'libra' : y.estado === 'trabaja' ? 'trabaja ' + esc(y.horas || '') + (y.lugar === 'casa' ? ' 🏠' : '') : ''}${y.ocio ? ' · ocio ' + esc(y.ocio) : ''}</span>`).join('') + '</div>';
     if (!evs.length) h += '<div class="nota">Nada en el calendario.</div>';
     evs.forEach((e) => {
       h += `<div class="ev"><span class="hr">${esc(e.inicio || 'Día')}</span><span class="bar" style="background:${colorEv(e)}"></span><div>${esc(e.titulo)}<small>${esc(quienTxt(e.quien))}${e.fin ? ' · hasta ' + esc(e.fin) : ''}${e.origen === 'empresa' ? ' · Efecto Mariposa' : ''}${e.nota && e.origen !== 'empresa' ? ' · ' + esc(e.nota) : ''}</small></div>${e.origen === 'familia' ? `<button class="mas" data-id="${e.id}" onclick="editaEvento(this.dataset.id)" aria-label="Editar">⋯</button>` : ''}</div>`;
@@ -467,24 +467,41 @@ function borraEvento(id) {
   call('borrarEvento', { id, desde: a, hasta: b }, (r) => { S.cal = r; render(); toast('Borrado'); refrescar(true); });
 }
 function tabHorario() {
-  const d = S.d;
-  let h = '<p class="nota">Marca qué días trabajas o libras y tus horas. Con esto la app reparte las tareas a quien está en casa. El domingo por la tarde te avisa si falta algo.</p>';
-  d.semana.forEach((s) => {
+  const d = S.d, esEnrique = d.yo.id === 'enrique';
+  let h = `<p class="nota">Marca tus días y horas; así la app reparte las tareas a quien está en casa. Si trabajas <b>en casa</b>, te puede tocar algo corto (poner o tender una lavadora, recoger ropa…). El <b>ocio</b> (pádel, médico…) también cuenta como ocupado.${esEnrique ? ' Tu trabajo de Efecto Mariposa ya se coge solo de su calendario: aquí solo hace falta si quieres añadir o corregir algo.' : ' El domingo por la tarde la app te recuerda poner la semana siguiente.'}</p>`;
+  const lunes = d.semana.find((x, i) => i > 0 && x.letra === 'L');
+  if (lunes) h += `<button class="btn sec" data-f="${lunes.fecha}" onclick="act('copiarSemana',{desde:this.dataset.f},'Semana copiada: revisa los cambios')">📋 Copiar mis días de esta semana en la que viene</button>`;
+  d.semana.forEach((s, i) => {
+    if (i > 0 && s.letra === 'L') h += '<div class="sec-t">La semana que viene</div>';
     const mi = s[d.yo.id] || {}, su = s[d.otro.id] || {};
-    const suTxt = su.estado ? (su.estado === 'libra' ? 'libra' : 'trabaja ' + (su.horas || '')) : 'sin poner';
-    h += `<div class="dia"><div class="dfila"><span class="dnom">${esc(s.txt)}</span>`;
+    const suTxt = su.estado ? (su.estado === 'libra' ? 'libra' : 'trabaja ' + (su.horas || '') + (su.lugar === 'casa' ? ' (en casa)' : '')) + (su.ocio ? ' · ocio ' + su.ocio : '') : (d.otro.id === 'enrique' ? 'su trabajo sale del calendario de Efecto Mariposa' : 'sin poner');
+    h += `<div class="dia${mi.estado ? '' : ' vacio-d'}"><div class="dfila"><span class="dnom">${esc(s.txt)}</span>`;
     h += `<button class="pill${mi.estado === 'trabaja' ? ' on' : ''}" data-f="${s.fecha}" data-e="trabaja" onclick="setDia(this)">Trabajo</button>`;
-    h += `<button class="pill${mi.estado === 'libra' ? ' on' : ''}" data-f="${s.fecha}" data-e="libra" onclick="setDia(this)">Libro</button></div>`;
+    h += `<button class="pill${mi.estado === 'libra' ? ' on' : ''}" data-f="${s.fecha}" data-e="libra" onclick="setDia(this)">Libro</button>`;
+    if (mi.estado || mi.ocio) h += `<button class="mini gris" data-f="${s.fecha}" onclick="borrarDia(this.dataset.f)" aria-label="Borrar este día">✕</button>`;
+    h += '</div>';
     if (mi.estado === 'trabaja') {
-      h += `<input class="horas" data-f="${s.fecha}" placeholder="Ej. 9:30-13:30 y 17:30-21:30" value="${esc(mi.horas || '')}" onchange="setHoras(this)">`;
-      h += '<div class="dfila">' + [['Mañana y tarde', '9:30-13:30 y 17:30-21:30'], ['Solo mañana', '9:30-13:30'], ['Solo tarde', '17:30-21:30'], ['Todo el día', '9:00-21:00']].map((p) => `<button class="mini gris" data-f="${s.fecha}" data-h="${p[1]}" onclick="act('horario',{fecha:this.dataset.f,horas:this.dataset.h},'Guardado')">${p[0]}</button>`).join('') + '</div>';
+      h += '<div class="dfila">' + (d.yo.rapidos || []).map((p) => `<button class="mini ${mi.horas === p.horas ? '' : 'gris'}" data-f="${s.fecha}" data-h="${esc(p.horas)}" onclick="act('horario',{fecha:this.dataset.f,horas:this.dataset.h},'Guardado')">${esc(p.nombre)}</button>`).join('') + `<span class="continuo">Continuo 8 h desde <input type="time" data-f="${s.fecha}" onchange="continuo(this)"></span></div>`;
+      h += `<input class="horas" data-f="${s.fecha}" placeholder="O escribe las horas: 10:00-14:00 y 16:00-19:00" value="${esc(mi.horas || '')}" onchange="setHoras(this)">`;
+      h += `<div class="dfila"><span class="nota" style="margin:0">¿Dónde?</span><button class="pill${(mi.lugar || 'fuera') === 'fuera' ? ' on' : ''}" data-f="${s.fecha}" data-l="fuera" onclick="setLugar(this)">🏢 Fuera de casa</button><button class="pill${mi.lugar === 'casa' ? ' on' : ''}" data-f="${s.fecha}" data-l="casa" onclick="setLugar(this)">🏠 En casa</button></div>`;
     }
+    h += mi.ocio || S.ocioAbierto === s.fecha
+      ? `<input class="horas" data-f="${s.fecha}" placeholder="Ocio: 19:00-20:30 pádel" value="${esc(mi.ocio || '')}" onchange="setOcio(this)">`
+      : `<button class="mini gris" data-f="${s.fecha}" onclick="S.ocioAbierto=this.dataset.f;render()">+ Ocio (pádel, médico…)</button>`;
     h += `<div class="dotro">${esc(d.otro.nombre)}: ${esc(suTxt)}</div></div>`;
   });
   return h;
 }
 function setDia(b) { act('horario', { fecha: b.dataset.f, estado: b.dataset.e }); }
 function setHoras(i) { act('horario', { fecha: i.dataset.f, horas: i.value }, 'Guardado'); }
+function setLugar(b) { act('horario', { fecha: b.dataset.f, lugar: b.dataset.l }, b.dataset.l === 'casa' ? 'En casa: te pueden tocar cosas cortas' : 'Fuera de casa'); }
+function setOcio(i) { S.ocioAbierto = null; act('horario', { fecha: i.dataset.f, ocio: i.value.trim() }, 'Ocio guardado'); }
+function borrarDia(f) { preguntar('¿Borrar este día?', 'Se quita lo que pusiste (trabajo, libranza y ocio) y queda sin poner.', 'Borrar', () => act('horario', { fecha: f, borrar: true }, 'Borrado')); }
+function continuo(i) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(i.value); if (!m) return;
+  const ini = +m[1] * 60 + +m[2], fin = ini + 8 * 60, f2 = (x) => `${Math.floor(x / 60) % 24}:${String(x % 60).padStart(2, '0')}`;
+  act('horario', { fecha: i.dataset.f, horas: `${f2(ini)}-${f2(fin)}` }, 'Continuo de 8 horas guardado');
+}
 
 /* ----- CARTAS ----- */
 function tabCartas() {
@@ -795,9 +812,25 @@ function perfil() {
   COLORES.forEach((c) => { h += `<button class="${c === yo.color ? 'on' : ''}" style="background:${c}" data-c="${c}" onclick="cerrarModal();act('color',{color:this.dataset.c},'Color cambiado')" aria-label="Color ${c}"></button>`; });
   h += '</div><div class="sec-t">Cambiar mi PIN</div><div class="fila2"><input class="campo" id="pa" type="password" inputmode="numeric" maxlength="4" placeholder="PIN actual"><input class="campo" id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN nuevo"></div><button class="btn" onclick="cambiaPin()">Guardar PIN</button>';
   h += `<button class="btn sec" onclick="modal(tabReglas()+'<button class=&quot;btn&quot; onclick=&quot;cerrarModal()&quot;>Cerrar</button>')">Cómo se juega</button>`;
+  h += `<div class="sec-t">Pruebas y empezar de verdad</div><button class="btn sec" onclick="cerrarModal();preguntar('¿Monedas de prueba?','Se dan 100 monedas a cada uno y 20 estrellas a Ava para probar cartas, rasca y gana, canjes y juegos. Cuando empecéis de verdad, se borran.','Dar monedas de prueba',()=>act('prueba',{},'¡+100 monedas para probar!',()=>{sonido('premio');confeti()}))">🧪 Dar 100 monedas de prueba a cada uno</button><button class="btn sec" onclick="formReiniciar()">🚀 Empezar de verdad (poner todo a cero)</button>`;
   h += '<button class="btn sec" onclick="salir()">Cambiar de usuario</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
   h += `<p class="nota" style="text-align:center;margin-top:10px">Familia Mariposa · versión ${esc(S.d.version || '')}</p>`;
   modal(h);
+}
+function formReiniciar() {
+  modal(`<h3>Empezar de verdad</h3><p class="nota">Se borran las monedas, estrellas, cartas jugadas, tareas hechas y la caja (se vuelve a poner la aportación de este mes). Las tareas, cartas, tienda, calendario y ajustes se quedan como están.</p>
+  <label class="chk"><input type="checkbox" id="rz-ava" checked> Borrar también lo de Ava de prueba (fichas, chat con Lumi, dibujos, mensajes)</label>
+  <label class="chk"><input type="checkbox" id="rz-din" checked> Borrar los gastos e ingresos de prueba (los objetivos de ahorro se quedan)</label>
+  <label class="chk"><input type="checkbox" id="rz-not"> Borrar notas y chat de pareja</label>
+  <label class="chk"><input type="checkbox" id="rz-hor"> Borrar los horarios puestos</label>
+  <label class="lab">Monedas para empezar cada uno</label><input class="campo" id="rz-m" type="number" min="0" value="0">
+  <label class="lab">Escribe EMPEZAR para confirmar</label><input class="campo" id="rz-c" placeholder="EMPEZAR" autocapitalize="characters">
+  <button class="btn" onclick="reiniciarYa()">Poner a cero y empezar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function reiniciarYa() {
+  const p = { confirmar: $('rz-c').value.trim(), ava: $('rz-ava').checked, dinero: $('rz-din').checked, notas: $('rz-not').checked, horario: $('rz-hor').checked, monedas: Number($('rz-m').value) || 0 };
+  if (p.confirmar.toUpperCase() !== 'EMPEZAR') { toast('Escribe EMPEZAR para confirmar'); return; }
+  cerrarModal(); act('reiniciar', p, '¡Todo a cero! Empezamos de verdad', () => { sonido('premio'); confeti(80); });
 }
 function cambiaPin() {
   const a = $('pa').value, n = $('pn').value;

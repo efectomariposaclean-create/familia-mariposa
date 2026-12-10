@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.0.0 */
+/* Familia Mariposa · pantallas · v3.1.0 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -114,6 +114,8 @@ function hablar(t) {
       u.rate = exclama ? 1.04 : 0.98;
       u.pitch = exclama ? 1.3 : (pregunta ? 1.22 : 1.14);
       u.volume = 1;
+      u.onstart = () => document.body.classList.add('lumi-habla');
+      u.onend = () => { if (!speechSynthesis.speaking || speechSynthesis.pending === false) setTimeout(() => { if (!speechSynthesis.speaking) document.body.classList.remove('lumi-habla'); }, 120); };
       speechSynthesis.speak(u);
     });
   } catch (e) {}
@@ -645,9 +647,26 @@ const icono = (n) => { n = String(n).toLowerCase(); const x = ICONOS.find((i) =>
 function frase(n) { n = String(n).toLowerCase(); const k = Object.keys(FRASES).find((x) => n.includes(x)) || 'general'; return al(FRASES[k]); }
 const minus = (t) => String(t).charAt(0).toLowerCase() + String(t).slice(1);
 
-// Lumi: mariposa con cara, aletea
+// Lumi: cantante K-pop original con alitas de mariposa; parpadea, saluda y mueve la boca al hablar
 function lumiSvg(size) {
-  return `<svg class="lumi-svg" width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true"><g class="ala-i"><path d="M58 56C40 18 4 14 8 44c2 20 30 24 50 14z" fill="#B99CFF"/><path d="M58 64C44 66 22 76 28 96c6 14 26-4 30-24z" fill="#FFC23D"/></g><g class="ala-d"><path d="M62 56C80 18 116 14 112 44c-2 20-30 24-50 14z" fill="#7BD389"/><path d="M62 64C76 66 98 76 92 96c-6 14-26-4-30-24z" fill="#4D8DF7"/></g><ellipse cx="60" cy="66" rx="9" ry="26" fill="#2A2150"/><circle cx="60" cy="42" r="15" fill="#FFE9B8"/><circle cx="55" cy="40" r="2.4" fill="#2A2150"/><circle cx="65" cy="40" r="2.4" fill="#2A2150"/><path d="M55 47c3 3 7 3 10 0" stroke="#2A2150" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="51" cy="45" r="2.6" fill="#FF9DB5" opacity=".8"/><circle cx="69" cy="45" r="2.6" fill="#FF9DB5" opacity=".8"/><path d="M56 28c-3-8-8-11-12-11M64 28c3-8 8-11 12-11" stroke="#2A2150" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="44" cy="17" r="3.5" fill="#FFC23D"/><circle cx="76" cy="17" r="3.5" fill="#FFC23D"/></svg>`;
+  return `<svg class="lumi-svg" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 120 138" aria-hidden="true">
+  <g class="alas"><path d="M52 92C30 70 6 76 10 96c3 14 28 14 42 2z" fill="#C9B5FF" opacity=".9"/><path d="M68 92c22-22 46-16 42 4-3 14-28 14-42 2z" fill="#9BE3A9" opacity=".9"/></g>
+  <path d="M38 138c0-26 9-40 22-40s22 14 22 40z" fill="#7C5CFF"/>
+  <path d="M60 104l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#FFC23D"/>
+  <g class="brazo"><path d="M80 108c8-4 14-14 16-24" stroke="#FFE0C7" stroke-width="8" stroke-linecap="round" fill="none"/><circle cx="96" cy="82" r="6" fill="#FFE0C7"/></g>
+  <path d="M40 108c-6 6-8 14-8 22" stroke="#FFE0C7" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <rect x="55" y="80" width="10" height="12" rx="4" fill="#FFE0C7"/>
+  <circle cx="34" cy="24" r="13" fill="#FF7AB6"/><circle cx="86" cy="24" r="13" fill="#FF7AB6"/>
+  <path d="M30 56c-2-26 12-38 30-38s32 12 30 38c-2 16-10 26-30 26S32 72 30 56z" fill="#2EC4B6"/>
+  <ellipse cx="60" cy="56" rx="24" ry="26" fill="#FFE0C7"/>
+  <path d="M36 50c4-16 14-22 24-22s20 6 24 22c-8-6-14-8-18-8l-6 6-4-6c-6 0-12 2-20 8z" fill="#2EC4B6"/>
+  <path d="M84 20l2 4 4 .5-3 3 .7 4-3.7-2-3.7 2 .7-4-3-3 4-.5z" fill="#FFC23D"/>
+  <g class="ojos"><ellipse cx="50" cy="58" rx="4" ry="5.2" fill="#2A2150"/><ellipse cx="70" cy="58" rx="4" ry="5.2" fill="#2A2150"/><circle cx="51.5" cy="56" r="1.5" fill="#fff"/><circle cx="71.5" cy="56" r="1.5" fill="#fff"/></g>
+  <circle cx="44" cy="66" r="3.4" fill="#FF9DB5" opacity=".75"/><circle cx="76" cy="66" r="3.4" fill="#FF9DB5" opacity=".75"/>
+  <path class="boca-c" d="M54 69c3 3.5 9 3.5 12 0" stroke="#B0475E" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <ellipse class="boca-a" cx="60" cy="70" rx="4.5" ry="3.5" fill="#B0475E"/>
+  <path d="M36 52c-4 6-4 14 0 18M38 70c6 6 10 7 14 6" stroke="#2A2150" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="53" cy="76" r="2.4" fill="#2A2150"/>
+</svg>`;
 }
 function lumiDice(t, sinVoz) {
   S.lumiTexto = t;
@@ -660,8 +679,14 @@ function saludoLumi(d) {
   const hoyP = (d.proximos || []).filter((p) => p.faltan === 0);
   if (hoyP.length) { const p = hoyP[0]; return p.tipo === 'cumple' ? (p.esAva ? '¡FELIZ CUMPLEAÑOS, AVA! ¡Hoy es tu día!' : `${hola} ¡Hoy es el cumple de ${p.nombre}! No te olvides de felicitarle.`) : `${hola} ¡Hoy es ${p.nombre}!`; }
   const pend = d.tareas.filter((t) => t.estado === 'pendiente');
+  const premio = (d.tienda || []).filter((p) => p.estrellas > d.yo.saldo).sort((a, b) => a.estrellas - b.estrellas)[0];
+  const cerca = (d.proximos || []).find((p) => p.faltan > 0 && p.faltan <= 30 && (p.esAva || /reyes/i.test(p.nombre)));
   if (!d.tareas.length) return `${hola} Hoy no hay misiones. ¿Hacemos una ficha o dibujamos?`;
-  if (!pend.length) return `${hola} ¡Has hecho todas tus misiones! ¿Jugamos a las letras?`;
+  if (!pend.length) {
+    if (premio && premio.estrellas - d.yo.saldo <= 3) return `${hola} ¡Misiones terminadas! Solo te faltan ${premio.estrellas - d.yo.saldo} estrellas para ${minus(premio.nombre)}. ¿Hacemos una ficha?`;
+    if (cerca) return `${hola} ¡Todo hecho! Quedan ${cerca.faltan} días para ${cerca.esAva ? 'tu cumple' : cerca.nombre}. ¿Me cuentas qué te gustaría pedir?`;
+    return `${hola} ¡Has hecho todas tus misiones! ¿Jugamos a las letras?`;
+  }
   return `${hola} Te quedan ${pend.length} ${pend.length === 1 ? 'misión' : 'misiones'}. ¿Empezamos por ${minus(pend[0].nombre)}?`;
 }
 function renderAva() {
@@ -761,26 +786,47 @@ function abrirLumi() {
   sonido('burbuja');
   S.chat = S.chat || [];
   const div = document.createElement('div'); div.className = 'pizarra lumichat';
-  div.innerHTML = `<div class="barra-p"><b style="font-size:22px;flex:1">Hablar con Lumi</b><button class="pbtn" onclick="cerrarLumi()">Salir</button></div>
-  <div class="chat-zona"><div class="chat-lumi">${lumiSvg(140)}</div><div id="chat-msgs" class="chat-msgs"></div></div>
-  <div class="chat-input"><button class="mic" onclick="dictar('chat-t', (t)=>{ enviarLumi(); })" aria-label="Hablar">🎤</button><input id="chat-t" class="campo" placeholder="Escribe aquí…" onkeydown="if(event.key==='Enter')enviarLumi()"><button class="pbtn verde" onclick="enviarLumi()">Enviar</button></div>`;
+  div.innerHTML = `<div class="barra-p"><b style="font-size:22px;flex:1">Hablar con Lumi</b><button class="pbtn" onclick="toggleTeclado()" aria-label="Teclado">⌨️</button><button class="pbtn" onclick="cerrarLumi()">Salir</button></div>
+  <div class="chat-zona"><div class="chat-lumi">${lumiSvg(170)}</div><div class="chat-der"><div id="chat-palabra"></div><div id="chat-msgs" class="chat-msgs"></div></div></div>
+  <div class="chat-voz"><button class="mic grande" onclick="hablarConLumi()" aria-label="Pulsa y habla con Lumi">🎤</button><span id="mic-txt">Pulsa y habla</span></div>
+  <div class="chat-input" id="chat-teclado" style="display:none"><input id="chat-t" class="campo" placeholder="Escribe aquí…" onkeydown="if(event.key==='Enter')enviarLumi()"><button class="pbtn verde" onclick="enviarLumi()">Enviar</button></div>`;
   document.body.appendChild(div);
   pintarChat();
-  if (!S.chat.length) { const t = S.d.lumiActiva ? '¡Hola, Ava! Soy Lumi. Pulsa el micrófono y cuéntame lo que quieras.' : '¡Hola, Ava! Soy Lumi. Todavía estoy aprendiendo a hablar, pero pronto podremos charlar.'; S.chat.push({ q: 'lumi', t }); pintarChat(); hablar(t); }
+  if (!S.chat.length) { const t = S.d.lumiActiva ? '¡Hola, Ava! Soy Lumi. Pulsa el botón rosa y cuéntame lo que quieras.' : '¡Hola, Ava! Soy Lumi. Todavía estoy aprendiendo a hablar, pero pronto podremos charlar.'; S.chat.push({ q: 'lumi', t }); pintarChat(); hablar(t); }
+}
+function toggleTeclado() { const t = $('chat-teclado'); t.style.display = t.style.display === 'none' ? 'flex' : 'none'; }
+function hablarConLumi() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toggleTeclado(); toast('Esta tablet no deja usar el micrófono aquí'); return; }
+  try { speechSynthesis.cancel(); } catch (e) {}
+  const r = new SR(); r.lang = 'es-ES'; r.interimResults = false;
+  const btn = document.querySelector('.mic.grande'); btn.classList.add('escuchando'); $('mic-txt').textContent = 'Te escucho…'; sonido('pop');
+  r.onresult = (e) => { const t = e.results[0][0].transcript; $('chat-t').value = t; enviarLumi(); };
+  r.onerror = () => { $('mic-txt').textContent = 'No te he oído, prueba otra vez'; };
+  r.onend = () => { btn.classList.remove('escuchando'); if ($('mic-txt').textContent === 'Te escucho…') $('mic-txt').textContent = 'Pulsa y habla'; };
+  r.start();
 }
 function pintarChat() {
   const z = $('chat-msgs'); if (!z) return;
-  z.innerHTML = S.chat.slice(-8).map((m) => `<div class="burbuja ${m.q}">${esc(m.t)}</div>`).join('');
+  z.innerHTML = S.chat.slice(-6).map((m) => `<div class="burbuja ${m.q}">${esc(m.t)}</div>`).join('');
   z.scrollTop = z.scrollHeight;
 }
+function mostrarPalabra(p) {
+  const z = $('chat-palabra'); if (!z || !p) return;
+  z.innerHTML = `<div class="palabra-card"><div class="letras">${[...p].map((l, i) => `<span style="animation-delay:${i * .5}s">${esc(l)}</span>`).join('')}</div><button class="pbtn" onclick="deletrear('${esc(p)}')">🔊 Otra vez</button></div>`;
+}
+function deletrear(p) { hablar([...p].map((l) => (LETRAS[l] || l)).join(', ') + '. ' + p + '.'); mostrarPalabra(p); }
 function enviarLumi() {
   const i = $('chat-t'); const t = i.value.trim(); if (!t) return;
   i.value = ''; S.chat.push({ q: 'nina', t }); S.chat.push({ q: 'lumi pensando', t: 'Lumi está pensando…' }); pintarChat();
+  $('mic-txt').textContent = 'Lumi está pensando…';
   call('lumi', { texto: t }, (r) => {
     S.chat = S.chat.filter((m) => m.q !== 'lumi pensando');
-    const resp = r.lumi ? r.lumi.respuesta : '¿Me lo repites, Ava?';
+    const lm = r.lumi || {}, resp = lm.respuesta || '¿Me lo repites, Ava?';
     S.chat.push({ q: 'lumi', t: resp }); pintarChat(); hablar(resp);
-    const lm = r.lumi; delete r.lumi; S.d = r;
+    if (lm.palabra) mostrarPalabra(lm.palabra);
+    $('mic-txt').textContent = 'Pulsa y habla';
+    delete r.lumi; S.d = r;
   }, true);
 }
 function cerrarLumi() { try { speechSynthesis.cancel(); } catch (e) {} const p = document.querySelector('.lumichat'); if (p) p.remove(); render(); }

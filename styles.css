@@ -223,3 +223,22 @@ label.lab{display:block;font-size:13px;font-weight:700;color:#5E5878;margin-top:
 .fin-ficha{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
 .fin-ficha h2{font-size:40px}.fin-ficha p{font-size:20px;margin:0}
 @media(max-width:820px){.botones3 .botonazo{min-height:72px}.opcion{min-width:100px;min-height:100px;font-size:48px}.pregunta .palabra{font-size:48px}.pregunta .palabra.grande{font-size:60px}}
+/* v3.1: Lumi cantante */
+.lumi-svg{animation:flota 3s ease-in-out infinite;overflow:visible}
+.lumi-svg .alas{transform-origin:60px 95px;animation:aleteaI 1.4s ease-in-out infinite}
+.lumi-svg .ojos{transform-origin:60px 58px;animation:parpadeo 4s infinite}
+.lumi-svg .brazo{transform-origin:82px 108px;animation:saluda 2.4s ease-in-out infinite}
+.lumi-svg .boca-a{display:none}
+body.lumi-habla .lumi-svg .boca-c{display:none}
+body.lumi-habla .lumi-svg .boca-a{display:block;transform-origin:60px 70px;animation:habla .22s ease-in-out infinite alternate}
+body.lumi-habla .lumi-svg{animation:flota 1s ease-in-out infinite}
+@keyframes parpadeo{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes saluda{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-14deg)}80%{transform:rotate(8deg)}90%{transform:rotate(-10deg)}}
+@keyframes habla{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
+.chat-der{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.chat-voz{display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 0}
+.chat-voz span{font-size:22px;font-weight:600;color:#2A2150}
+.mic.grande{width:110px;height:110px;font-size:50px}
+.palabra-card{background:#FFF4D6;border-radius:20px;padding:12px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.palabra-card .letras{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+.palabra-card .letras span{font-family:'Lexend','Fredoka',sans-serif;font-size:56px;font-weight:600;color:#7C5CFF;background:#fff;border-radius:14px;min-width:60px;text-align:center;padding:0 8px;animation:salta .5s both}

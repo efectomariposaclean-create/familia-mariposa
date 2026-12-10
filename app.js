@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.9.1 */
+/* Familia Mariposa · pantallas · v3.9.2 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -1099,7 +1099,8 @@ function dictar(campo, alTerminar) {
 /* ---------- chat con Lumi ---------- */
 function abrirLumi() {
   sonido('burbuja');
-  S.chat = S.chat || [];
+  /* Cada vez que entra, conversación nueva */
+  S.lumiSesion = Date.now().toString(36); S.chat = [];
   const div = document.createElement('div'); div.className = 'pizarra lumichat';
   div.innerHTML = `<div class="barra-p"><b style="font-size:22px;flex:1">Hablar con Lumi</b><button class="pbtn" onclick="toggleTeclado()" aria-label="Teclado">⌨️</button><button class="pbtn" onclick="cerrarLumi()">Salir</button></div>
   <div class="chat-zona"><div class="chat-lumi">${lumiSvg(170)}</div><div class="chat-der"><div id="chat-palabra"></div><div id="chat-msgs" class="chat-msgs"></div></div></div>
@@ -1144,7 +1145,7 @@ function enviarLumi() {
   const i = $('chat-t'); const t = i.value.trim(); if (!t) return;
   i.value = ''; S.chat.push({ q: 'nina', t }); S.chat.push({ q: 'lumi pensando', t: 'Lumi está pensando…' }); pintarChat();
   $('mic-txt').textContent = 'Lumi está pensando…';
-  call('lumi', { texto: t }, (r) => {
+  call('lumi', { texto: t, sesion: S.lumiSesion }, (r) => {
     S.chat = S.chat.filter((m) => m.q !== 'lumi pensando');
     const lm = r.lumi || {}, resp = lm.respuesta || '¿Me lo repites, Ava?';
     S.chat.push({ q: 'lumi', t: resp }); pintarChat(); hablar(resp);

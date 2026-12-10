@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.6 */
+/* Familia Mariposa · pantallas · v3.6.1 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -520,7 +520,7 @@ function tabAva() {
   let h = '<div class="cols"><div class="col">';
   const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
   h += `<div class="ahora-card ${activa ? 'on' : ''}"><span class="pulso"></span><div><b>${activa ? 'Ahora mismo: ' + esc(ah.pantalla) : 'Ava no está usando la tablet'}</b><small>${activa ? esc(ah.detalle || '') : (ah ? 'Última vez a las ' + esc(ah.hora) + (ah.pantalla ? ' · ' + esc(ah.pantalla) : '') : 'Todavía sin datos')}</small></div></div>`;
-  h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${d.ava.animo ? ` Hoy se siente: <b>${esc(d.ava.animo)}</b>.` : ''} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).</p>`;
+  h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${d.ava.animo ? ` Hoy se siente: <b>${esc(d.ava.animo)}</b>.` : ''} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).${x.juegos ? ` Juegos hoy: <b>${x.juegos.veces} de ${x.juegos.max}</b> ratos (${x.juegos.precio} ⭐ por ${x.juegos.minutos} min; se cambia en la pestaña Config).` : ''}</p>`;
   const esp = d.avaHoy.filter((t) => t.estado === 'esperando');
   h += '<div class="sec-t">Por revisar</div>';
   h += esp.length ? esp.map((t) => `<div class="tarea"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">Dice que ya está hecha</div></div><button class="mini verde" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:true},'Estrella para Ava',()=>sonido('coin'))">Aprobar</button><button class="mini gris" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:false},'Vuelve a pendiente')">No</button></div>`).join('') : '<div class="vacio">Nada por revisar ahora.</div>';
@@ -871,7 +871,7 @@ function renderAva() {
   });
   if (!d.tareas.length) h += '<div class="panel">¡Hoy no hay misiones!</div>';
   h += '</div></div><div class="alado">';
-  h += `<div class="botones3"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()">${svgIco('M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7v14')}Fichas</button><button class="botonazo" style="background:#E85D9A" onclick="abrirPizarra()">${svgIco('M4 20l4-1 11-11-3-3L5 16zM14 6l3 3')}Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()">${svgIco('M4 5h16v11H9l-5 4z')}Lumi</button></div>`;
+  h += `<div class="botones3 b4"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()">${svgIco('M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7v14')}Fichas</button><button class="botonazo" style="background:#E85D9A" onclick="abrirPizarra()">${svgIco('M4 20l4-1 11-11-3-3L5 16zM14 6l3 3')}Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()">${svgIco('M4 5h16v11H9l-5 4z')}Lumi</button><button class="botonazo" style="background:#FF8A3D" onclick="abrirJuegos()">${svgIco('M6 9h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5 2l-1-1H9l-1 1a3 3 0 0 1-5-2v-3a3 3 0 0 1 3-3zM8 11v3M6.5 12.5h3M15 12h.01M17 14h.01')}Juegos</button></div>`;
   if (d.mensajes && d.mensajes.length) h += '<div class="panel" style="background:#FFF0F6"><h3>Mensaje de ' + esc(d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá') + '</h3><p style="margin:0;font-size:18px">' + esc(d.mensajes[0].texto) + '</p><button class="pbtn" style="margin-top:8px" data-id="' + d.mensajes[0].id + '" onclick="leerMensaje(this.dataset.id)">Escuchar otra vez</button></div>';
   const prox = (d.proximos || []).slice(0, 3);
   if (prox.length) {
@@ -1208,6 +1208,146 @@ function terminarFicha() {
   hablar(f.aciertos >= 4 ? '¡Fenomenal, Ava! Lo has hecho genial. ¡Te has ganado una estrella!' : '¡Muy bien, Ava! Cuanto más practiques, más fácil será. ¡Toma tu estrella!');
   guardarRecientes(f.tipo, f.claves);
   call('fichaHecha', { tipo: f.tipo, aciertos: f.aciertos, total: f.total, segundos: seg, fallos: f.fallos.join(','), detalle: f.detalle.join(';') }, (r) => { S.d = r; }, true);
+}
+
+
+/* ---------- juegos de Ava (cuestan estrellas, duran un rato y tienen un máximo al día) ---------- */
+const JUEGOS = [['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#2EA3A3'], ['topos', 'Topitos', '🐹', '#3FA556']];
+function abrirJuegos() {
+  sonido('burbuja');
+  const div = document.createElement('div'); div.className = 'pizarra juegos'; document.body.appendChild(div);
+  pintarJuegos();
+}
+function juegoQueda() { return S.juegoFin ? Math.max(0, Math.round((S.juegoFin - Date.now()) / 1000)) : 0; }
+function pintarJuegos() {
+  const div = document.querySelector('.juegos'); if (!div) return;
+  const j = S.d.juegos || { precio: 2, minutos: 10, max: 2, veces: 0, quedanSeg: 0 };
+  if (j.quedanSeg > 0 && !S.juegoFin) S.juegoFin = Date.now() + j.quedanSeg * 1000;
+  clearInterval(S.jTimer); S.juego = null;
+  if (juegoQueda() > 0) {
+    div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">Juegos</b><span class="j-tiempo" id="j-tiempo"></span><button class="pbtn" onclick="cerrarJuegos()">Salir</button></div><div class="fgrid juegos-menu">${JUEGOS.map((g) => `<button class="ficha-btn" style="background:${g[3]}" onclick="empezarJuego('${g[0]}')"><span style="font-size:52px">${g[2]}</span>${g[1]}</button>`).join('')}</div>`;
+    S.jTimer = setInterval(relojJuegos, 1000); relojJuegos();
+    avaAhora('Juegos', 'eligiendo juego');
+    hablar('¿A qué jugamos, Ava?');
+    return;
+  }
+  const estrellas = S.d.yo.saldo, quedan = j.max - j.veces;
+  let msg, boton = '';
+  if (quedan <= 0) msg = '¡Hoy ya has jugado mucho! Mañana más juegos.';
+  else if (estrellas < j.precio) msg = `Para jugar necesitas ${j.precio} estrellas y tienes ${estrellas}. ¡Haz una misión o una ficha!`;
+  else { msg = `Jugar ${j.minutos} minutos cuesta ${j.precio} estrellas.`; boton = `<button class="botonazo" style="background:#FF8A3D;max-width:420px" onclick="pagarJuegos()">Usar ${'⭐'.repeat(j.precio)} y jugar</button>`; }
+  div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">Juegos</b><button class="pbtn" onclick="cerrarJuegos()">Salir</button></div><div class="fin-ficha">${lumiSvg(140)}<h2>${msg}</h2><p>Tienes <b>${estrellas}</b> ⭐ · Hoy puedes jugar ${Math.max(0, quedan)} ${quedan === 1 ? 'vez' : 'veces'} más</p>${boton}</div>`;
+  avaAhora('Juegos', 'mirando los juegos');
+  hablar(msg.replace(/⭐/g, ''));
+}
+function pagarJuegos() {
+  call('jugar', {}, (r) => { S.d = r; S.juegoFin = Date.now() + (r.juegos.quedanSeg || 0) * 1000; sonido('premio'); confeti(40); pintarJuegos(); });
+}
+function relojJuegos() {
+  const q = juegoQueda(), el = $('j-tiempo');
+  if (el) el.textContent = `⏳ ${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`;
+  if (q === 60) hablar('Queda un minuto de juegos, Ava.');
+  if (q <= 0) { clearInterval(S.jTimer); S.juego = null; S.juegoFin = 0; finJuegos(); }
+}
+function finJuegos() {
+  const div = document.querySelector('.juegos'); if (!div) return;
+  div.innerHTML = `<div class="fin-ficha">${lumiSvg(150)}<h2>¡Se acabó el rato de juegos!</h2><p>Lo has pasado genial. Ahora a descansar los ojos.</p><button class="botonazo" style="background:#3FA556;max-width:340px" onclick="cerrarJuegos()">Volver</button></div>`;
+  sonido('ok'); hablar('¡Se acabó el rato de juegos, Ava! Ahora a descansar los ojos. ¿Dibujamos o jugamos con papá y mamá?');
+  avaAhora('Juegos', 'se acabó el tiempo');
+}
+function cerrarJuegos() { clearInterval(S.jTimer); clearInterval(S.jLoop); S.juego = null; pararVoz(); const p = document.querySelector('.juegos'); if (p) p.remove(); render(); }
+function cabeceraJuego(nombre, extra) { return `<div class="barra-p"><b style="font-size:22px;flex:1">${nombre}${extra ? ' · ' + extra : ''}</b><span class="j-tiempo" id="j-tiempo"></span><button class="pbtn" onclick="pintarJuegos()">Otros juegos</button></div>`; }
+function empezarJuego(id) {
+  clearInterval(S.jLoop);
+  const g = JUEGOS.find((x) => x[0] === id); avaAhora('Juegos', 'jugando a ' + g[1]);
+  ({ parejas: jParejas, globos: jGlobos, simon: jSimon, topos: jTopos })[id]();
+  relojJuegos();
+}
+/* Parejas: memoria con dibujitos */
+function jParejas(nivel) {
+  nivel = nivel || 1;
+  const n = Math.min(4 + nivel * 2, 10), ems = mezcla(['🐶', '🐱', '🦄', '🐸', '🐼', '🦊', '🐢', '🐙', '🦋', '🍓', '🌈', '⭐', '🍦', '🚀']).slice(0, n / 2);
+  const cartas = mezcla(ems.slice(0, n / 2).concat(ems.slice(0, n / 2)));
+  S.juego = { tipo: 'parejas', nivel, cartas, abiertas: [], hechas: 0, intentos: 0 };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('Parejas', 'nivel ' + nivel) + `<div class="pj-grid c${n > 8 ? 4 : n > 6 ? 4 : 3}">${cartas.map((e, i) => `<button class="pj-carta" data-i="${i}" onclick="pjTocar(this)"><span>${e}</span></button>`).join('')}</div>`;
+  hablar('Busca las parejas iguales.');
+}
+function pjTocar(b) {
+  const j = S.juego; if (!j || j.tipo !== 'parejas' || j.abiertas.length >= 2 || b.classList.contains('abierta')) return;
+  b.classList.add('abierta'); sonido('tap'); j.abiertas.push(b);
+  if (j.abiertas.length < 2) return;
+  j.intentos++;
+  const [a, c] = j.abiertas;
+  if (j.cartas[a.dataset.i] === j.cartas[c.dataset.i]) {
+    setTimeout(() => { a.classList.add('hecha'); c.classList.add('hecha'); j.abiertas = []; j.hechas++; sonido('coin');
+      if (j.hechas === j.cartas.length / 2) { confeti(50); sonido('premio'); hablar(al(['¡Todas las parejas! ¡Qué memoria!', '¡Bravo, Ava! ¡Las has encontrado todas!'])); setTimeout(() => { if (S.juego && S.juego.tipo === 'parejas') jParejas(Math.min(j.nivel + 1, 3)); }, 2600); }
+    }, 350);
+  } else setTimeout(() => { a.classList.remove('abierta'); c.classList.remove('abierta'); j.abiertas = []; }, 900);
+}
+/* Globos: explota los globos antes de que se escapen */
+function jGlobos() {
+  S.juego = { tipo: 'globos', puntos: 0 };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('Globos', '<span id="g-pts">0</span> 🎈') + '<div class="g-cielo" id="g-cielo"></div>';
+  hablar('¡Explota los globos tocándolos!');
+  const cols = ['#FF5D73', '#FFC23D', '#4D8DF7', '#3FA556', '#7C5CFF', '#FF8A3D', '#E85D9A'];
+  S.jLoop = setInterval(() => {
+    const cielo = $('g-cielo'); if (!cielo || !S.juego || S.juego.tipo !== 'globos') { clearInterval(S.jLoop); return; }
+    if (cielo.children.length > 9) return;
+    const g = document.createElement('button'); g.className = 'globo';
+    const dur = Math.max(3.2, 7 - S.juego.puntos / 12);
+    g.style.left = rnd(4, 86) + '%'; g.style.background = al(cols); g.style.animationDuration = dur + 's';
+    if (Math.random() < 0.15) { g.textContent = '⭐'; g.dataset.extra = '1'; }
+    g.onpointerdown = () => { if (g.dataset.pum) return; g.dataset.pum = 1; g.classList.add('pum'); sonido(g.dataset.extra ? 'coin' : 'pop'); S.juego.puntos += g.dataset.extra ? 3 : 1; const pt = $('g-pts'); if (pt) pt.textContent = S.juego.puntos; if (S.juego.puntos % 10 === 0) hablar(al(['¡Muy bien!', '¡Qué rápida!', '¡Sigue así, Ava!'])); setTimeout(() => g.remove(), 250); };
+    g.addEventListener('animationend', () => g.remove());
+    cielo.appendChild(g);
+  }, 750);
+}
+/* Lumi canta: repite la canción de colores (memoria y atención) */
+const SIMON = [['#FF5D73', 392], ['#4D8DF7', 523], ['#FFC23D', 659], ['#3FA556', 784]];
+function jSimon() {
+  S.juego = { tipo: 'simon', seq: [], paso: 0, turno: false, record: 0 };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('Lumi canta', 'ronda <span id="s-ronda">1</span>') + `<div class="s-grid">${SIMON.map((c, i) => `<button class="s-pad" id="s${i}" style="background:${c[0]}" onpointerdown="sTocar(${i})"></button>`).join('')}</div><p class="nota" style="text-align:center;font-size:18px" id="s-msg">Escucha y repite</p>`;
+  hablar('Escucha la canción de colores y repítela.');
+  setTimeout(sRonda, 1800);
+}
+function sNota(i) {
+  const b = $('s' + i); if (b) { b.classList.add('luz'); setTimeout(() => b.classList.remove('luz'), 380); }
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = SIMON[i][1]; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .4); o.start(t); o.stop(t + .42); } catch (e) {}
+}
+function sRonda() {
+  const j = S.juego; if (!j || j.tipo !== 'simon') return;
+  j.seq.push(rnd(0, 3)); j.paso = 0; j.turno = false;
+  const r = $('s-ronda'); if (r) r.textContent = j.seq.length; const m = $('s-msg'); if (m) m.textContent = 'Escucha…';
+  j.seq.forEach((n, k) => setTimeout(() => { if (S.juego === j) sNota(n); }, 600 + k * 650));
+  setTimeout(() => { if (S.juego === j) { j.turno = true; const m2 = $('s-msg'); if (m2) m2.textContent = '¡Tu turno!'; } }, 600 + j.seq.length * 650);
+}
+function sTocar(i) {
+  const j = S.juego; if (!j || j.tipo !== 'simon' || !j.turno) return;
+  sNota(i);
+  if (i !== j.seq[j.paso]) { j.turno = false; sonido('burbuja'); hablar(`¡Uy! Has llegado a la ronda ${j.seq.length}. ¡Otra vez!`); j.seq = []; setTimeout(sRonda, 2200); return; }
+  j.paso++;
+  if (j.paso === j.seq.length) { j.turno = false; if (j.seq.length % 3 === 0) { sonido('ok'); hablar(al(['¡Qué oído tienes!', '¡Genial, Ava!', '¡Eres una cantante!'])); } setTimeout(sRonda, 900); }
+}
+/* Topitos: toca a los animalitos cuando asoman */
+function jTopos() {
+  S.juego = { tipo: 'topos', puntos: 0 };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('Topitos', '<span id="t-pts">0</span> ⭐') + `<div class="t-grid">${Array.from({ length: 9 }, (_, i) => `<div class="t-hoyo"><button class="t-bicho" id="t${i}" onpointerdown="tTocar(${i})"></button></div>`).join('')}</div>`;
+  hablar('¡Toca a los animalitos cuando salgan!');
+  S.jLoop = setInterval(() => {
+    const j = S.juego; if (!j || j.tipo !== 'topos') { clearInterval(S.jLoop); return; }
+    const i = rnd(0, 8), b = $('t' + i); if (!b || b.classList.contains('fuera')) return;
+    b.textContent = al(['🐹', '🐰', '🐻', '🐼', '🐨', '🦔']); b.classList.add('fuera');
+    setTimeout(() => b.classList.remove('fuera'), Math.max(700, 1500 - j.puntos * 20));
+  }, 800);
+}
+function tTocar(i) {
+  const b = $('t' + i); if (!b || !b.classList.contains('fuera')) return;
+  b.classList.remove('fuera'); sonido('pop'); S.juego.puntos++; const pt = $('t-pts'); if (pt) pt.textContent = S.juego.puntos;
+  if (S.juego.puntos % 10 === 0) { sonido('coin'); hablar(al(['¡Qué rápida eres!', '¡Diez más!', '¡Bravo, Ava!'])); }
 }
 
 /* ---------- pizarra ---------- */

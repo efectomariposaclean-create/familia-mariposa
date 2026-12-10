@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v2.0.0 */
+/* Familia Mariposa · pantallas · v3.0.0 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -84,19 +84,38 @@ function sonido(tipo) {
   } catch (e) {}
 }
 let VOZ = null;
+// Elige la voz más natural y alegre que tenga el dispositivo (mejor de España y femenina)
 function elegirVoz() {
   if (!('speechSynthesis' in window)) return;
   const vs = speechSynthesis.getVoices().filter((v) => /^es/i.test(v.lang));
-  VOZ = vs.find((v) => /es-ES/i.test(v.lang) && /m[oó]nica|paulina|helena|elvira|lucia|google/i.test(v.name)) || vs.find((v) => /es-ES/i.test(v.lang)) || vs[0] || null;
+  const punt = (v) => {
+    let p = 0;
+    if (/es[-_]ES/i.test(v.lang)) p += 5;
+    if (/natural|neural|online|enhanced|premium|mejorada|siri/i.test(v.name)) p += 8;
+    if (/google/i.test(v.name)) p += 4;
+    if (/m[oó]nica|elvira|helena|luc[ií]a|laura|paulina|dalia|ximena|sabina|marisol|esperanza|elena/i.test(v.name)) p += 3;
+    if (/jorge|pablo|[aá]lvaro|diego|enrique|juan|carlos|ra[uú]l|male|hombre/i.test(v.name)) p -= 6;
+    return p;
+  };
+  VOZ = vs.sort((a, b) => punt(b) - punt(a))[0] || null;
 }
 if ('speechSynthesis' in window) { elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
+// Habla frase a frase, con más alegría en las exclamaciones y pequeñas pausas, para que suene menos a robot
 function hablar(t) {
   try {
     if (!('speechSynthesis' in window) || !t) return;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(t);
-    u.lang = 'es-ES'; if (VOZ) u.voice = VOZ; u.rate = 0.95; u.pitch = 1.25;
-    speechSynthesis.speak(u);
+    const trozos = String(t).replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]*/g) || [t];
+    trozos.forEach((tr) => {
+      tr = tr.trim(); if (!tr) return;
+      const u = new SpeechSynthesisUtterance(tr);
+      u.lang = 'es-ES'; if (VOZ) u.voice = VOZ;
+      const exclama = /!/.test(tr), pregunta = /\?/.test(tr);
+      u.rate = exclama ? 1.04 : 0.98;
+      u.pitch = exclama ? 1.3 : (pregunta ? 1.22 : 1.14);
+      u.volume = 1;
+      speechSynthesis.speak(u);
+    });
   } catch (e) {}
 }
 function confeti(n) {
@@ -461,26 +480,69 @@ function iniciarRasca(id) {
 
 /* ----- AVA (vista de adultos) ----- */
 function tabAva() {
-  const d = S.d;
-  let h = `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${d.ava.animo ? ` Hoy se siente: <b>${esc(d.ava.animo)}</b>.` : ''}</p>`;
+  const d = S.d, x = d.avaExtra || {};
+  let h = `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${d.ava.animo ? ` Hoy se siente: <b>${esc(d.ava.animo)}</b>.` : ''} Fichas hoy: <b>${x.fichasHoy || 0}</b>.</p>`;
   const esp = d.avaHoy.filter((t) => t.estado === 'esperando');
   h += '<div class="sec-t">Por revisar</div>';
   h += esp.length ? esp.map((t) => `<div class="tarea"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">Dice que ya está hecha</div></div><button class="mini verde" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:true},'Estrella para Ava',()=>sonido('coin'))">Aprobar</button><button class="mini gris" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:false},'Vuelve a pendiente')">No</button></div>`).join('') : '<div class="vacio">Nada por revisar ahora.</div>';
+
+  h += `<div class="sec-t">Mensajes</div><button class="btn" onclick="formMensajeAva()">💌 Mensaje para Ava (Lumi se lo dice)</button>`;
+  const msgs = (x.mensajes || []).slice(0, 8);
+  if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
+
   h += '<div class="sec-t">Su día</div><ul class="lista">';
   d.avaHoy.forEach((t) => { h += `<li><span>${esc(t.nombre)}</span><span>${({ pendiente: 'sin hacer', esperando: 'por revisar', aprobada: '★ hecha', caducada: 'no hecha' })[t.estado] || t.estado}</span></li>`; });
   h += '</ul>';
-  if (d.dibujos.length) h += '<div class="sec-t">Sus últimos dibujos</div><div class="dibujos">' + d.dibujos.map((x) => `<img src="${esc(x.url)}" alt="Dibujo de Ava del ${esc(x.fecha)}" loading="lazy">`).join('') + '</div>';
+
+  h += '<div class="sec-t">Fichas (últimas 2 semanas)</div>';
+  h += (x.fichas || []).length ? '<ul class="lista">' + x.fichas.map((f) => `<li><span><b>${esc(f.nombre)}</b> · ${f.veces} ${f.veces === 1 ? 'vez' : 'veces'}${f.fallos.length ? `<br><small class="nota">Le cuesta: ${esc(f.fallos.join(', '))}</small>` : ''}</span><b>${f.pct}%</b></li>`).join('') + '</ul>' : '<div class="vacio">Todavía no ha hecho fichas.</div>';
+
+  if (d.dibujos.length) h += '<div class="sec-t">Sus últimos dibujos</div><div class="dibujos">' + d.dibujos.map((y) => `<img src="${esc(y.url)}" alt="Dibujo de Ava del ${esc(y.fecha)}" loading="lazy">`).join('') + '</div>';
+
+  h += '<div class="sec-t">Cumpleaños y fechas <button class="mini gris" onclick="formCumple()">+ Añadir</button></div>';
+  h += (x.cumples || []).length ? '<ul class="lista">' + x.cumples.map((c) => `<li><span>${esc(c.nombre)}${c.relacion ? ' · ' + esc(c.relacion) : ''}<br><small class="nota">${esc(fechaCumple(c.fecha))}</small></span><button class="mas" data-id="${c.id}" onclick="formCumple(this.dataset.id)" aria-label="Editar">⋯</button></li>`).join('') + '</ul>' : '<div class="vacio">Añade el cumple de Ava, el vuestro, los abuelos… Lumi le dirá cuánto falta y le recordará felicitar.</div>';
+
   h += '<div class="sec-t">Su tienda</div>';
   d.tienda.forEach((p) => {
     const ok = !d.bloqueos.length && d.ava.saldo >= p.estrellas && (!p.euros || d.caja >= p.euros);
     h += `<div class="tarea"><div class="tinfo"><div class="tnom">${esc(p.nombre)}</div><div class="thora">${p.estrellas} estrellas${p.euros ? ' · ' + euros(p.euros) + ' de la caja' : ''}</div></div><button class="mini" ${ok ? '' : 'disabled '}data-id="${p.id}" onclick="canjear(this.dataset.id)">Canjear</button></div>`;
   });
+
+  h += `<div class="sec-t">Tu teléfono para Ava</div><p class="nota">Ava verá un botón de WhatsApp para llamarte o escribirte.</p><div class="fila2"><input class="campo" id="mi-tel" type="tel" inputmode="tel" placeholder="Ej. 600123456" value="${esc(x.miTelefono || '')}"><button class="btn" style="margin-top:8px" onclick="act('telefono',{telefono:$('mi-tel').value},'Teléfono guardado')">Guardar</button></div>`;
+
+  h += `<div class="sec-t">Lumi</div>`;
+  h += x.lumiActiva ? '<div class="aviso azul"><b>Lumi está despierta</b>Ava ya puede hablar con ella. Aquí abajo podéis leer lo que hablan.</div>' : '<div class="aviso oro"><b>Lumi todavía no puede chatear</b>Pega aquí la clave de IA para despertarla. Mientras tanto, Lumi saluda y anima con frases propias.</div>';
+  h += `<div class="fila2"><input class="campo" id="clave-ia" type="password" placeholder="${x.lumiActiva ? 'Clave guardada (escribe para cambiarla)' : 'Clave sk-ant-…'}"><button class="btn" style="margin-top:8px" onclick="guardaClave()">Guardar clave</button></div>`;
+  if ((x.memoria || []).length) h += '<p class="nota" style="margin-top:12px"><b>Lo que Lumi recuerda de Ava:</b></p><ul class="lista">' + x.memoria.map((m) => `<li><span>${esc(m.texto)}</span><button class="mini gris" data-id="${m.id}" onclick="act('borrarMemoria',{id:this.dataset.id},'Olvidado')">Borrar</button></li>`).join('') + '</ul>';
+  if ((x.chat || []).length) h += '<p class="nota" style="margin-top:12px"><b>Últimas conversaciones:</b></p><div class="chat-adulto">' + x.chat.slice(-20).map((c) => `<div class="burbuja ${c.quien === 'ava' ? 'nina' : 'lumi'}"><small>${esc(c.ts.slice(5))}</small> ${esc(c.texto)}</div>`).join('') + '</div>';
   return h;
 }
+function fechaCumple(f) { const m = /^(\d{4})?-?(\d{2})-(\d{2})$/.exec(f); if (!m) return f; return (+m[3]) + ' de ' + MESES[(+m[2]) - 1] + (m[1] ? ' de ' + m[1] : ''); }
 function canjear(id) {
   const p = S.d.tienda.find((x) => x.id === id);
   preguntar('Canjear premio', `<b>${esc(p.nombre)}</b> por ${p.estrellas} estrellas de Ava.`, 'Canjear', () => act('canjearAva', { id }, '¡Premio canjeado!', () => confeti()));
 }
+function formMensajeAva(hoyMismo) {
+  const man = masDias(S.d.fecha, 1);
+  modal(`<h3>Mensaje para Ava</h3><p class="nota">Lumi se lo leerá en voz alta cuando abra la tablet ese día.</p><textarea class="campo" id="ma-t" rows="3" placeholder="Ej. ¡Mucha suerte en el cole, campeona! Te quiero mucho."></textarea><label class="lab">Qué día</label><input class="campo" id="ma-f" type="date" value="${hoyMismo ? S.d.fecha : man}"><button class="btn" onclick="guardaMensajeAva()">Guardar mensaje</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaMensajeAva() { const t = $('ma-t').value.trim(); if (!t) return; const f = $('ma-f').value; cerrarModal(); act('mensajeAva', { texto: t, fecha: f }, 'Mensaje guardado para Ava'); }
+function formCumple(id) {
+  const c = id ? (S.d.avaExtra.cumples || []).find((x) => x.id === id) : {};
+  const m = /^(\d{4})?-?(\d{2})-(\d{2})$/.exec(c.fecha || '') || [];
+  modal(`<h3>${id ? 'Editar' : 'Añadir'} cumpleaños</h3><label class="lab">Nombre</label><input class="campo" id="cu-n" value="${esc(c.nombre || '')}" placeholder="Ej. Abuela Carmen">
+  <label class="lab">Quién es para Ava</label><input class="campo" id="cu-r" value="${esc(c.relacion || '')}" placeholder="Ej. abuela, tío, amiga del cole">
+  <div class="fila2"><div><label class="lab">Día</label><input class="campo" id="cu-d" type="number" min="1" max="31" value="${m[3] ? +m[3] : ''}"></div><div><label class="lab">Mes</label><select class="campo" id="cu-m">${MESES.map((x, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${m[2] && +m[2] === i + 1 ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
+  <label class="lab">Año de nacimiento (opcional, para decir cuántos cumple)</label><input class="campo" id="cu-a" type="number" value="${m[1] || ''}" placeholder="Ej. 2020">
+  <p class="nota">Para el de Ava, pon de nombre «Ava».</p>
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaCumple(this.dataset.id)">Guardar</button>${id ? `<button class="btn peligro" data-id="${esc(id)}" onclick="cerrarModal();act('borrarCumple',{id:this.dataset.id},'Borrado')">Borrar</button>` : ''}<button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaCumple(id) {
+  const n = $('cu-n').value.trim(), dd = String($('cu-d').value).padStart(2, '0'), mm = $('cu-m').value, a = $('cu-a').value.trim();
+  if (!n || !+dd) { toast('Pon nombre y día'); return; }
+  cerrarModal(); act('cumple', { id, nombre: n, relacion: $('cu-r').value.trim(), fecha: (a ? a + '-' : '') + mm + '-' + dd }, 'Cumpleaños guardado');
+}
+function guardaClave() { const c = $('clave-ia').value.trim(); if (!c) return; act('claveIA', { clave: c }, 'Clave guardada: Lumi ya puede hablar'); }
 
 /* ----- MÁS ----- */
 function tabMas() {
@@ -566,29 +628,48 @@ function subirFoto(inp) {
 const ICONOS = [['vest', 'M8 3l-5 4 3 3 2-1v12h8V9l2 1 3-3-5-4a4 4 0 0 1-8 0z'], ['dient', 'M4 20l9-9M13 11l3-3 4 4-3 3zM16 8l2-2'], ['desayun', 'M5 10h12v4a6 6 0 0 1-12 0zM17 11h1a2 2 0 0 1 0 4h-1M8 3v3M12 3v3'], ['mochila', 'M6 8h12v12H6zM9 8V6a3 3 0 0 1 6 0v2M9 13h6'], ['deber', 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7v14M16 9h2M16 12h2'], ['ropa', 'M5 9h14l-2 11H7zM8 9l2-5M16 9l-2-5'], ['jugu', 'M4 10h16v10H4zM2 6h20v4H2zM12 6v14'], ['duch', 'M7 4h6a3 3 0 0 1 3 3v1M4 12h16M7 16v2M12 16v3M17 16v2'], ['habit', 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6']];
 const TCOL = ['#8E2A4B', '#4D8DF7', '#3FA556', '#E0A000', '#7C5CFF', '#2EA3A3', '#E85D9A', '#5E6AD2'];
 const CARAS = [['feliz', 'Feliz', 'M8 14c1.5 2 6.5 2 8 0'], ['normal', 'Normal', 'M8 15h8'], ['triste', 'Triste', 'M8 16c1.5-2 6.5-2 8 0'], ['enfadada', 'Enfadada', 'M8 16c1.5-1 6.5-1 8 0M7 7l3 1M17 7l-3 1']];
+const al = (l) => l[Math.floor(Math.random() * l.length)];
 const FRASES = {
-  vest: ['¡Qué guapa vas, Ava!', 'Ya estás vestida. ¡Hoy va a ser un gran día!', '¡Lista y preciosa! Vamos a por la siguiente misión.', '¡Bien hecho! Vestida como una campeona.'],
-  dient: ['¡Dientes súper limpios!', '¡Qué sonrisa más brillante!', 'Ni un bichito en tus dientes. ¡Genial!', '¡Cepillado de campeona!'],
-  desayun: ['¡Qué rico el desayuno!', 'Barriga llena, energía a tope.', '¡Ñam ñam! Ya tienes fuerzas para todo el día.', '¡Desayuno de campeonas!'],
-  mochila: ['¡Mochila lista! Nada se te olvida.', '¡Qué organizada eres!', 'Mochila preparada. ¡Al cole!'],
-  deber: ['¡Deberes terminados! Eres muy lista.', '¡Qué bien trabajas, Ava!', 'Deberes hechos. ¡Ahora a jugar un poquito!'],
-  ropa: ['¡Buf! Menos mal que te has quitado esa ropa.', '¡Ropa al cesto! Así da gusto.', '¡Canasta! La ropa sucia, a su sitio.'],
-  jugu: ['¡Qué ordenado está todo!', 'Juguetes en su casa. ¡Muy bien!', '¡Habitación de revista!'],
-  duch: ['¡Qué bien hueles! Ya estás limpia y lista para mañana.', '¡Pijama puesto! A descansar como una reina.', 'Limpita y calentita. ¡Genial!'],
-  general: ['¡Muy bien hecho, Ava!', '¡Eres una campeona!', '¡Genial! Vamos a por la siguiente.', '¡Lo has conseguido!']
+  vest: ['¡Ay, Ava, qué guapa vas hoy!', '¡Vestida y lista, Ava! Hoy va a ser un día genial.', '¡Mira qué bien te has vestido tú solita, Ava!', '¡Guau, Ava! Con esa ropa vas a brillar todo el día.'],
+  dient: ['¡Dientes súper limpios, Ava! Qué sonrisa más bonita.', '¡Ni un bichito en esos dientes! Muy bien, Ava.', '¡Brillan como estrellas, Ava!', '¡Eso es, Ava! Dientes de campeona.'],
+  desayun: ['¡Qué rico el desayuno, Ava! Ya tienes energía para todo el día.', '¡Barriga contenta, Ava! Ahora a por el día.', '¡Ñam, ñam! Muy bien, Ava, así crecerás fuerte.'],
+  mochila: ['¡Mochila lista, Ava! Qué organizada eres.', '¡Muy bien, Ava! No se te olvida nada.', '¡Eres una máquina, Ava! Mochila preparada.'],
+  deber: ['¡Deberes terminados, Ava! Qué lista eres.', '¡Lo has conseguido, Ava! Estoy muy orgullosa de ti.', '¡Bravo, Ava! Has trabajado un montón.'],
+  ropa: ['¡Buf, Ava! Menos mal que te has quitado esa ropa, ¡olía a aventura!', '¡Canasta, Ava! Ropa sucia a su sitio.', '¡Así me gusta, Ava! El cesto está contento.'],
+  jugu: ['¡Qué ordenado está todo, Ava! Los juguetes te dan las gracias.', '¡Habitación de princesa, Ava!', '¡Muy bien, Ava! Cada juguete en su casita.'],
+  duch: ['¡Qué bien hueles, Ava! Ya estás limpita para mañana.', '¡Pijama puesto, Ava! Hora de descansar como una reina.', '¡Limpita y calentita, Ava! Muy bien.'],
+  general: ['¡Muy bien hecho, Ava!', '¡Eres una campeona, Ava!', '¡Genial, Ava! Lo has hecho fenomenal.']
 };
+const SIGUIENTE = ['¿Vamos ahora a por {t}?', 'La siguiente misión es {t}. ¿Te animas?', 'Ahora toca {t}. ¡Tú puedes, Ava!'];
 const icono = (n) => { n = String(n).toLowerCase(); const x = ICONOS.find((i) => n.includes(i[0])); return x ? x[1] : 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z'; };
-function frase(n) {
-  n = String(n).toLowerCase();
-  const k = Object.keys(FRASES).find((x) => n.includes(x)) || 'general', l = FRASES[k];
-  const dia = new Date().getDate();
-  return l[(dia + Math.floor(Math.random() * l.length)) % l.length];
+function frase(n) { n = String(n).toLowerCase(); const k = Object.keys(FRASES).find((x) => n.includes(x)) || 'general'; return al(FRASES[k]); }
+const minus = (t) => String(t).charAt(0).toLowerCase() + String(t).slice(1);
+
+// Lumi: mariposa con cara, aletea
+function lumiSvg(size) {
+  return `<svg class="lumi-svg" width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true"><g class="ala-i"><path d="M58 56C40 18 4 14 8 44c2 20 30 24 50 14z" fill="#B99CFF"/><path d="M58 64C44 66 22 76 28 96c6 14 26-4 30-24z" fill="#FFC23D"/></g><g class="ala-d"><path d="M62 56C80 18 116 14 112 44c-2 20-30 24-50 14z" fill="#7BD389"/><path d="M62 64C76 66 98 76 92 96c-6 14-26-4-30-24z" fill="#4D8DF7"/></g><ellipse cx="60" cy="66" rx="9" ry="26" fill="#2A2150"/><circle cx="60" cy="42" r="15" fill="#FFE9B8"/><circle cx="55" cy="40" r="2.4" fill="#2A2150"/><circle cx="65" cy="40" r="2.4" fill="#2A2150"/><path d="M55 47c3 3 7 3 10 0" stroke="#2A2150" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="51" cy="45" r="2.6" fill="#FF9DB5" opacity=".8"/><circle cx="69" cy="45" r="2.6" fill="#FF9DB5" opacity=".8"/><path d="M56 28c-3-8-8-11-12-11M64 28c3-8 8-11 12-11" stroke="#2A2150" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="44" cy="17" r="3.5" fill="#FFC23D"/><circle cx="76" cy="17" r="3.5" fill="#FFC23D"/></svg>`;
+}
+function lumiDice(t, sinVoz) {
+  S.lumiTexto = t;
+  const b = $('lumi-bocadillo'); if (b) { b.textContent = t; b.classList.remove('salta'); void b.offsetWidth; b.classList.add('salta'); }
+  if (!sinVoz) hablar(t);
+}
+function saludoLumi(d) {
+  const hr = new Date().getHours();
+  const hola = hr < 13 ? '¡Buenos días, Ava!' : (hr < 20 ? '¡Hola, Ava!' : '¡Buenas noches, Ava!');
+  const hoyP = (d.proximos || []).filter((p) => p.faltan === 0);
+  if (hoyP.length) { const p = hoyP[0]; return p.tipo === 'cumple' ? (p.esAva ? '¡FELIZ CUMPLEAÑOS, AVA! ¡Hoy es tu día!' : `${hola} ¡Hoy es el cumple de ${p.nombre}! No te olvides de felicitarle.`) : `${hola} ¡Hoy es ${p.nombre}!`; }
+  const pend = d.tareas.filter((t) => t.estado === 'pendiente');
+  if (!d.tareas.length) return `${hola} Hoy no hay misiones. ¿Hacemos una ficha o dibujamos?`;
+  if (!pend.length) return `${hola} ¡Has hecho todas tus misiones! ¿Jugamos a las letras?`;
+  return `${hola} Te quedan ${pend.length} ${pend.length === 1 ? 'misión' : 'misiones'}. ¿Empezamos por ${minus(pend[0].nombre)}?`;
 }
 function renderAva() {
-  const d = S.d, hr = new Date().getHours();
-  const saludo = hr < 13 ? '¡Buenos días' : (hr < 20 ? '¡Buenas tardes' : '¡Buenas noches');
+  const d = S.d;
   const hechas = d.tareas.filter((t) => t.estado !== 'pendiente').length;
-  let h = `<div class="ava"><header><div class="yo">${avatar(d.yo, 66)}<div><div class="ahola">${saludo}, ${esc(d.yo.nombre)}!</div><div class="asub">Misiones de hoy: ${hechas} de ${d.tareas.length}</div></div></div><div class="estrellas" id="mis-estrellas">${STAR} ${d.yo.saldo}</div></header>`;
+  let h = `<div class="ava"><header><div class="yo">${avatar(d.yo, 66)}<div><div class="ahola">¡Hola, ${esc(d.yo.nombre)}!</div><div class="asub">Misiones de hoy: ${hechas} de ${d.tareas.length}</div></div></div><div class="estrellas" id="mis-estrellas">${STAR} ${d.yo.saldo}</div></header>`;
+  h += '<div class="acol">';
+  h += `<div class="lumi-card"><button class="lumi-btn" onclick="abrirLumi()" aria-label="Hablar con Lumi">${lumiSvg(96)}</button><div class="lumi-txt"><b>Lumi</b><p id="lumi-bocadillo">${esc(S.lumiTexto || saludoLumi(d))}</p></div></div>`;
   h += '<div class="agrid">';
   d.tareas.forEach((t, i) => {
     const cls = t.estado === 'aprobada' ? ' ok' : (t.estado === 'esperando' ? ' espera' : '');
@@ -596,23 +677,193 @@ function renderAva() {
     h += `<button class="atile${cls}" ${t.estado === 'aprobada' ? 'disabled ' : ''}data-id="${t.id}" onclick="avaToca(this.dataset.id)"><span class="ic" style="background:${TCOL[i % TCOL.length]}"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icono(t.nombre)}"/></svg></span>${esc(t.nombre)}<small>${txt}</small></button>`;
   });
   if (!d.tareas.length) h += '<div class="panel">¡Hoy no hay misiones!</div>';
-  h += '</div><div class="alado">';
-  h += `<button class="botonazo" style="background:#E85D9A" onclick="abrirPizarra()"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></svg>Pizarra para dibujar</button>`;
-  if (d.eventos && d.eventos.length) h += '<div class="panel"><h3>Hoy</h3>' + d.eventos.map((e) => `<div class="premio si" style="background:#FFF4D6;color:#2A2150"><span>${esc(e.titulo)}</span><b>${esc(e.inicio || '')}</b></div>`).join('') + '</div>';
+  h += '</div></div><div class="alado">';
+  h += `<div class="botones3"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()">${svgIco('M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7v14')}Fichas</button><button class="botonazo" style="background:#E85D9A" onclick="abrirPizarra()">${svgIco('M4 20l4-1 11-11-3-3L5 16zM14 6l3 3')}Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()">${svgIco('M4 5h16v11H9l-5 4z')}Lumi</button></div>`;
+  if (d.mensajes && d.mensajes.length) h += '<div class="panel" style="background:#FFF0F6"><h3>Mensaje de ' + esc(d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá') + '</h3><p style="margin:0;font-size:18px">' + esc(d.mensajes[0].texto) + '</p><button class="pbtn" style="margin-top:8px" data-id="' + d.mensajes[0].id + '" onclick="leerMensaje(this.dataset.id)">Escuchar otra vez</button></div>';
+  const prox = (d.proximos || []).slice(0, 3);
+  if (prox.length) {
+    h += '<div class="panel"><h3>¿Cuánto falta?</h3>';
+    prox.forEach((p) => { h += `<div class="cuenta"><span class="num">${p.faltan === 0 ? '¡HOY!' : p.faltan}</span><span>${p.faltan === 0 ? '' : (p.faltan === 1 ? 'día para ' : 'días para ')}${p.tipo === 'cumple' ? (p.esAva ? 'tu cumple' : 'el cumple de ' + esc(p.nombre)) : esc(p.nombre)}</span></div>`; });
+    h += '</div>';
+  }
+  if (d.eventos && d.eventos.length) h += '<div class="panel"><h3>Hoy</h3>' + d.eventos.map((e) => `<div class="cuenta"><span class="num" style="font-size:18px">${esc(e.inicio || 'Hoy')}</span><span>${esc(e.titulo)}</span></div>`).join('') + '</div>';
   h += '<div class="panel"><h3>¿Cómo estás hoy?</h3><div class="caras">';
   CARAS.forEach((c) => { h += `<button class="${d.animo === c[0] ? 'on' : ''}" data-e="${c[0]}" onclick="avaCara(this.dataset.e)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2A2150" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".8" fill="#2A2150"/><circle cx="15" cy="10" r=".8" fill="#2A2150"/><path d="${c[2]}"/></svg>${c[1]}</button>`; });
   h += `</div></div><div class="panel tienda"><h3>Mi tienda · tienes ${d.yo.saldo}</h3>`;
   d.tienda.forEach((p) => { const si = d.yo.saldo >= p.estrellas; h += `<div class="premio${si ? ' si' : ''}"><span>${esc(p.nombre)}<small>${si ? '¡Te llega!' : 'Te faltan ' + (p.estrellas - d.yo.saldo)}</small></span><b>${p.estrellas}</b></div>`; });
-  h += '</div></div><button class="salir" onclick="salir()">Cambiar de usuario</button></div>';
+  h += '</div><div class="panel"><h3>Papá y mamá</h3><div class="contactos">';
+  (d.contactos || []).forEach((c) => {
+    const tel = String(c.telefono || '').replace(/[^0-9]/g, ''), num = tel.length === 9 ? '34' + tel : tel;
+    h += `<div class="contacto">${avatar(c, 52)}<b>${c.id === 'enrique' ? 'Papá' : (c.id === 'maria' ? 'Mamá' : esc(c.nombre))}</b>${num ? `<a class="pbtn verde" href="https://wa.me/${num}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="pbtn" data-id="${c.id}" onclick="escribirA(this.dataset.id)">Escribir</button></div>`;
+  });
+  h += '</div></div></div><button class="salir" onclick="salir()">Cambiar de usuario</button></div>';
   $('app').innerHTML = h;
+  avaAlAbrir();
+}
+const svgIco = (p) => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
+// Al abrir la app cada día: saludo, mensajes de papá y mamá, cumpleaños
+function avaAlAbrir() {
+  const d = S.d, hoy = d.fecha;
+  let visto = ''; try { visto = localStorage.getItem('fm_ava_dia') || ''; } catch (e) {}
+  if (visto !== hoy) {
+    try { localStorage.setItem('fm_ava_dia', hoy); } catch (e) {}
+    const fiesta = (d.proximos || []).find((p) => p.faltan === 0);
+    setTimeout(() => {
+      if (fiesta) { melodia(); confeti(80); }
+      let t = saludoLumi(d);
+      if (d.mensajes && d.mensajes.length) t += ` ¡Y tienes un mensaje de ${d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá'}! Dice: ${d.mensajes[0].texto}`;
+      lumiDice(t);
+      if (d.mensajes && d.mensajes.length) call('leido', { id: d.mensajes[0].id }, (r) => { S.d = r; }, true);
+    }, 600);
+  }
+}
+function leerMensaje(id) { const m = S.d.mensajes.find((x) => x.id === id); if (m) { hablar(m.texto); call('leido', { id }, (r) => { S.d = r; }, true); } }
+function melodia() {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const n = [523, 587, 659, 784, 659, 784, 1047], t0 = AC.currentTime;
+    n.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(AC.destination); const t = t0 + i * .18; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.2, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.start(t); o.stop(t + .32); });
+  } catch (e) {}
 }
 function avaToca(id) {
-  const t = S.d.tareas.find((x) => x.id === id), va = t.estado === 'pendiente';
-  if (va) { sonido('ok'); confeti(30); hablar(frase(t.nombre)); } else sonido('burbuja');
+  const d = S.d, t = d.tareas.find((x) => x.id === id), va = t.estado === 'pendiente';
+  if (va) {
+    sonido('ok'); confeti(30);
+    const sig = d.tareas.find((x) => x.estado === 'pendiente' && x.id !== id);
+    let f = frase(t.nombre);
+    if (sig) f += ' ' + al(SIGUIENTE).replace('{t}', minus(sig.nombre));
+    else f += ' ¡Y ya no te queda ninguna misión! Papá o mamá lo van a revisar.';
+    S.lumiTexto = f; hablar(f);
+  } else sonido('burbuja');
   act('avaTarea', { id }, va ? 'Ahora papá o mamá lo revisan' : '');
 }
-const CARA_FRASE = { feliz: '¡Qué bien! Me encanta verte feliz.', normal: 'Vale. Si quieres, cuéntaselo a papá o a mamá.', triste: 'Oh, vaya. Ve a darle un abrazo a papá o a mamá.', enfadada: 'Respira hondo tres veces. Luego se lo cuentas a papá o a mamá.' };
-function avaCara(e) { sonido('burbuja'); hablar(CARA_FRASE[e]); act('avaAnimo', { estado: e }, 'Gracias por contarlo'); }
+const CARA_FRASE = { feliz: '¡Qué bien, Ava! Me encanta verte tan contenta.', normal: 'Vale, Ava. Si te apetece, me cuentas algo o jugamos un rato.', triste: 'Oh, Ava, lo siento. ¿Vas a darle un abrazo a papá o a mamá? Seguro que te ayudan.', enfadada: 'Vamos a respirar juntas, Ava. Coge aire… y suéltalo despacito. Luego se lo cuentas a papá o a mamá.' };
+function avaCara(e) { sonido('burbuja'); S.lumiTexto = CARA_FRASE[e]; hablar(CARA_FRASE[e]); act('avaAnimo', { estado: e }); }
+function escribirA(id) {
+  const c = S.d.contactos.find((x) => x.id === id), quien = id === 'enrique' ? 'papá' : 'mamá';
+  modal(`<h3>Escribir a ${quien}</h3><p class="nota">Escribe o pulsa el micrófono y habla.</p><textarea class="campo" id="msg-ava" rows="3" style="font-size:20px"></textarea><button class="btn sec" onclick="dictar('msg-ava')">🎤 Hablar</button><button class="btn" data-id="${id}" onclick="enviaMsgAva(this.dataset.id)">Enviar a ${quien}</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function enviaMsgAva(id) { const t = $('msg-ava').value.trim(); if (!t) return; cerrarModal(); sonido('ok'); hablar('¡Enviado! Le va a encantar.'); call('escribir', { para: id, texto: t }, (r) => { S.d = r; render(); toast('¡Mensaje enviado!'); }); }
+function dictar(campo, alTerminar) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('Esta tablet no deja usar el micrófono aquí'); return; }
+  const r = new SR(); r.lang = 'es-ES'; r.interimResults = false; r.maxAlternatives = 1;
+  sonido('pop'); const btn = document.querySelector('.mic'); if (btn) btn.classList.add('escuchando');
+  r.onresult = (e) => { const t = e.results[0][0].transcript; const el = $(campo); if (el) el.value = (el.value ? el.value + ' ' : '') + t; if (alTerminar) alTerminar(t); };
+  r.onend = () => { const b = document.querySelector('.mic'); if (b) b.classList.remove('escuchando'); };
+  r.onerror = () => toast('No te he oído bien, prueba otra vez');
+  try { speechSynthesis.cancel(); } catch (e) {}
+  r.start();
+}
+
+/* ---------- chat con Lumi ---------- */
+function abrirLumi() {
+  sonido('burbuja');
+  S.chat = S.chat || [];
+  const div = document.createElement('div'); div.className = 'pizarra lumichat';
+  div.innerHTML = `<div class="barra-p"><b style="font-size:22px;flex:1">Hablar con Lumi</b><button class="pbtn" onclick="cerrarLumi()">Salir</button></div>
+  <div class="chat-zona"><div class="chat-lumi">${lumiSvg(140)}</div><div id="chat-msgs" class="chat-msgs"></div></div>
+  <div class="chat-input"><button class="mic" onclick="dictar('chat-t', (t)=>{ enviarLumi(); })" aria-label="Hablar">🎤</button><input id="chat-t" class="campo" placeholder="Escribe aquí…" onkeydown="if(event.key==='Enter')enviarLumi()"><button class="pbtn verde" onclick="enviarLumi()">Enviar</button></div>`;
+  document.body.appendChild(div);
+  pintarChat();
+  if (!S.chat.length) { const t = S.d.lumiActiva ? '¡Hola, Ava! Soy Lumi. Pulsa el micrófono y cuéntame lo que quieras.' : '¡Hola, Ava! Soy Lumi. Todavía estoy aprendiendo a hablar, pero pronto podremos charlar.'; S.chat.push({ q: 'lumi', t }); pintarChat(); hablar(t); }
+}
+function pintarChat() {
+  const z = $('chat-msgs'); if (!z) return;
+  z.innerHTML = S.chat.slice(-8).map((m) => `<div class="burbuja ${m.q}">${esc(m.t)}</div>`).join('');
+  z.scrollTop = z.scrollHeight;
+}
+function enviarLumi() {
+  const i = $('chat-t'); const t = i.value.trim(); if (!t) return;
+  i.value = ''; S.chat.push({ q: 'nina', t }); S.chat.push({ q: 'lumi pensando', t: 'Lumi está pensando…' }); pintarChat();
+  call('lumi', { texto: t }, (r) => {
+    S.chat = S.chat.filter((m) => m.q !== 'lumi pensando');
+    const resp = r.lumi ? r.lumi.respuesta : '¿Me lo repites, Ava?';
+    S.chat.push({ q: 'lumi', t: resp }); pintarChat(); hablar(resp);
+    const lm = r.lumi; delete r.lumi; S.d = r;
+  }, true);
+}
+function cerrarLumi() { try { speechSynthesis.cancel(); } catch (e) {} const p = document.querySelector('.lumichat'); if (p) p.remove(); render(); }
+
+/* ---------- fichas ---------- */
+const LETRAS = { a: 'a', e: 'e', i: 'i', o: 'o', u: 'u', m: 'eme', p: 'pe', l: 'ele', s: 'ese', t: 'te', n: 'ene', d: 'de', b: 'be' };
+const PAL_BD = [['bota', '👢'], ['dedo', '☝️'], ['ballena', '🐳'], ['dado', '🎲'], ['burro', '🫏'], ['dulce', '🍬'], ['barco', '⛵'], ['diente', '🦷'], ['boca', '👄'], ['delfín', '🐬'], ['bebé', '👶'], ['dino', '🦖'], ['bici', '🚲'], ['ducha', '🚿']];
+const PAL_LEER = [['sol', '☀️'], ['mesa', '🪑'], ['pato', '🦆'], ['luna', '🌙'], ['oso', '🐻'], ['papá', '👨'], ['mamá', '👩'], ['tomate', '🍅'], ['lupa', '🔍'], ['seta', '🍄'], ['moto', '🏍️'], ['pelota', '⚽'], ['mono', '🐒'], ['pie', '🦶'], ['uva', '🍇'], ['ojo', '👁️'], ['lima', '🍋'], ['pala', '🏖️'], ['nube', '☁️'], ['sapo', '🐸']];
+const COSAS = ['🍎', '⭐', '🐞', '🎈', '🌸', '🐟', '🍓', '🦋'];
+const FICHAS = [
+  ['lengua', 'letras', 'Letras', 'Escucha y toca la letra'], ['lengua', 'silabas', 'Sílabas', 'Escucha y toca la sílaba'], ['lengua', 'bd', 'b o d', '¿Con b o con d?'], ['lengua', 'leer', 'Leer', 'Lee y toca el dibujo'],
+  ['mates', 'contar', 'Contar', '¿Cuántos hay?'], ['mates', 'sumar', 'Sumas', 'Suma y toca el número'], ['mates', 'mayor', 'Mayor', '¿Cuál es más grande?'], ['mates', 'siguiente', 'Qué número va', 'El número que va después']
+];
+const mezcla = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function opcionesNum(ok, min, max) { const s = new Set([ok]); while (s.size < 3) s.add(Math.max(min, Math.min(max, ok + rnd(-3, 3)))); return mezcla([...s]); }
+function genPregunta(tipo) {
+  if (tipo === 'letras') { const ks = mezcla(Object.keys(LETRAS)).slice(0, 3), ok = ks[0]; return { voz: `¿Dónde está la letra ${LETRAS[ok]}?`, ver: '🔊', ops: mezcla(ks), ok, clave: ok }; }
+  if (tipo === 'silabas') { const c = al(['m', 'p', 'l', 's', 't']), vs = mezcla(['a', 'e', 'i', 'o', 'u']).slice(0, 3), ops = vs.map((v) => c + v), ok = ops[0]; return { voz: `¿Dónde pone ${ok}?`, ver: '🔊', ops: mezcla(ops), ok, clave: ok }; }
+  if (tipo === 'bd') { const [p, e] = al(PAL_BD); return { voz: `${p}. ¿Empieza por be o por de?`, ver: `<span class="emoji">${e}</span><span class="palabra">_${p.slice(1)}</span>`, ops: ['b', 'd'], ok: p[0], clave: p }; }
+  if (tipo === 'leer') { const sel = mezcla(PAL_LEER).slice(0, 3), ok = sel[0]; return { voz: 'Lee la palabra y toca su dibujo.', ver: `<span class="palabra grande">${ok[0]}</span>`, ops: mezcla(sel.map((x) => x[1])), ok: ok[1], clave: ok[0], ayuda: ok[0] }; }
+  if (tipo === 'contar') { const n = rnd(1, 10), e = al(COSAS); return { voz: '¿Cuántos hay? Cuenta despacito.', ver: `<span class="contar">${e.repeat(n)}</span>`, ops: opcionesNum(n, 1, 12), ok: n, clave: String(n) }; }
+  if (tipo === 'sumar') { const a = rnd(1, 5), b = rnd(1, 5); return { voz: `¿Cuánto es ${a} más ${b}?`, ver: `<span class="palabra">${a} + ${b} = ?</span><span class="puntos-s">${'●'.repeat(a)} <b>+</b> ${'●'.repeat(b)}</span>`, ops: opcionesNum(a + b, 1, 12), ok: a + b, clave: a + '+' + b }; }
+  if (tipo === 'mayor') { let a = rnd(1, 20), b = rnd(1, 20); while (b === a) b = rnd(1, 20); return { voz: '¿Cuál es el número más grande?', ver: '🔊', ops: [a, b], ok: Math.max(a, b), clave: a + 'vs' + b }; }
+  const n = rnd(1, 19); return { voz: `¿Qué número va después del ${n}?`, ver: `<span class="palabra">${n}, ?</span>`, ops: opcionesNum(n + 1, 1, 20), ok: n + 1, clave: String(n) };
+}
+function abrirFichas() {
+  sonido('burbuja');
+  const div = document.createElement('div'); div.className = 'pizarra fichas';
+  let h = `<div class="barra-p"><b style="font-size:24px;flex:1">Mis fichas</b><button class="pbtn" onclick="cerrarFichas()">Salir</button></div><div class="fichas-menu">`;
+  [['lengua', 'Lengua', '#E85D9A'], ['mates', 'Mates', '#4D8DF7']].forEach(([k, n, col]) => {
+    h += `<h3 style="color:${col}">${n}</h3><div class="fgrid">` + FICHAS.filter((f) => f[0] === k).map((f) => `<button class="ficha-btn" style="background:${col}" data-t="${f[1]}" onclick="empezarFicha(this.dataset.t)">${f[2]}<small>${f[3]}</small></button>`).join('') + '</div>';
+  });
+  h += `<p class="nota" style="text-align:center">Cada ficha terminada te da 1 estrella (hasta 3 al día). Hoy llevas ${S.d.fichasHoy || 0}.</p></div>`;
+  div.innerHTML = h; document.body.appendChild(div);
+  hablar('¿Qué ficha te apetece hoy, Ava?');
+}
+function cerrarFichas() { clearInterval(S.fTimer); try { speechSynthesis.cancel(); } catch (e) {} const p = document.querySelector('.fichas'); if (p) p.remove(); render(); }
+function empezarFicha(tipo) {
+  S.f = { tipo, n: 0, total: 5, aciertos: 0, fallos: [], inicio: Date.now(), intento: 0 };
+  clearInterval(S.fTimer);
+  S.fTimer = setInterval(pintarReloj, 1000);
+  siguientePregunta();
+}
+function pintarReloj() {
+  const el = $('reloj'); if (!el || !S.f) return;
+  const seg = Math.floor((Date.now() - S.f.inicio) / 1000), max = 300, pct = Math.min(100, seg / max * 100);
+  el.style.width = (100 - pct) + '%';
+  if (seg === max) { hablar('¡Llevas un buen rato concentrada, Ava! Si quieres, terminamos esta y descansamos.'); }
+}
+function siguientePregunta() {
+  const f = S.f; f.q = genPregunta(f.tipo); f.intento = 0;
+  const div = document.querySelector('.fichas'), q = f.q;
+  div.innerHTML = `<div class="barra-p"><b style="font-size:20px;flex:1">${esc(FICHAS.find((x) => x[1] === f.tipo)[2])} · ${f.n + 1} de ${f.total}</b><button class="pbtn" onclick="hablar(S.f.q.voz)">🔊 Repetir</button><button class="pbtn" onclick="cerrarFichas()">Salir</button></div>
+  <div class="reloj-caja"><div id="reloj" class="reloj"></div></div>
+  <div class="pregunta">${q.ver === '🔊' ? `<button class="escuchar" onclick="hablar(S.f.q.voz)">🔊</button>` : q.ver}${q.ayuda ? `<button class="pbtn" onclick="hablar('${esc(q.ayuda)}')">Ayuda: escuchar la palabra</button>` : ''}</div>
+  <div class="opciones">${q.ops.map((o) => `<button class="opcion${String(o).length > 3 ? ' larga' : ''}" data-v="${esc(o)}" onclick="responder(this)">${esc(o)}</button>`).join('')}</div>
+  <div class="estrellitas">${'★'.repeat(f.aciertos)}${'☆'.repeat(f.total - f.aciertos)}</div>`;
+  pintarReloj();
+  setTimeout(() => hablar(q.voz), 250);
+}
+function responder(b) {
+  const f = S.f, ok = String(b.dataset.v) === String(f.q.ok);
+  if (ok) {
+    if (f.intento === 0) f.aciertos++;
+    b.classList.add('bien'); sonido('coin'); hablar(al(['¡Muy bien, Ava!', '¡Eso es!', '¡Genial!', '¡Correcto, campeona!', '¡Bravo!']));
+    f.n++;
+    setTimeout(() => { if (f.n >= f.total) terminarFicha(); else siguientePregunta(); }, 1100);
+  } else {
+    f.intento++; if (f.intento === 1) f.fallos.push(f.q.clave);
+    b.classList.add('mal'); b.disabled = true; sonido('burbuja');
+    hablar(al(['¡Casi, Ava! Prueba otra vez.', 'Uy, esa no. ¡Tú puedes!', 'Mira bien, Ava. Otra vez.']));
+  }
+}
+function terminarFicha() {
+  clearInterval(S.fTimer);
+  const f = S.f, seg = Math.round((Date.now() - f.inicio) / 1000);
+  const div = document.querySelector('.fichas');
+  div.innerHTML = `<div class="fin-ficha">${lumiSvg(160)}<h2>¡Ficha terminada!</h2><div class="estrellitas grande">${'★'.repeat(f.aciertos)}${'☆'.repeat(f.total - f.aciertos)}</div><p>${f.aciertos} de ${f.total} a la primera</p><button class="botonazo" style="background:#7C5CFF;max-width:340px" onclick="cerrarFichas();abrirFichas()">Otra ficha</button><button class="botonazo" style="background:#3FA556;max-width:340px" onclick="cerrarFichas()">Volver</button></div>`;
+  sonido('premio'); confeti(60);
+  hablar(f.aciertos >= 4 ? '¡Fenomenal, Ava! Lo has hecho genial. ¡Te has ganado una estrella!' : '¡Muy bien, Ava! Cuanto más practiques, más fácil será. ¡Toma tu estrella!');
+  call('fichaHecha', { tipo: f.tipo, aciertos: f.aciertos, total: f.total, segundos: seg, fallos: f.fallos.join(',') }, (r) => { S.d = r; }, true);
+}
 
 /* ---------- pizarra ---------- */
 const PCOL = ['#2A2150', '#E0442B', '#FF7A59', '#FFC23D', '#3FA556', '#4D8DF7', '#7C5CFF', '#E85D9A', '#8B5A2B'];

@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.1.0 */
+/* Familia Mariposa · pantallas · v3.2.0 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -155,7 +155,7 @@ const STICKERS = {
 };
 function sticker(c, size) {
   size = size || 96;
-  if (c && c.euros) return `<div class="billete" style="max-width:${Math.max(size, 120)}px"><small>VALE CANJEABLE</small><span class="eur">${esc(euros(c.euros))}</span><small>CAJA FAMILIAR</small></div>`;
+  if (c && c.euros) return `<div class="billete"><span class="b-sello">VALE</span><span class="b-mari">${logoSvg(30)}</span><span class="eur">${esc(euros(c.euros))}</span><small>CAJA FAMILIA MARIPOSA</small></div>`;
   const id = c ? (c.cartaId || c.id) : '';
   return `<svg class="sticker" width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true">${STICKERS[id] || STICKERS.estrella}</svg>`;
 }
@@ -255,6 +255,7 @@ function tabHoy() {
   if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Canjes bloqueados para toda la familia</b>Hay tareas pasadas de plazo: ${esc(d.bloqueos.join(', '))}. Ponedlas al día para volver a jugar cartas y canjear.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
 
+  h += '<div class="cols"><div class="col">';
   const conf = d.hoy.filter((t) => t.conflicto);
   if (conf.length) {
     h += '<div class="sec-t">Hay que decidir</div>';
@@ -268,17 +269,17 @@ function tabHoy() {
     d.eventosHoy.forEach((e) => { h += `<div class="chip" style="border-left-color:${colorTipo(e.tipo)}"><b>${esc(e.inicio ? e.inicio + (e.fin ? '–' + e.fin : '') : 'Todo el día')} · ${esc(quienTxt(e.quien))}</b>${esc(e.titulo)}</div>`; });
     h += '</div>';
   }
-  if (d.atrasadas.length) { h += '<div class="sec-t">Atrasadas</div>' + d.atrasadas.map(filaAtrasada).join(''); }
-
   const mias = d.hoy.filter((t) => t.quien === d.yo.id).sort(ordenHora);
   const ahoraM = horaAhoraMin();
   const sig = mias.find((t) => t.estado === 'pendiente' && (aMin(t.hora) < 0 || aMin(t.hora) >= ahoraM - 30));
   h += `<div class="sec-t">Tus tareas de hoy <span>${mias.filter((t) => t.estado !== 'pendiente').length}/${mias.length}</span></div>`;
   h += mias.length ? mias.map((t) => filaMia(t, sig && t.id === sig.id && aMin(t.hora) >= 0)).join('') : '<div class="vacio">Hoy no tienes nada asignado.</div>';
+  h += '</div><div class="col">';
+  if (d.atrasadas.length) { h += '<div class="sec-t">Atrasadas</div>' + d.atrasadas.map(filaAtrasada).join(''); }
   const suyas = d.hoy.filter((t) => t.quien === d.otro.id).sort(ordenHora);
   h += `<div class="sec-t">Tareas de ${esc(d.otro.nombre)} <span>${suyas.filter((t) => t.estado !== 'pendiente').length}/${suyas.length}</span></div>`;
   h += suyas.length ? suyas.map(filaSuya).join('') : `<div class="vacio">${esc(d.otro.nombre)} no tiene tareas hoy.</div>`;
-  return h;
+  return h + '</div></div>';
 }
 function buscarTarea(id) { const d = S.d; return d.hoy.concat(d.atrasadas, d.avaHoy).find((t) => t.id === id); }
 function marcar(id) {
@@ -359,12 +360,13 @@ function tabCal() {
     h += '<div class="mes" style="margin-top:12px">' + ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<div class="dsem">${x}</div>`).join('');
     for (let x = a; x <= b; x = masDias(x, 1)) {
       const evs = evDia(x);
-      h += `<button class="${fD(x).getMonth() !== mesAct ? 'fuera' : ''} ${x === d.fecha ? 'hoy' : ''}" onclick="calDia('${x}')">${fD(x).getDate()}<span class="pts">${evs.slice(0, 4).map((e) => `<i style="background:${colorTipo(e.tipo)}"></i>`).join('')}</span></button>`;
+      h += `<button class="${fD(x).getMonth() !== mesAct ? 'fuera' : ''} ${x === d.fecha ? 'hoy' : ''}" onclick="calDia('${x}')">${fD(x).getDate()}<span class="pts">${evs.slice(0, 4).map((e) => `<i style="background:${colorTipo(e.tipo)}"></i>`).join('')}</span>${evs.slice(0, 3).map((e) => `<span class="mt" style="border-left-color:${colorTipo(e.tipo)}">${esc(e.inicio ? e.inicio + ' ' : '')}${esc(e.titulo)}</span>`).join('')}</button>`;
     }
     h += '</div><p class="nota" style="margin-top:8px">' + TIPOS_EV.map((t) => `<span style="color:${t[2]}">●</span> ${t[1]}`).join(' · ') + '</p>';
     return h;
   }
   const dias = []; for (let x = a; x <= b; x = masDias(x, 1)) dias.push(x);
+  if (S.calVista === 'semana') h += '<div class="semgrid">';
   dias.forEach((x) => {
     const evs = evDia(x), ts = taDia(x), hs = c.horario.filter((y) => y.fecha === x);
     h += `<div class="semdia ${x === d.fecha ? 'hoy' : ''}"><h4><span>${esc(S.calVista === 'dia' ? 'Agenda' : diaCorto(x))}</span>${S.calVista === 'semana' ? `<button class="mini gris" onclick="calDia('${x}')">Ver día</button>` : ''}</h4>`;
@@ -378,6 +380,7 @@ function tabCal() {
     } else if (ts.length) h += `<div class="nota" style="margin-top:4px">${ts.length} tareas de casa</div>`;
     h += '</div>';
   });
+  if (S.calVista === 'semana') h += '</div>';
   return h;
 }
 function formEvento(fecha, e) {
@@ -416,7 +419,10 @@ function tabHorario() {
     h += `<div class="dia"><div class="dfila"><span class="dnom">${esc(s.txt)}</span>`;
     h += `<button class="pill${mi.estado === 'trabaja' ? ' on' : ''}" data-f="${s.fecha}" data-e="trabaja" onclick="setDia(this)">Trabajo</button>`;
     h += `<button class="pill${mi.estado === 'libra' ? ' on' : ''}" data-f="${s.fecha}" data-e="libra" onclick="setDia(this)">Libro</button></div>`;
-    if (mi.estado === 'trabaja') h += `<input class="horas" data-f="${s.fecha}" placeholder="Ej. 9:30-13:30 y 17:30-21:30" value="${esc(mi.horas || '')}" onchange="setHoras(this)">`;
+    if (mi.estado === 'trabaja') {
+      h += `<input class="horas" data-f="${s.fecha}" placeholder="Ej. 9:30-13:30 y 17:30-21:30" value="${esc(mi.horas || '')}" onchange="setHoras(this)">`;
+      h += '<div class="dfila">' + [['Mañana y tarde', '9:30-13:30 y 17:30-21:30'], ['Solo mañana', '9:30-13:30'], ['Solo tarde', '17:30-21:30'], ['Todo el día', '9:00-21:00']].map((p) => `<button class="mini gris" data-f="${s.fecha}" data-h="${p[1]}" onclick="act('horario',{fecha:this.dataset.f,horas:this.dataset.h},'Guardado')">${p[0]}</button>`).join('') + '</div>';
+    }
     h += `<div class="dotro">${esc(d.otro.nombre)}: ${esc(suTxt)}</div></div>`;
   });
   return h;
@@ -483,7 +489,10 @@ function iniciarRasca(id) {
 /* ----- AVA (vista de adultos) ----- */
 function tabAva() {
   const d = S.d, x = d.avaExtra || {};
-  let h = `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${d.ava.animo ? ` Hoy se siente: <b>${esc(d.ava.animo)}</b>.` : ''} Fichas hoy: <b>${x.fichasHoy || 0}</b>.</p>`;
+  let h = '<div class="cols"><div class="col">';
+  const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
+  h += `<div class="ahora-card ${activa ? 'on' : ''}"><span class="pulso"></span><div><b>${activa ? 'Ahora mismo: ' + esc(ah.pantalla) : 'Ava no está usando la tablet'}</b><small>${activa ? esc(ah.detalle || '') : (ah ? 'Última vez a las ' + esc(ah.hora) + (ah.pantalla ? ' · ' + esc(ah.pantalla) : '') : 'Todavía sin datos')}</small></div></div>`;
+  h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${d.ava.animo ? ` Hoy se siente: <b>${esc(d.ava.animo)}</b>.` : ''} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).</p>`;
   const esp = d.avaHoy.filter((t) => t.estado === 'esperando');
   h += '<div class="sec-t">Por revisar</div>';
   h += esp.length ? esp.map((t) => `<div class="tarea"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">Dice que ya está hecha</div></div><button class="mini verde" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:true},'Estrella para Ava',()=>sonido('coin'))">Aprobar</button><button class="mini gris" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:false},'Vuelve a pendiente')">No</button></div>`).join('') : '<div class="vacio">Nada por revisar ahora.</div>';
@@ -496,6 +505,13 @@ function tabAva() {
   d.avaHoy.forEach((t) => { h += `<li><span>${esc(t.nombre)}</span><span>${({ pendiente: 'sin hacer', esperando: 'por revisar', aprobada: '★ hecha', caducada: 'no hecha' })[t.estado] || t.estado}</span></li>`; });
   h += '</ul>';
 
+  const gustos = (x.memoria || []).filter((m) => /^(Deseo|Le gusta|No le gusta):/i.test(m.texto));
+  const otras = (x.memoria || []).filter((m) => !/^(Deseo|Le gusta|No le gusta):/i.test(m.texto));
+  h += '<div class="sec-t">Para conocerla mejor</div>';
+  if (x.informe) h += `<div class="informe"><b>La semana de Ava · ${esc(x.informe.fecha)}</b><div>${esc(x.informe.texto).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</div></div>`;
+  else h += '<div class="vacio">Cada domingo por la tarde Lumi os prepara un resumen de su semana: qué le ilusiona, cómo se ha sentido, qué le cuesta e ideas para vosotros.</div>';
+  if (gustos.length) h += '<ul class="lista">' + gustos.slice(-12).reverse().map((m) => `<li><span>${esc(m.texto)}</span></li>`).join('') + '</ul>';
+  h += '</div><div class="col">';
   h += '<div class="sec-t">Fichas (últimas 2 semanas)</div>';
   h += (x.fichas || []).length ? '<ul class="lista">' + x.fichas.map((f) => `<li><span><b>${esc(f.nombre)}</b> · ${f.veces} ${f.veces === 1 ? 'vez' : 'veces'}${f.fallos.length ? `<br><small class="nota">Le cuesta: ${esc(f.fallos.join(', '))}</small>` : ''}</span><b>${f.pct}%</b></li>`).join('') + '</ul>' : '<div class="vacio">Todavía no ha hecho fichas.</div>';
 
@@ -515,9 +531,9 @@ function tabAva() {
   h += `<div class="sec-t">Lumi</div>`;
   h += x.lumiActiva ? '<div class="aviso azul"><b>Lumi está despierta</b>Ava ya puede hablar con ella. Aquí abajo podéis leer lo que hablan.</div>' : '<div class="aviso oro"><b>Lumi todavía no puede chatear</b>Pega aquí la clave de IA para despertarla. Mientras tanto, Lumi saluda y anima con frases propias.</div>';
   h += `<div class="fila2"><input class="campo" id="clave-ia" type="password" placeholder="${x.lumiActiva ? 'Clave guardada (escribe para cambiarla)' : 'Clave sk-ant-…'}"><button class="btn" style="margin-top:8px" onclick="guardaClave()">Guardar clave</button></div>`;
-  if ((x.memoria || []).length) h += '<p class="nota" style="margin-top:12px"><b>Lo que Lumi recuerda de Ava:</b></p><ul class="lista">' + x.memoria.map((m) => `<li><span>${esc(m.texto)}</span><button class="mini gris" data-id="${m.id}" onclick="act('borrarMemoria',{id:this.dataset.id},'Olvidado')">Borrar</button></li>`).join('') + '</ul>';
-  if ((x.chat || []).length) h += '<p class="nota" style="margin-top:12px"><b>Últimas conversaciones:</b></p><div class="chat-adulto">' + x.chat.slice(-20).map((c) => `<div class="burbuja ${c.quien === 'ava' ? 'nina' : 'lumi'}"><small>${esc(c.ts.slice(5))}</small> ${esc(c.texto)}</div>`).join('') + '</div>';
-  return h;
+  if (otras.length) h += '<p class="nota" style="margin-top:12px"><b>Lo que Lumi recuerda de Ava:</b></p><ul class="lista">' + otras.map((m) => `<li><span>${esc(m.texto)}</span><button class="mini gris" data-id="${m.id}" onclick="act('borrarMemoria',{id:this.dataset.id},'Olvidado')">Borrar</button></li>`).join('') + '</ul>';
+  if ((x.chat || []).length) h += `<details class="det"><summary>Ver conversaciones (solo si hace falta)</summary><p class="nota">Es el espacio de Ava: lo importante os llega por correo y en el resumen del domingo.</p><div class="chat-adulto">${x.chat.slice(-20).map((c) => `<div class="burbuja ${c.quien === 'ava' ? 'nina' : 'lumi'}"><small>${esc(c.ts.slice(5))}</small> ${esc(c.texto)}</div>`).join('')}</div></details>`;
+  return h + '</div></div>';
 }
 function fechaCumple(f) { const m = /^(\d{4})?-?(\d{2})-(\d{2})$/.exec(f); if (!m) return f; return (+m[3]) + ' de ' + MESES[(+m[2]) - 1] + (m[1] ? ' de ' + m[1] : ''); }
 function canjear(id) {
@@ -723,6 +739,7 @@ function renderAva() {
   });
   h += '</div></div></div><button class="salir" onclick="salir()">Cambiar de usuario</button></div>';
   $('app').innerHTML = h;
+  if (!document.querySelector('.pizarra')) avaAhora('Inicio', `${hechas} de ${d.tareas.length} misiones hechas`);
   avaAlAbrir();
 }
 const svgIco = (p) => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
@@ -791,8 +808,15 @@ function abrirLumi() {
   <div class="chat-voz"><button class="mic grande" onclick="hablarConLumi()" aria-label="Pulsa y habla con Lumi">🎤</button><span id="mic-txt">Pulsa y habla</span></div>
   <div class="chat-input" id="chat-teclado" style="display:none"><input id="chat-t" class="campo" placeholder="Escribe aquí…" onkeydown="if(event.key==='Enter')enviarLumi()"><button class="pbtn verde" onclick="enviarLumi()">Enviar</button></div>`;
   document.body.appendChild(div);
+  avaAhora('Hablando con Lumi', '');
   pintarChat();
   if (!S.chat.length) { const t = S.d.lumiActiva ? '¡Hola, Ava! Soy Lumi. Pulsa el botón rosa y cuéntame lo que quieras.' : '¡Hola, Ava! Soy Lumi. Todavía estoy aprendiendo a hablar, pero pronto podremos charlar.'; S.chat.push({ q: 'lumi', t }); pintarChat(); hablar(t); }
+}
+function tarjeta(i, si) {
+  const m = S.chat[+i]; if (!m || m.r) return;
+  m.r = si ? 'si' : 'no'; pintarChat(); sonido(si ? 'coin' : 'burbuja');
+  hablar(si ? '¡Apuntado, Ava! Me encanta saber lo que te gusta.' : 'Vale, Ava. ¡Ya sé que eso no te gusta!');
+  call('gusto', { texto: m.emoji + ' ' + m.t, si }, (r) => { delete r.lumi; S.d = r; }, true);
 }
 function toggleTeclado() { const t = $('chat-teclado'); t.style.display = t.style.display === 'none' ? 'flex' : 'none'; }
 function hablarConLumi() {
@@ -808,7 +832,9 @@ function hablarConLumi() {
 }
 function pintarChat() {
   const z = $('chat-msgs'); if (!z) return;
-  z.innerHTML = S.chat.slice(-6).map((m) => `<div class="burbuja ${m.q}">${esc(m.t)}</div>`).join('');
+  z.innerHTML = S.chat.slice(-6).map((m, i, arr) => m.q === 'tarjeta'
+    ? `<div class="tarjeta-chat"><span class="emoji">${esc(m.emoji)}</span><b>${esc(m.t)}</b>${m.r ? `<span class="tr-ok">${m.r === 'si' ? '¡Te gusta!' : 'No te gusta'}</span>` : `<div class="tr-bot"><button class="pbtn verde" data-i="${S.chat.length - arr.length + i}" onclick="tarjeta(this.dataset.i,true)">👍 ¡Sí!</button><button class="pbtn" data-i="${S.chat.length - arr.length + i}" onclick="tarjeta(this.dataset.i,false)">👎 No</button></div>`}</div>`
+    : `<div class="burbuja ${m.q}">${esc(m.t)}</div>`).join('');
   z.scrollTop = z.scrollHeight;
 }
 function mostrarPalabra(p) {
@@ -825,6 +851,7 @@ function enviarLumi() {
     const lm = r.lumi || {}, resp = lm.respuesta || '¿Me lo repites, Ava?';
     S.chat.push({ q: 'lumi', t: resp }); pintarChat(); hablar(resp);
     if (lm.palabra) mostrarPalabra(lm.palabra);
+    if (lm.mostrar) { S.chat.push({ q: 'tarjeta', emoji: lm.mostrar.emoji, t: lm.mostrar.texto }); pintarChat(); }
     $('mic-txt').textContent = 'Pulsa y habla';
     delete r.lumi; S.d = r;
   }, true);
@@ -862,6 +889,7 @@ function abrirFichas() {
   });
   h += `<p class="nota" style="text-align:center">Cada ficha terminada te da 1 estrella (hasta 3 al día). Hoy llevas ${S.d.fichasHoy || 0}.</p></div>`;
   div.innerHTML = h; document.body.appendChild(div);
+  avaAhora('Fichas', 'eligiendo ficha');
   hablar('¿Qué ficha te apetece hoy, Ava?');
 }
 function cerrarFichas() { clearInterval(S.fTimer); try { speechSynthesis.cancel(); } catch (e) {} const p = document.querySelector('.fichas'); if (p) p.remove(); render(); }
@@ -886,6 +914,7 @@ function siguientePregunta() {
   <div class="opciones">${q.ops.map((o) => `<button class="opcion${String(o).length > 3 ? ' larga' : ''}" data-v="${esc(o)}" onclick="responder(this)">${esc(o)}</button>`).join('')}</div>
   <div class="estrellitas">${'★'.repeat(f.aciertos)}${'☆'.repeat(f.total - f.aciertos)}</div>`;
   pintarReloj();
+  avaAhora('Fichas', `${FICHAS.find((x) => x[1] === f.tipo)[2]}: pregunta ${f.n + 1} de ${f.total}, ${f.aciertos} bien`);
   setTimeout(() => hablar(q.voz), 250);
 }
 function responder(b) {
@@ -907,6 +936,7 @@ function terminarFicha() {
   const div = document.querySelector('.fichas');
   div.innerHTML = `<div class="fin-ficha">${lumiSvg(160)}<h2>¡Ficha terminada!</h2><div class="estrellitas grande">${'★'.repeat(f.aciertos)}${'☆'.repeat(f.total - f.aciertos)}</div><p>${f.aciertos} de ${f.total} a la primera</p><button class="botonazo" style="background:#7C5CFF;max-width:340px" onclick="cerrarFichas();abrirFichas()">Otra ficha</button><button class="botonazo" style="background:#3FA556;max-width:340px" onclick="cerrarFichas()">Volver</button></div>`;
   sonido('premio'); confeti(60);
+  avaAhora('Fichas', `terminó ${FICHAS.find((x) => x[1] === f.tipo)[2]}: ${f.aciertos} de ${f.total}`);
   hablar(f.aciertos >= 4 ? '¡Fenomenal, Ava! Lo has hecho genial. ¡Te has ganado una estrella!' : '¡Muy bien, Ava! Cuanto más practiques, más fácil será. ¡Toma tu estrella!');
   call('fichaHecha', { tipo: f.tipo, aciertos: f.aciertos, total: f.total, segundos: seg, fallos: f.fallos.join(',') }, (r) => { S.d = r; }, true);
 }
@@ -921,6 +951,7 @@ function abrirPizarra() {
   <button class="pbtn" onclick="pGrosor(this)" id="pg">Fino</button><button class="pbtn" id="pgoma" onclick="pGoma()">Goma</button><button class="pbtn" onclick="pDeshacer()">Deshacer</button><button class="pbtn" onclick="pBorrar()">Borrar todo</button>
   <button class="pbtn verde" onclick="pGuardar()">Guardar</button><button class="pbtn" onclick="pCerrar()">Salir</button></div><canvas id="pz"></canvas>`;
   document.body.appendChild(div);
+  avaAhora('Pizarra', 'dibujando');
   const cv = $('pz'), r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = r.width * dpr; cv.height = r.height * dpr;
   const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, r.width, r.height); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -952,6 +983,17 @@ function pGuardar() {
   sonido('premio'); confeti(); hablar('¡Qué dibujo tan bonito! Se lo guardo a papá y a mamá.');
   call('dibujo', { data }, (r) => { S.d = r; toast('¡Dibujo guardado!'); });
 }
+
+/* ---------- qué está haciendo Ava (para que papá y mamá lo vean) ---------- */
+let AH = { p: '', d: '' };
+function avaAhora(pantalla, detalle) { if (!S.d || S.d.modo !== 'ava') return; AH = { p: pantalla, d: detalle || '' }; enviarAhora(); }
+function enviarAhora() {
+  if (!API || API === 'PENDIENTE' || !S.user) return;
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'ahora', user: S.user, pin: '', p: { pantalla: AH.p, detalle: AH.d } }) }).catch(() => {});
+}
+setInterval(() => { if (S.d && S.d.modo === 'ava' && !document.hidden && AH.p) enviarAhora(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (S.d && S.d.modo === 'ava') { if (document.hidden) { AH = { p: 'Tablet en reposo', d: '' }; enviarAhora(); } else render(); } });
+setInterval(() => { if (S.d && S.d.modo === 'adulto' && S.tab === 'ava' && !document.hidden && !$('modal').classList.contains('show')) refrescar(true); }, 15000);
 
 /* ---------- arranque ---------- */
 setInterval(() => { if (S.user && S.d && !document.hidden && !$('modal').classList.contains('show') && !document.querySelector('.pizarra')) refrescar(true); }, 60000);

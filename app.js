@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.10.1 */
+/* Familia Mariposa · pantallas · v3.11 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -241,9 +241,9 @@ function irTab(t) { S.tab = t; if (t === 'cal') S.cal = null; render(); window.s
 const ordenHora = (a, b) => { const x = aMin(a.hora), y = aMin(b.hora); return (x < 0 ? 9999 : x) - (y < 0 ? 9999 : y); };
 function horaAhoraMin() { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
 function filaMia(t, marcaAhora) {
-  const hecho = ['hecha', 'rescatada', 'cuidadora'].includes(t.estado), espera = t.estado === 'validar';
+  const hecho = ['hecha', 'rescatada', 'cuidadora', 'otro'].includes(t.estado), espera = t.estado === 'validar';
   const otroN = S.d.otro.nombre;
-  let extra = { relevo: 'pediste relevo', cuidadora: 'la cuidadora', rescatada: 'te rescató ' + nombreDe(t.hechoPor) }[t.estado] || (t.hechoPor === 'juntos' ? 'juntos' : '');
+  let extra = { relevo: 'pediste relevo', cuidadora: 'otra persona', nohecha: 'no hecha: ' + (t.valida || ''), rescatada: 'te rescató ' + nombreDe(t.hechoPor) }[t.estado] || (t.hechoPor === 'juntos' ? 'juntos' : '');
   if (espera) extra = t.hechoPor === S.d.yo.id ? `falta que ${otroN} la valide` : `${otroN} dice que ${t.valida === 'juntos' ? 'la habéis hecho juntos' : t.valida.indexOf('rescate') === 0 ? 'te la ha rescatado' : 'la ha hecho'}`;
   let h = `<div class="tarea${hecho ? ' ok' : ''}${espera ? ' espera' : ''}${marcaAhora ? ' ahora' : ''}">`;
   const puede = (['pendiente', 'hecha'].includes(t.estado) && t.hechoPor !== 'juntos') || (espera && t.hechoPor === S.d.yo.id);
@@ -306,6 +306,8 @@ function tabHoy() {
   if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Canjes bloqueados para toda la familia</b>Hay tareas pasadas de plazo: ${esc(d.bloqueos.join(', '))}. Ponedlas al día para volver a jugar cartas y canjear.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
 
+  (d.proximosCumples || []).forEach((p) => { h += `<div class="aviso oro"><b>🎂 ${p.faltan === 0 ? '¡Hoy es el cumple de ' + esc(p.nombre) + '!' : 'Cumple de ' + esc(p.nombre) + ' en ' + p.faltan + (p.faltan === 1 ? ' día' : ' días')}</b>${p.faltan === 0 ? 'No os olvidéis de felicitarle.' : '¿Regalo o plan pensado?'}</div>`; });
+  if (d.planRopa && d.planRopa.hechas < d.planRopa.total && d.planRopa.total) { const pr = d.planRopa; h += `<div class="aviso azul plan-r"><b>🧺 Objetivo: ropa al día · ${pr.hechas}/${pr.total} pasos</b><span class="pbar"><i style="width:${Math.round(pr.hechas / pr.total * 100)}%"></i></span>5 lavadoras extra, una al día (lavadora → secadora → doblar y colocar). Cuando esté al día, la rutina queda en 4 lavadoras por semana.</div>`; }
   const pv = d.porValidar || [];
   if (pv.length) {
     const noche = new Date().getHours() >= 21;
@@ -331,7 +333,9 @@ function tabHoy() {
   h += `<div class="sec-t">Tus tareas de hoy <span>${mias.filter((t) => t.estado !== 'pendiente').length}/${mias.length}</span></div>`;
   h += mias.length ? mias.map((t) => filaMia(t, sig && t.id === sig.id && aMin(t.hora) >= 0)).join('') : '<div class="vacio">Hoy no tienes nada asignado.</div>';
   h += '</div><div class="col">';
-  if (d.atrasadas.length) { h += '<div class="sec-t">Atrasadas</div>' + d.atrasadas.map(filaAtrasada).join(''); }
+  const jt = d.hoy.concat(d.atrasadas).filter((t) => t.quien === 'juntos' && t.estado === 'pendiente');
+  if (jt.length) h += '<div class="sec-t">Para hacer juntos</div>' + jt.map((t) => `<div class="tarea"><span style="font-size:24px">👫</span><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">Cuando estéis los dos libres · +${t.monedas} cada uno</div></div><button class="mini verde" data-id="${t.id}" onclick="act('juntos',{id:this.dataset.id},'¡Hecha juntos! Falta que ${esc(d.otro.nombre)} lo valide',()=>{sonido('ok');confeti(25)})">Hecha</button></div>`).join('');
+  if (d.atrasadas.filter((t) => t.quien !== 'juntos').length) { h += '<div class="sec-t">Atrasadas</div>' + d.atrasadas.filter((t) => t.quien !== 'juntos').map(filaAtrasada).join(''); }
   const suyas = d.hoy.filter((t) => t.quien === d.otro.id).sort(ordenHora);
   h += `<div class="sec-t">Tareas de ${esc(d.otro.nombre)} <span>${suyas.filter((t) => t.estado !== 'pendiente').length}/${suyas.length}</span></div>`;
   h += suyas.length ? suyas.map(filaSuya).join('') : `<div class="vacio">${esc(d.otro.nombre)} no tiene tareas hoy.</div>`;
@@ -354,9 +358,15 @@ function opciones(id) {
   let h = `<h3>${esc(t.nombre)}</h3>`;
   h += `<button class="btn" data-id="${id}" onclick="cerrarModal();act('juntos',{id:this.dataset.id},'¡Hecha entre los dos! Falta que ${esc(d.otro.nombre)} lo valide',()=>{sonido('ok');confeti(25)})">La hemos hecho juntos (+${t.monedas} cada uno)</button>`;
   if (t.quien === d.yo.id && t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('relevo',{id:this.dataset.id},'Relevo pedido. Le llega un aviso.')">Pedir relevo a ${esc(d.otro.nombre)} (pagas ${t.monedas})</button>`;
-  if (t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('cuidadora',{id:this.dataset.id},'Anotado: cuidadora o abuelos')">La hace la cuidadora o los abuelos (sin monedas)</button>`;
+  if (['pendiente', 'relevo'].includes(t.estado)) {
+    h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('cuidadora',{id:this.dataset.id},'Anotado: la hizo otra persona')">La ha hecho otra persona (abuela, cuidadora…) · ni suma ni resta</button>`;
+    h += `<button class="btn sec" data-id="${id}" onclick="noLaHice(this.dataset.id)">No la he hecho porque no he querido · −1</button>`;
+  }
   h += '<button class="btn sec" onclick="cerrarModal()">Cancelar</button>';
   modal(h);
+}
+function noLaHice(id) {
+  modal(`<h3>¿Por qué no se ha hecho?</h3><p class="nota">Se resta 1 moneda y queda el motivo, para que lo veáis los dos.</p><input class="campo" id="nh-m" placeholder="Me fui a pádel, no me apetecía…"><div class="chips">${['me fui a pádel', 'no me apetecía', 'se me olvidó', 'preferí descansar'].map((m) => `<button class="chip" onclick="$('nh-m').value=this.textContent">${m}</button>`).join('')}</div><button class="btn" data-id="${id}" onclick="if(!$('nh-m').value.trim()){toast('Pon el motivo');return;}cerrarModal();act('noHecha',{id:this.dataset.id,motivo:$('nh-m').value},'Anotado: −1 moneda')">Anotar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function nuevoMenu() {
   modal(`<h3>Añadir</h3><button class="btn" onclick="formTarea()">Una tarea</button><button class="btn sec" onclick="formEvento()">Algo en el calendario</button><button class="btn sec" onclick="formNota()">Una nota</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
@@ -573,6 +583,7 @@ function verNovedades() {
 function tabCartas() {
   const d = S.d;
   let h = `<p class="nota">Tienes <b>${d.yo.saldo} monedas</b> y en la caja hay <b>${euros(d.caja)}</b>. La primera carta del día gana: quien la recibe no puede contraatacar hasta mañana, y no se puede rechazar.</p>`;
+  if (d.cajaMia) h += `<div class="aviso oro"><b>💶 Dinero del juego de este mes</b>Mete 100 € en el sobre del juego y pulsa el botón; así cuenta en la caja.<button class="mini verde" style="margin-top:8px" onclick="act('cajaPuesta',{},'¡Apuntado en la caja!',()=>clink())">Ya lo he metido</button></div>`;
   if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Cartas bloqueadas</b>Primero hay que ponerse al día: ${esc(d.bloqueos.join(', '))}.</div>`;
   if (d.bloqueado) h += `<div class="aviso oro"><b>Hoy jugó primero ${esc(d.otro.nombre)}</b>Mañana podrás jugar tú.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>Carta de ${esc(nombreDe(c.de))} sin rascar</span></button>`; });
@@ -929,11 +940,12 @@ function formReiniciar() {
   <label class="chk"><input type="checkbox" id="rz-not"> Borrar notas y chat de pareja</label>
   <label class="chk"><input type="checkbox" id="rz-hor"> Borrar los horarios puestos</label>
   <label class="lab">Monedas para empezar cada uno</label><input class="campo" id="rz-m" type="number" min="0" value="0">
+  <label class="lab">Estrellas para empezar Ava</label><input class="campo" id="rz-e" type="number" min="0" value="10">
   <label class="lab">Escribe EMPEZAR para confirmar</label><input class="campo" id="rz-c" placeholder="EMPEZAR" autocapitalize="characters">
   <button class="btn" onclick="reiniciarYa()">Poner a cero y empezar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function reiniciarYa() {
-  const p = { confirmar: $('rz-c').value.trim(), ava: $('rz-ava').checked, dinero: $('rz-din').checked, notas: $('rz-not').checked, horario: $('rz-hor').checked, monedas: Number($('rz-m').value) || 0 };
+  const p = { confirmar: $('rz-c').value.trim(), ava: $('rz-ava').checked, dinero: $('rz-din').checked, notas: $('rz-not').checked, horario: $('rz-hor').checked, monedas: Number($('rz-m').value) || 0, estrellasAva: Number($('rz-e').value) || 0 };
   if (p.confirmar.toUpperCase() !== 'EMPEZAR') { toast('Escribe EMPEZAR para confirmar'); return; }
   cerrarModal(); act('reiniciar', p, '¡Todo a cero! Empezamos de verdad', () => { sonido('premio'); confeti(80); });
 }
@@ -1182,7 +1194,9 @@ function melodia() {
     n.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(AC.destination); const t = t0 + i * .18; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.2, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.start(t); o.stop(t + .32); });
   } catch (e) {}
 }
+function lumiReacciona(p, ms) { S.lumiPose = p; document.querySelectorAll('.lumi-btn .lumi-img').forEach((x) => { x.src = 'img/lumi-' + p + '.webp'; x.classList.remove('rebota'); void x.offsetWidth; x.classList.add('rebota'); }); clearTimeout(S.tPose); S.tPose = setTimeout(() => { S.lumiPose = null; document.querySelectorAll('.lumi-btn .lumi-img').forEach((x) => { x.src = 'img/lumi-' + lumiPose() + '.webp'; }); }, ms || 3000); }
 function avaToca(id) {
+  lumiReacciona('celebra', 3500);
   const d = S.d, t = d.tareas.find((x) => x.id === id), va = t.estado === 'pendiente';
   if (va) {
     sonido('ok'); confeti(30);

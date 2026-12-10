@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.3.0 */
+/* Familia Mariposa · pantallas · v3.4.0 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -588,8 +588,68 @@ function tabMas() {
   <p class="nota" style="text-align:center;margin-top:20px">Familia Mariposa · versión ${esc(d.version || '')}</p>`;
 }
 function tabDinero() {
-  return tabCaja() + '<div class="aviso azul" style="margin-top:18px"><b>Próximamente: cuentas de casa y objetivos de ahorro</b>Lo estamos preparando a vuestra medida.</div>';
+  const d = S.d, x = d.dinero; S.din = S.din || 'resumen';
+  let h = `<div class="segm">${[['resumen', 'Resumen'], ['movs', 'Movimientos'], ['ahorro', 'Ahorro'], ['caja', 'Caja del juego']].map((t) => `<button class="${S.din === t[0] ? 'on' : ''}" onclick="S.din='${t[0]}';render()">${t[1]}</button>`).join('')}</div>`;
+  if (!x) return h + '<div class="vacio" style="margin-top:12px">Actualiza el servidor para usar las cuentas.</div>' + (S.din === 'caja' ? tabCaja() : '');
+  if (S.din === 'caja') return h + tabCaja();
+  h += `<button class="btn asis-btn" onclick="abrirAsistente()">🎤 Dímelo hablando: «me he gastado 45 € en el súper»</button>`;
+  h += `<div class="fila3"><button class="btn sec" onclick="formCuenta('gasto')">+ Gasto</button><button class="btn sec" onclick="formCuenta('ingreso')">+ Ingreso</button><button class="btn sec" onclick="formCuenta('aporte')">+ Al bote</button></div>`;
+  if (S.din === 'movs') {
+    h += '<div class="sec-t">Movimientos de este mes</div><ul class="lista">';
+    x.movimientos.forEach((m) => { h += `<li><span><b>${esc(m.concepto || m.categoria || TIPO_CUENTA[m.tipo])}</b><br><small class="nota">${esc(m.fecha.slice(5))} · ${esc(quienTxt(m.quien))} · ${esc(TIPO_CUENTA[m.tipo])}${m.tipo === 'gasto' ? ' ' + (m.comun ? 'común' : 'personal') + ' · ' + esc(m.categoria) : ''}</small></span><span style="display:flex;align-items:center;gap:6px"><b style="color:${m.tipo === 'gasto' ? '#A8401F' : '#2F7A3E'}">${m.tipo === 'gasto' ? '−' : '+'}${euros(m.importe)}</b><button class="mas" data-id="${m.id}" onclick="borraCuenta(this.dataset.id)" aria-label="Borrar">⋯</button></span></li>`; });
+    if (!x.movimientos.length) h += '<li><span class="nota">Todavía no hay movimientos este mes.</span></li>';
+    return h + '</ul>';
+  }
+  if (S.din === 'ahorro') {
+    h += '<div class="sec-t">Objetivos de ahorro <button class="mini gris" onclick="formObjetivo()">+ Objetivo</button></div>';
+    x.objetivos.forEach((o) => {
+      const pct = o.meta ? Math.min(100, Math.round(o.llevado / o.meta * 100)) : 0;
+      h += `<div class="objetivo"><div class="dfila" style="justify-content:space-between"><b>${esc(o.nombre)}</b><button class="mas" data-id="${o.id}" onclick="formObjetivo(this.dataset.id)" aria-label="Editar">⋯</button></div><div class="barra-o"><i style="width:${pct}%"></i></div><div class="nota">${euros(o.llevado)} de ${euros(o.meta)} (${pct}%)${o.fecha ? ' · para el ' + esc(fechaCumple(o.fecha)) : ''}${o.alMes ? ' · a este ritmo, unos ' + euros(o.alMes) + ' al mes' : ''}</div>${o.nota ? `<div class="nota">${esc(o.nota)}</div>` : ''}<button class="mini verde" data-id="${o.id}" onclick="formCuenta('ahorro',this.dataset.id)">+ Meter en el sobre</button></div>`;
+    });
+    if (!x.objetivos.length) h += '<div class="vacio">Crea un objetivo, por ejemplo las vacaciones de agosto.</div>';
+    return h;
+  }
+  // resumen
+  if (!x.revisadaSemana) h += `<div class="aviso oro"><b>¿Has apuntado todos tus gastos de esta semana?</b>${x.diasSinGastos !== null && x.diasSinGastos >= 7 ? `Hace ${x.diasSinGastos} días que no apuntas ningún gasto. ` : ''}Si lo llevas al día todas las semanas, empiezas el mes siguiente con +${x.bono} monedas.<div class="dfila" style="margin-top:8px"><button class="mini verde" onclick="act('revision',{respuesta:'al dia'},'¡Genial! Semana al día')">Sí, está todo</button><button class="mini gris" onclick="formCuenta('gasto')">Me falta apuntar</button></div></div>`;
+  else h += '<div class="aviso azul"><b>Semana al día ✓</b>Ya has revisado tus gastos de esta semana.</div>';
+  const b = x.bote;
+  h += `<div class="cols"><div class="col"><div class="sec-t">Bote común · ${esc(nombreMes(x.mes))}</div><div class="bote"><div><small>Puesto</small><b>${euros(b.aportado)}</b></div><div><small>Gastado</small><b>${euros(b.gastado)}</b></div><div><small>Queda</small><b style="color:${b.queda < 0 ? '#A8401F' : '#2F7A3E'}">${euros(b.queda)}</b></div></div>`;
+  if (b.queda < 0) h += '<p class="nota">El bote está en negativo: alguien ha adelantado dinero para gastos comunes.</p>';
+  h += '<div class="sec-t">Cada uno este mes</div>';
+  x.personas.forEach((p) => { h += `<div class="persona-d"><b>${esc(p.id === d.yo.id ? 'Tú' : p.nombre)}</b><div class="pd-grid"><span>Ingresos<br><b>${euros(p.ingresos)}</b></span><span>Al bote<br><b>${euros(p.aportado)}</b></span><span>Personal<br><b>${euros(p.personal)}</b></span><span>Ahorro<br><b>${euros(p.ahorrado)}</b></span><span>Le queda<br><b style="color:${p.disponible < 0 ? '#A8401F' : '#2F7A3E'}">${euros(p.disponible)}</b></span></div>${p.comunPagado ? `<small class="nota">Ha pagado ${euros(p.comunPagado)} de gastos comunes</small>` : ''}</div>`; });
+  h += '</div><div class="col"><div class="sec-t">Gastos por categoría</div>';
+  x.presupuestos.forEach((c) => {
+    const pct = c.mensual ? Math.min(100, Math.round(c.gastado / c.mensual * 100)) : 0, pasa = c.mensual && c.gastado > c.mensual;
+    h += `<button class="cat" data-c="${esc(c.categoria)}" data-m="${c.mensual || ''}" onclick="formPresupuesto(this.dataset.c,this.dataset.m)"><span class="dfila" style="justify-content:space-between;width:100%"><span>${esc(c.categoria)}</span><span>${euros(c.gastado)}${c.mensual ? ' / ' + euros(c.mensual) : ''}</span></span>${c.mensual ? `<span class="barra-o ${pasa ? 'pasa' : ''}"><i style="width:${pct}%"></i></span>` : '<small class="nota">Toca para poner un presupuesto</small>'}</button>`;
+  });
+  return h + '</div></div>';
 }
+const TIPO_CUENTA = { gasto: 'Gasto', ingreso: 'Ingreso', aporte: 'Al bote común', ahorro: 'Ahorro' };
+function nombreMes(m) { const [y, mm] = m.split('-'); return MESES[+mm - 1] + ' ' + y; }
+function formCuenta(tipo, objetivo) {
+  const x = S.d.dinero, t = { gasto: 'Nuevo gasto', ingreso: 'Nuevo ingreso', aporte: 'Dinero al bote común', ahorro: 'Meter en el sobre de ahorro' }[tipo];
+  modal(`<h3>${t}</h3><label class="lab">Importe (€)</label><input class="campo" id="cu-i" type="number" inputmode="decimal" step="0.01" placeholder="0,00">
+  <label class="lab">${tipo === 'ingreso' ? 'De dónde (nómina, paro, Efecto Mariposa…)' : 'Concepto'}</label><input class="campo" id="cu-c" placeholder="${tipo === 'gasto' ? 'Ej. Compra en el súper' : ''}">
+  ${tipo === 'gasto' ? `<label class="lab">¿Es común o solo tuyo?</label><div class="segm" id="cu-com"><button data-v="si" class="on" onclick="segm(this)">Común (casa, Ava…)</button><button data-v="no" onclick="segm(this)">Personal</button></div>
+  <label class="lab">Categoría</label><select class="campo" id="cu-cat">${x.categorias.map((c) => `<option>${esc(c)}</option>`).join('')}</select>` : ''}
+  ${tipo === 'ahorro' ? `<label class="lab">Objetivo</label><select class="campo" id="cu-o">${x.objetivos.map((o) => `<option value="${o.id}" ${o.id === objetivo ? 'selected' : ''}>${esc(o.nombre)}</option>`).join('')}</select>` : ''}
+  <label class="lab">Día</label><input class="campo" id="cu-f" type="date" value="${S.d.fecha}">
+  <button class="btn" onclick="guardaCuenta('${tipo}')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaCuenta(tipo) {
+  const i = parseFloat(String($('cu-i').value).replace(',', '.')); if (!i) { toast('Pon el importe'); return; }
+  const p = { tipo, importe: i, concepto: $('cu-c').value, fecha: $('cu-f').value };
+  if (tipo === 'gasto') { p.comun = valSegm('cu-com') === 'si'; p.categoria = $('cu-cat').value; }
+  if (tipo === 'ahorro') p.objetivo = $('cu-o').value;
+  cerrarModal(); act('cuenta', p, 'Apuntado', () => sonido('coin'));
+}
+function borraCuenta(id) { preguntar('Borrar movimiento', '¿Seguro que quieres borrar este movimiento?', 'Borrar', () => act('borrarCuenta', { id }, 'Borrado')); }
+function formObjetivo(id) {
+  const o = id ? S.d.dinero.objetivos.find((x) => x.id === id) : {};
+  modal(`<h3>${id ? 'Editar objetivo' : 'Nuevo objetivo'}</h3><label class="lab">Para qué ahorramos</label><input class="campo" id="ob-n" value="${esc(o.nombre || '')}" placeholder="Ej. Vacaciones de agosto"><label class="lab">Cantidad (€)</label><input class="campo" id="ob-m" type="number" value="${o.meta || ''}"><label class="lab">Para cuándo (opcional)</label><input class="campo" id="ob-f" type="date" value="${esc(o.fecha || '')}"><label class="lab">Nota</label><input class="campo" id="ob-t" value="${esc(o.nota || '')}"><button class="btn" data-id="${esc(id || '')}" onclick="guardaObjetivo(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaObjetivo(id) { const p = { id, nombre: $('ob-n').value.trim(), meta: $('ob-m').value, fecha: $('ob-f').value, nota: $('ob-t').value }; if (!p.nombre || !+p.meta) { toast('Pon nombre y cantidad'); return; } cerrarModal(); act('objetivo', p, 'Objetivo guardado'); }
+function formPresupuesto(c, m) { modal(`<h3>Presupuesto: ${esc(c)}</h3><p class="nota">¿Cuánto queréis gastar como mucho al mes en esto? Déjalo vacío para quitarlo.</p><input class="campo" id="pr-m" type="number" value="${esc(m || '')}" placeholder="Ej. 400"><button class="btn" data-c="${esc(c)}" onclick="cerrarModal();act('presupuesto',{categoria:this.dataset.c,mensual:$('pr-m').value},'Presupuesto guardado')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`); }
 function sinLeerPareja() {
   const d = S.d; if (!d || !d.pareja) return 0;
   let v = ''; try { v = localStorage.getItem('fm_pareja_' + d.yo.id) || ''; } catch (e) {}
@@ -631,7 +691,7 @@ function guardaPlan(id) { const t = $('pl-t').value.trim(); if (!t) { toast('Esc
 /* asistente por voz para los adultos */
 function abrirAsistente() {
   S.asis = S.asis || [];
-  modal(`<h3>🎤 Dímelo hablando</h3><p class="nota">Ej.: «Esta semana libro el martes y el jueves; el resto, de 9:30 a 13:30 y de 17:30 a 21:30». O «Apunta médico de Ava el lunes a las 10».</p><div class="asis-msgs" id="asis-msgs"></div><div class="chat-input"><input id="as-t" class="campo" placeholder="Escribe o pulsa el micro…" onkeydown="if(event.key==='Enter')enviaAsis()"><button class="mini gris" onclick="dictar('as-t',()=>enviaAsis())" aria-label="Hablar">🎤</button><button class="mini" onclick="enviaAsis()">Enviar</button></div><button class="btn sec" onclick="cerrarModal();S.cal=null;render()">Cerrar</button>`);
+  modal(`<h3>🎤 Dímelo hablando</h3><p class="nota">Ej.: «Esta semana libro el martes y el jueves; el resto, de 9:30 a 13:30 y de 17:30 a 21:30», «Apunta médico de Ava el lunes a las 10» o «Me he gastado 45 € en el súper, para casa».</p><div class="asis-msgs" id="asis-msgs"></div><div class="chat-input"><input id="as-t" class="campo" placeholder="Escribe o pulsa el micro…" onkeydown="if(event.key==='Enter')enviaAsis()"><button class="mini gris" onclick="dictar('as-t',()=>enviaAsis())" aria-label="Hablar">🎤</button><button class="mini" onclick="enviaAsis()">Enviar</button></div><button class="btn sec" onclick="cerrarModal();S.cal=null;render()">Cerrar</button>`);
   pintaAsis();
 }
 function pintaAsis() { const z = $('asis-msgs'); if (!z) return; z.innerHTML = S.asis.slice(-8).map((m) => `<div class="pm ${m.q === 'yo' ? 'mio' : ''}">${esc(m.t)}${m.h && m.h.length ? `<small>✓ ${esc(m.h.join(' · '))}</small>` : ''}</div>`).join('') || '<div class="nota">Pulsa 🎤 y habla.</div>'; z.scrollTop = z.scrollHeight; }
@@ -640,7 +700,7 @@ function enviaAsis() {
   i.value = ''; const hist = S.asis.slice(-8); S.asis.push({ q: 'yo', t }); S.asis.push({ q: 'as', t: 'Pensando…' }); pintaAsis();
   call('asistente', { texto: t, historial: hist }, (r) => {
     S.asis.pop(); const a = r.asistente || {}; S.asis.push({ q: 'as', t: a.respuesta || 'Hecho.', h: a.hecho || [] }); pintaAsis();
-    delete r.asistente; S.d = r; S.cal = null;
+    delete r.asistente; S.d = r; S.cal = null; if (S.tab === 'dinero' || S.tab === 'nos') render();
   });
 }
 const volver = () => `<button class="mini gris" style="margin:6px 0" onclick="S.mas='menu';render()">‹ Volver</button>`;

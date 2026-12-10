@@ -307,3 +307,18 @@ nav.abajo button{font-size:11px}
 .mes{grid-template-columns:repeat(7,minmax(0,1fr))}
 .mes button{min-width:0;overflow:hidden}
 @media(min-width:1000px){nav.abajo div{grid-template-columns:1fr}nav.abajo button{font-size:12px}}
+/* v3.4 dinero */
+.fila3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bote{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bote div{background:#fff;border:1px solid #ECE8F4;border-radius:14px;padding:10px;text-align:center}
+.bote small{display:block;font-size:12px;color:#5E5878}.bote b{font-family:'Fredoka',sans-serif;font-size:22px}
+.persona-d{background:#fff;border:1px solid #ECE8F4;border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.pd-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:11px;color:#5E5878;margin-top:6px}
+.pd-grid b{font-size:14px;color:#1F1B3A}
+.cat{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;background:#fff;border:1px solid #ECE8F4;border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:14px;color:#1F1B3A;text-align:left}
+.barra-o{display:block;width:100%;height:10px;background:#F1EEF7;border-radius:999px;overflow:hidden}
+.barra-o i{display:block;height:100%;background:linear-gradient(90deg,#3FA556,#7BD389);border-radius:999px}
+.barra-o.pasa i{background:linear-gradient(90deg,#E0442B,#FF7A59)}
+.objetivo{background:#fff;border:1px solid #ECE8F4;border-radius:16px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+.objetivo .barra-o{height:16px}
+@media(max-width:420px){.pd-grid{grid-template-columns:repeat(3,1fr)}}

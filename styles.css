@@ -292,3 +292,18 @@ body.lumi-habla .lumi-svg{animation:flota 1s ease-in-out infinite}
 }
 .billete .eur,.billete small{color:#fff}
 .billete{border:0}
+/* v3.3 */
+nav.abajo div{grid-template-columns:repeat(6,1fr)}
+nav.abajo button{font-size:11px}
+.asis-btn{background:#7C5CFF}
+.asis-msgs{display:flex;flex-direction:column;gap:8px;max-height:44vh;overflow-y:auto;margin:10px 0}
+.pareja{display:flex;flex-direction:column;gap:8px;max-height:52vh;min-height:200px;overflow-y:auto;background:#F7F5FB;border-radius:16px;padding:10px}
+.pm{max-width:85%;background:#fff;border-radius:16px;padding:8px 12px;font-size:15px;align-self:flex-start;border:1px solid #ECE8F4}
+.pm.mio{align-self:flex-end;background:#F1ECFF}
+.pm b{display:block;font-size:12px;color:#5E5878}.pm small{display:block;font-size:11px;color:#5E5878;margin-top:2px}
+.plan{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #ECE8F4;border-radius:14px;padding:8px 10px;margin-bottom:8px}
+.chat-input .mini{min-height:48px}
+@media(min-width:1000px){.mes .pts{display:flex}}
+.mes{grid-template-columns:repeat(7,minmax(0,1fr))}
+.mes button{min-width:0;overflow:hidden}
+@media(min-width:1000px){nav.abajo div{grid-template-columns:1fr}nav.abajo button{font-size:12px}}

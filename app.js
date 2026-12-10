@@ -1,10 +1,11 @@
-/* Familia Mariposa · pantallas · v3.2.0 */
+/* Familia Mariposa · pantallas · v3.3.0 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
 const S = { user: null, pin: '', d: null, tab: 'hoy', users: [], buf: '', pend: null, cal: null, calVista: 'semana', calFecha: null, mas: 'menu' };
 const COLORES = ['#8E2A4B', '#7C5CFF', '#3FA556', '#7BD389', '#4D8DF7', '#2EC4B6', '#E85D9A', '#FF7A59', '#FFC23D', '#1F1B3A'];
 const TIPOS_EV = [['trabajo', 'Trabajo', '#8E2A4B'], ['reunion', 'Reunión', '#7C5CFF'], ['cita', 'Médico o cita', '#E85D9A'], ['salida', 'Salida o plan', '#3FA556'], ['cole', 'Cole o extraescolar', '#E0A000'], ['otro', 'Otro', '#4D8DF7']];
+const TIPOS_FORM = TIPOS_EV;
 const STAR = '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="#FFC23D" stroke="#E0A000" stroke-width="1"/></svg>';
 
 const $ = (id) => document.getElementById(id);
@@ -195,26 +196,28 @@ function teclaPin(k) {
 function render() { if (!S.d) return; if (S.d.modo === 'ava') renderAva(); else renderAdulto(); }
 
 /* ================= ADULTOS ================= */
-const TABS = [['hoy', 'Hoy', 'M4 12l5 5L20 6'], ['cal', 'Calendario', 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4'], ['cartas', 'Cartas', 'M4 6h11v14H4zM9 3h11v14'], ['ava', 'Ava', 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z'], ['mas', 'Más', 'M5 12h.01M12 12h.01M19 12h.01']];
+const TABS = [['hoy', 'Hoy', 'M4 12l5 5L20 6'], ['cal', 'Calendario', 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4'], ['cartas', 'Cartas', 'M4 6h11v14H4zM9 3h11v14'], ['ava', 'Ava', 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z'], ['dinero', 'Dinero', 'M3 7h18v12H3zM3 11h18M16 15h2'], ['nos', 'Nosotros', 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z']];
 function renderAdulto() {
   const d = S.d, yo = d.yo, ot = d.otro;
   let h = `<div class="adulto" style="--c:${esc(yo.color)};--cd:${oscuro(yo.color)}">`;
   h += `<header class="top"><div><div class="sub">${esc(d.diaTxt)}</div><div class="hola">Hola, ${esc(yo.nombre)}</div></div><button class="avbtn" onclick="perfil()" aria-label="Mi perfil">${avatar(yo, 50)}</button></header>`;
   h += `<div class="saldos"><div class="saldo" style="background:${claro(yo.color)}"><b style="color:${oscuro(yo.color)}">TÚ</b><span style="color:${oscuro(yo.color)}">${yo.saldo} <small>monedas</small></span></div>`;
   h += `<div class="saldo" style="background:${claro(ot.color)}"><b style="color:${oscuro(ot.color)}">${esc(String(ot.nombre).toUpperCase())}</b><span style="color:${oscuro(ot.color)}">${ot.saldo} <small>monedas</small></span></div></div>`;
-  h += '<main>' + ({ hoy: tabHoy, cal: tabCal, cartas: tabCartas, ava: tabAva, mas: tabMas })[S.tab]() + '</main>';
+  if (!({ hoy: 1, cal: 1, cartas: 1, ava: 1, dinero: 1, nos: 1 })[S.tab]) S.tab = 'hoy';
+  h += '<main>' + ({ hoy: tabHoy, cal: tabCal, cartas: tabCartas, ava: tabAva, dinero: tabDinero, nos: tabNosotros })[S.tab]() + '</main>';
   if (S.tab === 'hoy') h += '<button class="fab" onclick="nuevoMenu()" aria-label="Añadir">+</button>';
   h += '<nav class="abajo"><div>';
   TABS.forEach((t) => {
     let n = 0;
     if (t[0] === 'ava') n = d.avaHoy.filter((x) => x.estado === 'esperando').length;
     if (t[0] === 'cartas') n = d.cartasRecibidas.length;
+    if (t[0] === 'nos') n = sinLeerPareja();
     h += `<button class="${S.tab === t[0] ? 'on' : ''}" data-t="${t[0]}" onclick="irTab(this.dataset.t)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t[2]}"/></svg>${t[1]}${n ? `<span class="punto">${n}</span>` : ''}</button>`;
   });
   $('app').innerHTML = h + '</div></nav></div>';
   if (S.tab === 'cal' && !S.cal) cargarCal();
 }
-function irTab(t) { S.tab = t; if (t === 'cal') S.cal = null; if (t === 'mas') S.mas = 'menu'; render(); window.scrollTo(0, 0); }
+function irTab(t) { S.tab = t; if (t === 'cal') S.cal = null; render(); window.scrollTo(0, 0); if (t === 'nos') { marcarLeidoPareja(); const z = $('pareja-msgs'); if (z) z.scrollTop = z.scrollHeight; } }
 
 /* ----- HOY ----- */
 const ordenHora = (a, b) => { const x = aMin(a.hora), y = aMin(b.hora); return (x < 0 ? 9999 : x) - (y < 0 ? 9999 : y); };
@@ -249,6 +252,14 @@ function filaAtrasada(t) {
   return h + '</div>';
 }
 function colorTipo(t) { const x = TIPOS_EV.find((e) => e[0] === t); return x ? x[2] : '#4D8DF7'; }
+// El trabajo y las libranzas salen con el color de cada persona
+function colorEv(e) {
+  if ((e.tipo === 'trabajo' || e.tipo === 'libre') && S.d && S.d.yo) {
+    const c = e.quien === S.d.yo.id ? S.d.yo.color : (e.quien === S.d.otro.id ? S.d.otro.color : null);
+    if (c) return e.tipo === 'libre' ? c + '88' : c;
+  }
+  return colorTipo(e.tipo);
+}
 function tabHoy() {
   const d = S.d; let h = '';
   if (d.yo.pinDefecto) h += `<div class="aviso oro"><b>Cambia tu PIN</b>Aún tienes el PIN de prueba. Toca tu foto, arriba, para cambiarlo.</div>`;
@@ -266,7 +277,7 @@ function tabHoy() {
   }
   if (d.eventosHoy.length) {
     h += '<div class="sec-t">Agenda de hoy</div><div class="agenda">';
-    d.eventosHoy.forEach((e) => { h += `<div class="chip" style="border-left-color:${colorTipo(e.tipo)}"><b>${esc(e.inicio ? e.inicio + (e.fin ? '–' + e.fin : '') : 'Todo el día')} · ${esc(quienTxt(e.quien))}</b>${esc(e.titulo)}</div>`; });
+    d.eventosHoy.forEach((e) => { h += `<div class="chip" style="border-left-color:${colorEv(e)}"><b>${esc(e.inicio ? e.inicio + (e.fin ? '–' + e.fin : '') : 'Todo el día')} · ${esc(quienTxt(e.quien))}</b>${esc(e.titulo)}</div>`; });
     h += '</div>';
   }
   const mias = d.hoy.filter((t) => t.quien === d.yo.id).sort(ordenHora);
@@ -347,6 +358,7 @@ function calDia(f) { S.calVista = 'dia'; S.calFecha = f; S.cal = null; render();
 function tabCal() {
   const d = S.d, f = S.calFecha || d.fecha;
   let h = `<div class="segm">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['horario', 'Mi horario']].map((x) => `<button class="${S.calVista === x[0] ? 'on' : ''}" onclick="calVista('${x[0]}')">${x[1]}</button>`).join('')}</div>`;
+  h += `<button class="btn asis-btn" onclick="abrirAsistente()">🎤 Dímelo hablando: horario, citas o planes</button>`;
   if (!d.calEmpresa) h += `<div class="aviso azul"><b>Calendario de empresa sin conectar</b>Cuando lo compartas con la cuenta familiar, tus servicios y reuniones aparecerán aquí solos.</div>`;
   if (S.calVista === 'horario') return h + tabHorario();
   const [a, b] = rangoCal();
@@ -360,9 +372,9 @@ function tabCal() {
     h += '<div class="mes" style="margin-top:12px">' + ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<div class="dsem">${x}</div>`).join('');
     for (let x = a; x <= b; x = masDias(x, 1)) {
       const evs = evDia(x);
-      h += `<button class="${fD(x).getMonth() !== mesAct ? 'fuera' : ''} ${x === d.fecha ? 'hoy' : ''}" onclick="calDia('${x}')">${fD(x).getDate()}<span class="pts">${evs.slice(0, 4).map((e) => `<i style="background:${colorTipo(e.tipo)}"></i>`).join('')}</span>${evs.slice(0, 3).map((e) => `<span class="mt" style="border-left-color:${colorTipo(e.tipo)}">${esc(e.inicio ? e.inicio + ' ' : '')}${esc(e.titulo)}</span>`).join('')}</button>`;
+      h += `<button class="${fD(x).getMonth() !== mesAct ? 'fuera' : ''} ${x === d.fecha ? 'hoy' : ''}" onclick="calDia('${x}')">${fD(x).getDate()}<span class="pts">${evs.slice(0, 6).map((e) => `<i style="background:${colorEv(e)}"></i>`).join('')}</span>${evs.slice(0, 3).map((e) => `<span class="mt" style="border-left-color:${colorEv(e)}">${esc(e.inicio ? e.inicio + ' ' : '')}${esc(e.titulo)}</span>`).join('')}</button>`;
     }
-    h += '</div><p class="nota" style="margin-top:8px">' + TIPOS_EV.map((t) => `<span style="color:${t[2]}">●</span> ${t[1]}`).join(' · ') + '</p>';
+    h += '</div><p class="nota" style="margin-top:8px"><span style="color:' + d.yo.color + '">●</span> Trabajo ' + esc(d.yo.nombre) + ' · <span style="color:' + d.otro.color + '">●</span> Trabajo ' + esc(d.otro.nombre) + ' · ' + TIPOS_EV.slice(1).map((t) => `<span style="color:${t[2]}">●</span> ${t[1]}`).join(' · ') + '</p>';
     return h;
   }
   const dias = []; for (let x = a; x <= b; x = masDias(x, 1)) dias.push(x);
@@ -373,7 +385,7 @@ function tabCal() {
     if (hs.length) h += '<div class="horas-d">' + hs.map((y) => `<span class="etq gris">${esc(quienTxt(y.quien))}: ${y.estado === 'libra' ? 'libra' : 'trabaja ' + esc(y.horas || '')}</span>`).join('') + '</div>';
     if (!evs.length) h += '<div class="nota">Nada en el calendario.</div>';
     evs.forEach((e) => {
-      h += `<div class="ev"><span class="hr">${esc(e.inicio || 'Día')}</span><span class="bar" style="background:${colorTipo(e.tipo)}"></span><div>${esc(e.titulo)}<small>${esc(quienTxt(e.quien))}${e.fin ? ' · hasta ' + esc(e.fin) : ''}${e.origen === 'empresa' ? ' · Efecto Mariposa' : ''}${e.nota && e.origen !== 'empresa' ? ' · ' + esc(e.nota) : ''}</small></div>${e.origen === 'familia' ? `<button class="mas" data-id="${e.id}" onclick="editaEvento(this.dataset.id)" aria-label="Editar">⋯</button>` : ''}</div>`;
+      h += `<div class="ev"><span class="hr">${esc(e.inicio || 'Día')}</span><span class="bar" style="background:${colorEv(e)}"></span><div>${esc(e.titulo)}<small>${esc(quienTxt(e.quien))}${e.fin ? ' · hasta ' + esc(e.fin) : ''}${e.origen === 'empresa' ? ' · Efecto Mariposa' : ''}${e.nota && e.origen !== 'empresa' ? ' · ' + esc(e.nota) : ''}</small></div>${e.origen === 'familia' ? `<button class="mas" data-id="${e.id}" onclick="editaEvento(this.dataset.id)" aria-label="Editar">⋯</button>` : ''}</div>`;
     });
     if (S.calVista === 'dia' && ts.length) {
       h += '<div class="sec-t">Tareas</div><ul class="lista">' + ts.sort(ordenHora).map((t) => `<li><span>${esc(t.hora || '—')} ${esc(t.nombre)}</span><span>${esc(quienTxt(t.quien))}</span></li>`).join('') + '</ul>';
@@ -575,6 +587,62 @@ function tabMas() {
   <button class="btn sec" onclick="salir()">Cambiar de usuario</button>
   <p class="nota" style="text-align:center;margin-top:20px">Familia Mariposa · versión ${esc(d.version || '')}</p>`;
 }
+function tabDinero() {
+  return tabCaja() + '<div class="aviso azul" style="margin-top:18px"><b>Próximamente: cuentas de casa y objetivos de ahorro</b>Lo estamos preparando a vuestra medida.</div>';
+}
+function sinLeerPareja() {
+  const d = S.d; if (!d || !d.pareja) return 0;
+  let v = ''; try { v = localStorage.getItem('fm_pareja_' + d.yo.id) || ''; } catch (e) {}
+  return d.pareja.filter((m) => m.de !== d.yo.id && m.ts > v).length;
+}
+function marcarLeidoPareja() { const d = S.d; if (!d || !d.pareja || !d.pareja.length) return; try { localStorage.setItem('fm_pareja_' + d.yo.id, d.pareja[d.pareja.length - 1].ts); } catch (e) {} }
+const ESTADOS_PLAN = [['idea', 'Idea'], ['marcha', 'En marcha'], ['hecho', '¡Hecho!']];
+const TIPOS_PLAN = [['viaje', 'Viaje'], ['plan', 'Plan'], ['compra', 'Compra'], ['experiencia', 'Experiencia']];
+function tabNosotros() {
+  const d = S.d;
+  let h = '<div class="cols"><div class="col"><div class="sec-t">Nuestro chat</div><div class="pareja" id="pareja-msgs">';
+  (d.pareja || []).forEach((m) => { const mio = m.de === d.yo.id; h += `<div class="pm ${mio ? 'mio' : ''}" style="${mio ? 'background:' + claro(d.yo.color) : ''}"><b>${esc(mio ? 'Tú' : quienTxt(m.de))}</b> ${esc(m.texto)}<small>${esc(m.ts.slice(5))}</small></div>`; });
+  if (!(d.pareja || []).length) h += `<div class="nota" style="text-align:center;padding:20px">Aquí podéis hablar ${esc(d.yo.nombre)} y ${esc(d.otro.nombre)}. Cada mensaje le llega al otro por correo.</div>`;
+  h += `</div><div class="chat-input"><input id="pj-t" class="campo" placeholder="Escribe a ${esc(d.otro.nombre)}…" onkeydown="if(event.key==='Enter')enviaPareja()"><button class="mini gris" onclick="dictar('pj-t')" aria-label="Dictar">🎤</button><button class="mini" onclick="enviaPareja()">Enviar</button></div>`;
+  h += '<div class="sec-t">Notas pendientes <button class="mini gris" onclick="formNota()">+ Nota</button></div><ul class="lista">';
+  d.notas.forEach((n) => { h += `<li><span>${esc(n.texto)}<br><small class="nota">${esc(quienTxt(n.autor))} · ${esc(n.ts)}</small></span><button class="mini gris" data-id="${n.id}" onclick="act('notaHecha',{id:this.dataset.id},'Hecho')">Hecho</button></li>`; });
+  if (!d.notas.length) h += '<li><span class="nota">No hay notas pendientes.</span></li>';
+  h += '</ul></div><div class="col"><div class="sec-t">Nos gustaría… <button class="mini gris" onclick="formPlan()">+ Idea</button></div><p class="nota">Viajes, planes, caprichos o experiencias que os apetezcan. Cada uno propone y le llega al otro.</p>';
+  const planes = d.planes || [];
+  if (!planes.length) h += '<div class="vacio">Todavía no hay ideas. ¿Un viaje, una escapada, algo para casa?</div>';
+  ESTADOS_PLAN.forEach(([k, n]) => {
+    const l = planes.filter((x) => (x.estado || 'idea') === k); if (!l.length) return;
+    h += `<p class="nota" style="margin:12px 0 4px"><b>${n}</b></p>`;
+    l.forEach((x) => { h += `<div class="plan"><div class="tinfo"><div class="tnom">${esc(x.titulo)}</div><div class="thora">${esc((TIPOS_PLAN.find((t) => t[0] === x.tipo) || [0, 'Plan'])[1])}${x.coste ? ' · unos ' + euros(x.coste) : ''} · propone ${esc(quienTxt(x.autor))}${x.nota ? ' · ' + esc(x.nota) : ''}</div></div><button class="mas" data-id="${x.id}" onclick="formPlan(this.dataset.id)" aria-label="Editar">⋯</button></div>`; });
+  });
+  return h + '</div></div>';
+}
+function enviaPareja() { const t = $('pj-t').value.trim(); if (!t) return; call('pareja', { texto: t }, (r) => { S.d = r; render(); marcarLeidoPareja(); const z = $('pareja-msgs'); if (z) z.scrollTop = z.scrollHeight; }); }
+function formPlan(id) {
+  const x = id ? S.d.planes.find((p) => p.id === id) : {};
+  modal(`<h3>${id ? 'Editar idea' : 'Nueva idea'}</h3><label class="lab">¿Qué os gustaría?</label><input class="campo" id="pl-t" value="${esc(x.titulo || '')}" placeholder="Ej. Escapada a la playa en Semana Santa">
+  <label class="lab">Tipo</label><div class="segm" id="pl-tipo">${TIPOS_PLAN.map((t) => `<button data-v="${t[0]}" class="${(x.tipo || 'plan') === t[0] ? 'on' : ''}" onclick="segm(this)">${t[1]}</button>`).join('')}</div>
+  <label class="lab">Coste aproximado (€)</label><input class="campo" id="pl-c" type="number" inputmode="decimal" value="${x.coste || ''}" placeholder="Opcional">
+  <label class="lab">Estado</label><div class="segm" id="pl-e">${ESTADOS_PLAN.map((t) => `<button data-v="${t[0]}" class="${(x.estado || 'idea') === t[0] ? 'on' : ''}" onclick="segm(this)">${t[1]}</button>`).join('')}</div>
+  <label class="lab">Nota</label><input class="campo" id="pl-n" value="${esc(x.nota || '')}" placeholder="Opcional">
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaPlan(this.dataset.id)">Guardar</button>${id ? `<button class="btn peligro" data-id="${esc(id)}" onclick="cerrarModal();act('borrarPlan',{id:this.dataset.id},'Borrada')">Borrar</button>` : ''}<button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaPlan(id) { const t = $('pl-t').value.trim(); if (!t) { toast('Escribe la idea'); return; } const p = { id, titulo: t, tipo: valSegm('pl-tipo'), coste: $('pl-c').value, estado: valSegm('pl-e'), nota: $('pl-n').value }; cerrarModal(); act('plan', p, 'Guardado'); }
+/* asistente por voz para los adultos */
+function abrirAsistente() {
+  S.asis = S.asis || [];
+  modal(`<h3>🎤 Dímelo hablando</h3><p class="nota">Ej.: «Esta semana libro el martes y el jueves; el resto, de 9:30 a 13:30 y de 17:30 a 21:30». O «Apunta médico de Ava el lunes a las 10».</p><div class="asis-msgs" id="asis-msgs"></div><div class="chat-input"><input id="as-t" class="campo" placeholder="Escribe o pulsa el micro…" onkeydown="if(event.key==='Enter')enviaAsis()"><button class="mini gris" onclick="dictar('as-t',()=>enviaAsis())" aria-label="Hablar">🎤</button><button class="mini" onclick="enviaAsis()">Enviar</button></div><button class="btn sec" onclick="cerrarModal();S.cal=null;render()">Cerrar</button>`);
+  pintaAsis();
+}
+function pintaAsis() { const z = $('asis-msgs'); if (!z) return; z.innerHTML = S.asis.slice(-8).map((m) => `<div class="pm ${m.q === 'yo' ? 'mio' : ''}">${esc(m.t)}${m.h && m.h.length ? `<small>✓ ${esc(m.h.join(' · '))}</small>` : ''}</div>`).join('') || '<div class="nota">Pulsa 🎤 y habla.</div>'; z.scrollTop = z.scrollHeight; }
+function enviaAsis() {
+  const i = $('as-t'); const t = i.value.trim(); if (!t) return;
+  i.value = ''; const hist = S.asis.slice(-8); S.asis.push({ q: 'yo', t }); S.asis.push({ q: 'as', t: 'Pensando…' }); pintaAsis();
+  call('asistente', { texto: t, historial: hist }, (r) => {
+    S.asis.pop(); const a = r.asistente || {}; S.asis.push({ q: 'as', t: a.respuesta || 'Hecho.', h: a.hecho || [] }); pintaAsis();
+    delete r.asistente; S.d = r; S.cal = null;
+  });
+}
 const volver = () => `<button class="mini gris" style="margin:6px 0" onclick="S.mas='menu';render()">‹ Volver</button>`;
 function tabCaja() {
   const d = S.d;
@@ -616,7 +684,9 @@ function perfil() {
   h += '<div class="sec-t">Mi color</div><div class="colores">';
   COLORES.forEach((c) => { h += `<button class="${c === yo.color ? 'on' : ''}" style="background:${c}" data-c="${c}" onclick="cerrarModal();act('color',{color:this.dataset.c},'Color cambiado')" aria-label="Color ${c}"></button>`; });
   h += '</div><div class="sec-t">Cambiar mi PIN</div><div class="fila2"><input class="campo" id="pa" type="password" inputmode="numeric" maxlength="4" placeholder="PIN actual"><input class="campo" id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN nuevo"></div><button class="btn" onclick="cambiaPin()">Guardar PIN</button>';
+  h += `<button class="btn sec" onclick="modal(tabReglas()+'<button class=&quot;btn&quot; onclick=&quot;cerrarModal()&quot;>Cerrar</button>')">Cómo se juega</button>`;
   h += '<button class="btn sec" onclick="salir()">Cambiar de usuario</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
+  h += `<p class="nota" style="text-align:center;margin-top:10px">Familia Mariposa · versión ${esc(S.d.version || '')}</p>`;
   modal(h);
 }
 function cambiaPin() {

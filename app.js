@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.12 */
+/* Familia Mariposa · pantallas · v3.12.1 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -843,7 +843,7 @@ function dinMovs(x) {
   lista.forEach((m) => {
     if (m.fecha !== dia) { dia = m.fecha; h += `<div class="mov-dia">${esc(fechaLarga(m.fecha))}</div>`; }
     const k = m.comun ? 'comun' : m.quien, neg = m.tipo === 'gasto' || m.tipo === 'aporte' || m.tipo === 'ahorro';
-    h += `<div class="mov"><span class="mov-dot" style="background:${COL_P[k] || '#888'}"></span><span class="mov-t"><b>${esc(m.concepto || m.categoria || TIPO_CUENTA[m.tipo])}</b><small>${esc(nomP(m.quien))} · ${esc(TIPO_CUENTA[m.tipo])}${m.tipo === 'gasto' ? ' · ' + (m.comun ? 'común' : 'personal') + ' · ' + esc(m.categoria) : ''}</small></span><b class="mov-i ${m.tipo === 'ingreso' ? 'pos' : ''}">${neg ? '−' : '+'}${euros(m.importe)}</b><button class="mas" data-id="${m.id}" onclick="borraCuenta(this.dataset.id)" aria-label="Borrar">⋯</button></div>`;
+    h += `<div class="mov"><span class="mov-dot" style="background:${COL_P[k] || '#888'}"></span><span class="mov-t"><b>${esc(m.concepto || m.categoria || TIPO_CUENTA[m.tipo])}</b><small>${esc(nomP(m.quien))} · ${esc(TIPO_CUENTA[m.tipo])}${m.tipo === 'gasto' ? ' · ' + (m.comun ? 'común' : 'personal') + ' · ' + esc(m.categoria) : ''}</small></span><b class="mov-i ${m.tipo === 'ingreso' ? 'pos' : ''}">${neg ? '−' : '+'}${euros(m.importe)}</b><button class="mas" data-id="${m.id}" onclick="menuCuenta(this.dataset.id)" aria-label="Editar o borrar">⋯</button></div>`;
   });
   if (!lista.length) h += '<p class="nota" style="padding:10px">No hay movimientos con este filtro.</p>';
   return h + '</div>';
@@ -928,6 +928,20 @@ function guardaCuenta(tipo) {
   if (tipo === 'gasto') { p.comun = valSegm('cu-com') === 'si'; p.categoria = $('cu-cat').value; }
   if (tipo === 'ahorro') p.objetivo = $('cu-o').value;
   cerrarModal(); act('cuenta', p, 'Apuntado', () => sonido('coin'));
+}
+function menuCuenta(id) {
+  const m = S.d.dinero.movimientos.find((x) => x.id === id); if (!m) return;
+  modal(`<h3>${esc(m.concepto || TIPO_CUENTA[m.tipo])}</h3><p class="nota">${esc(m.fecha)} · ${euros(m.importe)}</p><button class="btn" onclick="editaCuenta('${id}')">✏️ Editar</button><button class="btn sec" onclick="cerrarModal();borraCuenta('${id}')">🗑 Borrar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function editaCuenta(id) {
+  const m = S.d.dinero.movimientos.find((x) => x.id === id), cats = S.d.dinero.categorias; if (!m) return;
+  modal(`<h3>Editar movimiento</h3><label class="lab">Tipo</label><select class="campo" id="ec-t">${Object.keys(TIPO_CUENTA).map((k) => `<option value="${k}" ${k === m.tipo ? 'selected' : ''}>${TIPO_CUENTA[k]}</option>`).join('')}</select>
+  <label class="lab">Importe (€)</label><input class="campo" id="ec-i" type="number" step="0.01" inputmode="decimal" value="${m.importe}">
+  <label class="lab">Concepto</label><input class="campo" id="ec-c" value="${esc(m.concepto || '')}">
+  <label class="lab">Categoría</label><select class="campo" id="ec-cat">${cats.map((c) => `<option ${c === m.categoria ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+  <label class="lab">¿Común o personal?</label><div class="segm" id="ec-com"><button data-v="si" class="${m.comun ? 'on' : ''}" onclick="segm(this)">Común</button><button data-v="no" class="${m.comun ? '' : 'on'}" onclick="segm(this)">Personal</button></div>
+  <label class="lab">Día</label><input class="campo" id="ec-f" type="date" value="${esc(m.fecha)}">
+  <button class="btn" onclick="cerrarModal();act('editarCuenta',{id:'${id}',tipo:$('ec-t').value,importe:$('ec-i').value,concepto:$('ec-c').value,categoria:$('ec-cat').value,comun:valSegm('ec-com')==='si',fecha:$('ec-f').value},'Movimiento actualizado')">Guardar cambios</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function borraCuenta(id) { preguntar('Borrar movimiento', '¿Seguro que quieres borrar este movimiento?', 'Borrar', () => act('borrarCuenta', { id }, 'Borrado')); }
 function formObjetivo(id) {

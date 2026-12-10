@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.5.0 */
+/* Familia Mariposa · pantallas · v3.5.1 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -45,7 +45,8 @@ function call(action, p, cb, silencioso) {
     .then((r) => {
       barra(false);
       if (r && r.error) {
-        toast(r.error);
+        const lento = /servicio|service|timed out|tiempo|spreadsheet|hojas de c|internal|interno|bloqueo|lock/i.test(r.error);
+        toast(lento ? 'Google ha tardado un poco. Comprobando que se ha guardado…' : r.error);
         if (r.badPin) { salir(); return; }
         if (action !== 'estado' && action !== 'usuarios' && action !== 'cal') refrescar(true);
         return;
@@ -1139,7 +1140,7 @@ function enviarAhora() {
 }
 setInterval(() => { if (S.d && S.d.modo === 'ava' && !document.hidden && AH.p) enviarAhora(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (S.d && S.d.modo === 'ava') { if (document.hidden) { AH = { p: 'Tablet en reposo', d: '' }; enviarAhora(); } else render(); } });
-setInterval(() => { if (S.d && S.d.modo === 'adulto' && S.tab === 'ava' && !document.hidden && !$('modal').classList.contains('show')) refrescar(true); }, 15000);
+setInterval(() => { if (S.d && S.d.modo === 'adulto' && S.tab === 'ava' && !document.hidden && !$('modal').classList.contains('show')) refrescar(true); }, 20000);
 
 /* ---------- arranque ---------- */
 setInterval(() => { if (S.user && S.d && !document.hidden && !$('modal').classList.contains('show') && !document.querySelector('.pizarra')) refrescar(true); }, 60000);

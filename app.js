@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.6.1 */
+/* Familia Mariposa · pantallas · v3.6.2 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -225,6 +225,7 @@ function renderAdulto() {
   h += '<nav class="abajo"><div>';
   TABS.forEach((t) => {
     let n = 0;
+    if (t[0] === 'hoy') n = (d.porValidar || []).length;
     if (t[0] === 'ava') n = d.avaHoy.filter((x) => x.estado === 'esperando').length;
     if (t[0] === 'cartas') n = d.cartasRecibidas.length;
     if (t[0] === 'nos') n = sinLeerPareja();
@@ -239,10 +240,13 @@ function irTab(t) { S.tab = t; if (t === 'cal') S.cal = null; render(); window.s
 const ordenHora = (a, b) => { const x = aMin(a.hora), y = aMin(b.hora); return (x < 0 ? 9999 : x) - (y < 0 ? 9999 : y); };
 function horaAhoraMin() { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
 function filaMia(t, marcaAhora) {
-  const hecho = ['hecha', 'rescatada', 'cuidadora'].includes(t.estado);
-  const extra = { relevo: 'pediste relevo', cuidadora: 'la cuidadora', rescatada: 'te rescató ' + nombreDe(t.hechoPor) }[t.estado] || (t.hechoPor === 'juntos' ? 'juntos' : '');
-  let h = `<div class="tarea${hecho ? ' ok' : ''}${marcaAhora ? ' ahora' : ''}">`;
-  h += `<button class="check" ${['pendiente', 'hecha'].includes(t.estado) && t.hechoPor !== 'juntos' ? '' : 'disabled '}data-id="${t.id}" onclick="marcar(this.dataset.id)" aria-label="Marcar hecha">${hecho ? '✓' : ''}</button>`;
+  const hecho = ['hecha', 'rescatada', 'cuidadora'].includes(t.estado), espera = t.estado === 'validar';
+  const otroN = S.d.otro.nombre;
+  let extra = { relevo: 'pediste relevo', cuidadora: 'la cuidadora', rescatada: 'te rescató ' + nombreDe(t.hechoPor) }[t.estado] || (t.hechoPor === 'juntos' ? 'juntos' : '');
+  if (espera) extra = t.hechoPor === S.d.yo.id ? `falta que ${otroN} la valide` : `${otroN} dice que ${t.valida === 'juntos' ? 'la habéis hecho juntos' : t.valida.indexOf('rescate') === 0 ? 'te la ha rescatado' : 'la ha hecho'}`;
+  let h = `<div class="tarea${hecho ? ' ok' : ''}${espera ? ' espera' : ''}${marcaAhora ? ' ahora' : ''}">`;
+  const puede = (['pendiente', 'hecha'].includes(t.estado) && t.hechoPor !== 'juntos') || (espera && t.hechoPor === S.d.yo.id);
+  h += `<button class="check" ${puede ? '' : 'disabled '}data-id="${t.id}" onclick="marcar(this.dataset.id)" aria-label="Marcar hecha">${hecho ? '✓' : espera ? '⏳' : ''}</button>`;
   h += `<div class="tinfo"><div class="tnom">${esc(t.nombre)}${marcaAhora ? '<span class="etq ahora">AHORA</span>' : ''}${t.auto ? '<span class="etq gris">te tocó</span>' : ''}</div><div class="thora">${esc(t.hora || 'Durante el día')}${extra ? ' · ' + esc(extra) : ''}</div></div>`;
   h += `<span class="coin">+${t.monedas}</span>`;
   if (t.estado === 'pendiente') h += `<button class="mas" data-id="${t.id}" onclick="opciones(this.dataset.id)" aria-label="Más opciones">⋯</button>`;
@@ -253,11 +257,30 @@ function filaSuya(t) {
   if (t.estado === 'relevo') { accion = `<button class="mini verde" data-id="${t.id}" onclick="marcar(this.dataset.id)">Hacerla +${t.monedas}</button>`; info += ' · te pide relevo'; }
   else if (t.estado === 'pendiente' && t.rescatable) accion = `<button class="mini oro" data-id="${t.id}" onclick="rescate(this.dataset.id)">Rescatar +${t.monedas * 2}</button>`;
   else if (t.estado === 'pendiente') info += ' · aún a tiempo';
+  else if (t.estado === 'validar' && t.hechoPor !== d.yo.id) info += ' · por validar (arriba)';
+  else if (t.estado === 'validar') info += ' · esperando que lo valide';
   else if (t.estado === 'hecha') info += t.hechoPor === 'juntos' ? ' · juntos' : ' · hecha';
   else if (t.estado === 'rescatada') info += ' · la rescató ' + nombreDe(t.hechoPor);
   else if (t.estado === 'cuidadora') info += ' · la cuidadora';
   const ok = ['hecha', 'rescatada', 'cuidadora'].includes(t.estado);
   return `<div class="tarea${ok ? ' ok' : ''}" style="--c:${esc(d.otro.color)}"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${esc(info)}</div></div>${accion || `<span class="coin">${t.monedas}</span>`}</div>`;
+}
+function textoValida(t) {
+  const v = t.valida || 'hecha', q = nombreDe(t.hechoPor);
+  if (v === 'juntos') return `${q} dice que la habéis hecho juntos`;
+  if (v === 'relevo') return `${q} dice que ha hecho tu relevo`;
+  if (v.indexOf('rescate') === 0) return `${q} dice que te la ha rescatado (x${v.split(':')[1] || 2})`;
+  return `${q} dice que la ha hecho`;
+}
+function botonesValidar(t) { return `<button class="mini verde" data-id="${t.id}" onclick="validarT(this.dataset.id,true)">✓ Sí</button><button class="mini gris" data-id="${t.id}" onclick="validarT(this.dataset.id,false)">✗ No</button>`; }
+function validarT(id, ok) {
+  const t = (S.d.porValidar || []).concat(S.d.hoy).find((x) => x.id === id); if (!t) return;
+  if (ok) { act('validar', { id, ok: true }, '¡Validada! Ya suma sus monedas', () => sonido('coin')); return; }
+  preguntar('¿No está hecha?', `<b>${esc(t.nombre)}</b> vuelve a pendiente y ${esc(nombreDe(t.hechoPor))} pierde 1 moneda por marcarla sin hacer.`, 'No está hecha', () => act('validar', { id, ok: false }, 'Vuelve a pendiente'));
+}
+function validarTodo() { const ids = (S.d.porValidar || []).map((t) => t.id); act('validarTodo', { ids }, '¡Todo validado!', () => { sonido('premio'); confeti(20); }); }
+function filaValidar(t) {
+  return `<div class="tarea espera" style="--c:${esc(S.d.otro.color)}"><div class="tinfo"><div class="tnom">${esc(t.nombre)}${t.fecha < S.d.fecha ? `<span class="etq gris">${esc(fechaCorta(t.fecha))}</span>` : ''}</div><div class="thora">${esc(textoValida(t))}</div></div>${botonesValidar(t)}</div>`;
 }
 function filaAtrasada(t) {
   const d = S.d, mia = t.quien === d.yo.id, pasa = t.maxDias && t.dias > t.maxDias;
@@ -282,6 +305,11 @@ function tabHoy() {
   if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Canjes bloqueados para toda la familia</b>Hay tareas pasadas de plazo: ${esc(d.bloqueos.join(', '))}. Ponedlas al día para volver a jugar cartas y canjear.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
 
+  const pv = d.porValidar || [];
+  if (pv.length) {
+    const noche = new Date().getHours() >= 21;
+    h += `<div class="validar-box${noche ? ' noche' : ''}"><div class="vb-top"><b>✅ Por validar · ${pv.length}</b><button class="mini verde" onclick="validarTodo()">Validar todo</button></div><p class="nota">${noche ? 'Antes de dormir: comprueba lo que ha hecho ' + esc(d.otro.nombre) + '. Son 2 minutos.' : esc(d.otro.nombre) + ' ha marcado estas tareas. Sus monedas suman cuando las valides.'} Lo que no valides hoy se dará por bueno.</p>${pv.map(filaValidar).join('')}</div>`;
+  }
   h += '<div class="cols"><div class="col">';
   const conf = d.hoy.filter((t) => t.conflicto);
   if (conf.length) {
@@ -312,18 +340,18 @@ function buscarTarea(id) { const d = S.d; return d.hoy.concat(d.atrasadas, d.ava
 function marcar(id) {
   const t = buscarTarea(id); if (!t) return;
   const sube = t.estado === 'pendiente' || t.estado === 'relevo';
-  act('hecha', { id }, sube ? `+${t.monedas} monedas` : 'Desmarcada', () => { if (sube) { sonido('coin'); confeti(18); } });
+  act('hecha', { id }, sube ? `¡Hecha! Suma ${t.monedas} cuando ${S.d.otro.nombre} la valide` : 'Desmarcada', () => { if (sube) { sonido('ok'); confeti(12); } });
 }
 function rescate(id) {
   const t = buscarTarea(id), x = t.dias >= 1 ? t.mult : 2;
-  preguntar('¿Rescatar esta tarea?', `Haces <b>${esc(t.nombre)}</b> por ${esc(S.d.otro.nombre)}. Tú ganas ${t.monedas * x} monedas y ${esc(S.d.otro.nombre)} pierde ${t.monedas}.`, 'Sí, la rescato', () => {
-    act('rescatar', { id }, `¡Rescate! +${t.monedas * x}`, () => { sonido('premio'); confeti(); });
+  preguntar('¿Rescatar esta tarea?', `Haces <b>${esc(t.nombre)}</b> por ${esc(S.d.otro.nombre)}. Cuando lo valide, tú ganas ${t.monedas * x} monedas y ${esc(S.d.otro.nombre)} pierde ${t.monedas}.`, 'Sí, la rescato', () => {
+    act('rescatar', { id }, `¡Rescate! Suma +${t.monedas * x} cuando ${S.d.otro.nombre} lo valide`, () => { sonido('premio'); confeti(); });
   });
 }
 function opciones(id) {
   const t = buscarTarea(id), d = S.d;
   let h = `<h3>${esc(t.nombre)}</h3>`;
-  h += `<button class="btn" data-id="${id}" onclick="cerrarModal();act('juntos',{id:this.dataset.id},'¡Hecha entre los dos!',()=>{sonido('ok');confeti(25)})">La hemos hecho juntos (+${t.monedas} cada uno)</button>`;
+  h += `<button class="btn" data-id="${id}" onclick="cerrarModal();act('juntos',{id:this.dataset.id},'¡Hecha entre los dos! Falta que ${esc(d.otro.nombre)} lo valide',()=>{sonido('ok');confeti(25)})">La hemos hecho juntos (+${t.monedas} cada uno)</button>`;
   if (t.quien === d.yo.id && t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('relevo',{id:this.dataset.id},'Relevo pedido. Le llega un aviso.')">Pedir relevo a ${esc(d.otro.nombre)} (pagas ${t.monedas})</button>`;
   if (t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('cuidadora',{id:this.dataset.id},'Anotado: cuidadora o abuelos')">La hace la cuidadora o los abuelos (sin monedas)</button>`;
   h += '<button class="btn sec" onclick="cerrarModal()">Cancelar</button>';

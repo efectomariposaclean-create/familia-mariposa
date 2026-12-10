@@ -372,3 +372,11 @@ a.btn,a.mini{text-decoration:none;display:inline-flex;align-items:center;justify
 .pj-grid{max-width:min(640px,calc((100vh - 140px) * 1.3))}
 .s-grid{max-width:min(440px,calc(100vh - 220px))}
 .t-grid{max-width:min(520px,calc(100vh - 150px))}
+
+/* 3.6.2 · validar tareas */
+.tarea.espera{border-style:dashed;background:#FFFBEE}
+.tarea.espera .check{font-size:16px}
+.validar-box{background:#FFF6DD;border:2px solid #FFC23D;border-radius:18px;padding:12px 14px;margin:0 0 14px}
+.validar-box.noche{background:#EEF0FF;border-color:#7C5CFF}
+.vb-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:17px}
+.validar-box .tarea{background:#fff}

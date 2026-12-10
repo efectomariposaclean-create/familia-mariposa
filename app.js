@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.8 */
+/* Familia Mariposa · pantallas · v3.9 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -588,7 +588,7 @@ function tabAva() {
   let h = '<div class="cols"><div class="col">';
   const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
   h += `<div class="ahora-card ${activa ? 'on' : ''}"><span class="pulso"></span><div><b>${activa ? 'Ahora mismo: ' + esc(ah.pantalla) : 'Ava no está usando la tablet'}</b><small>${activa ? esc(ah.detalle || '') : (ah ? 'Última vez a las ' + esc(ah.hora) + (ah.pantalla ? ' · ' + esc(ah.pantalla) : '') : 'Todavía sin datos')}</small></div></div>`;
-  h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${d.ava.animo ? ` Hoy se siente: <b>${esc(d.ava.animo)}</b>.` : ''} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).${x.juegos ? ` Juegos hoy: <b>${x.juegos.veces} de ${x.juegos.max}</b> ratos (${x.juegos.precio} ⭐ por ${x.juegos.minutos} min; se cambia en la pestaña Config).` : ''}</p>`;
+  h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${(() => { const c = (e) => e ? ((CARAS.find((x) => x[0] === e) || [])[2] || '') + ' ' + e : 'sin decir'; return ` Al levantarse: <b>${c(d.ava.animoManana)}</b> · Por la tarde: <b>${c(d.ava.animoTarde)}</b>.${d.ava.primeraHora ? ` Encendió la tablet a las <b>${esc(d.ava.primeraHora)}</b>.` : ''}${d.ava.sinCole ? ' Hoy no tiene cole.' : ''}`; })()} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).${x.juegos ? ` Juegos hoy: <b>${x.juegos.veces} de ${x.juegos.max}</b> ratos (${x.juegos.precio} ⭐ por ${x.juegos.minutos} min; se cambia en la pestaña Config).` : ''}</p>`;
   const esp = d.avaHoy.filter((t) => t.estado === 'esperando');
   h += '<div class="sec-t">Por revisar</div>';
   h += esp.length ? esp.map((t) => `<div class="tarea"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">Dice que ya está hecha</div></div><button class="mini verde" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:true},'Estrella para Ava',()=>sonido('coin'))">Aprobar</button><button class="mini gris" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:false},'Vuelve a pendiente')">No</button></div>`).join('') : '<div class="vacio">Nada por revisar ahora.</div>';
@@ -620,7 +620,8 @@ function tabAva() {
   h += '<div class="sec-t">Su tienda</div>';
   d.tienda.forEach((p) => {
     const ok = !d.bloqueos.length && d.ava.saldo >= p.estrellas && (!p.euros || d.caja >= p.euros);
-    h += `<div class="tarea"><div class="tinfo"><div class="tnom">${esc(p.nombre)}</div><div class="thora">${p.estrellas} estrellas${p.euros ? ' · ' + euros(p.euros) + ' de la caja' : ''}</div></div><button class="mini" ${ok ? '' : 'disabled '}data-id="${p.id}" onclick="canjear(this.dataset.id)">Canjear</button></div>`;
+    const ped = (d.ava.pedidos || {})[p.id];
+    h += `<div class="tarea${ped ? ' espera' : ''}"><div class="tinfo"><div class="tnom">${emojiPremio(p)} ${esc(p.nombre)}${ped ? '<span class="etq oro">¡Ava lo ha pedido!</span>' : ''}</div><div class="thora">${p.estrellas} estrellas${p.euros ? ' · ' + euros(p.euros) + ' de la caja' : ''}</div></div><button class="mini" ${ok ? '' : 'disabled '}data-id="${p.id}" onclick="canjear(this.dataset.id)">Canjear</button></div>`;
   });
 
   h += `<div class="sec-t">Tu teléfono para Ava</div><p class="nota">Ava verá un botón de WhatsApp para llamarte o escribirte.</p><div class="fila2"><input class="campo" id="mi-tel" type="tel" inputmode="tel" placeholder="Ej. 600123456" value="${esc(x.miTelefono || '')}"><button class="btn" style="margin-top:8px" onclick="act('telefono',{telefono:$('mi-tel').value},'Teléfono guardado')">Guardar</button></div>`;
@@ -886,8 +887,12 @@ function subirFoto(inp) {
 
 /* ================= AVA ================= */
 const ICONOS = [['vest', 'M8 3l-5 4 3 3 2-1v12h8V9l2 1 3-3-5-4a4 4 0 0 1-8 0z'], ['dient', 'M4 20l9-9M13 11l3-3 4 4-3 3zM16 8l2-2'], ['desayun', 'M5 10h12v4a6 6 0 0 1-12 0zM17 11h1a2 2 0 0 1 0 4h-1M8 3v3M12 3v3'], ['mochila', 'M6 8h12v12H6zM9 8V6a3 3 0 0 1 6 0v2M9 13h6'], ['deber', 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7v14M16 9h2M16 12h2'], ['ropa', 'M5 9h14l-2 11H7zM8 9l2-5M16 9l-2-5'], ['jugu', 'M4 10h16v10H4zM2 6h20v4H2zM12 6v14'], ['duch', 'M7 4h6a3 3 0 0 1 3 3v1M4 12h16M7 16v2M12 16v3M17 16v2'], ['habit', 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6']];
+const EMOJI_TAREA = [['vest', '👕'], ['dient', '🪥'], ['desayun', '🥣'], ['mochila', '🎒'], ['deber', '📚'], ['ropa', '🧺'], ['jugu', '🧸'], ['duch', '🛁'], ['pijam', '🛁'], ['cen', '🍽️'], ['com', '🍝'], ['habit', '🛏️'], ['cama', '🛏️'], ['lee', '📖'], ['mesa', '🍴'], ['agua', '💧']];
+const emojiTarea = (n) => { n = String(n).toLowerCase(); const x = EMOJI_TAREA.find((i) => n.includes(i[0])); return x ? x[1] : '⭐'; };
+const EMOJI_PREMIO = [['dibuj', '🖍️'], ['peli', '🍿'], ['cine', '🎬'], ['parque de bolas', '🎪'], ['bolas', '🎪'], ['parque', '🛝'], ['juguete grande', '🎁'], ['juguete', '🧸'], ['helado', '🍦'], ['tablet', '📱'], ['piscina', '🏊'], ['chuche', '🍬'], ['pizza', '🍕'], ['excursi', '🚗'], ['cuento', '📚'], ['baile', '💃'], ['tarde', '🌳'], ['noche', '🌙'], ['libro', '📚']];
+const emojiPremio = (p) => { if (p.icono) return p.icono; const n = String(p.nombre).toLowerCase(); const x = EMOJI_PREMIO.find((i) => n.includes(i[0])); return x ? x[1] : '🎁'; };
 const TCOL = ['#8E2A4B', '#4D8DF7', '#3FA556', '#E0A000', '#7C5CFF', '#2EA3A3', '#E85D9A', '#5E6AD2'];
-const CARAS = [['feliz', 'Feliz', 'M8 14c1.5 2 6.5 2 8 0'], ['normal', 'Normal', 'M8 15h8'], ['triste', 'Triste', 'M8 16c1.5-2 6.5-2 8 0'], ['enfadada', 'Enfadada', 'M8 16c1.5-1 6.5-1 8 0M7 7l3 1M17 7l-3 1']];
+const CARAS = [['feliz', 'Feliz', '😄'], ['normal', 'Normal', '🙂'], ['cansada', 'Cansada', '🥱'], ['triste', 'Triste', '😢'], ['enfadada', 'Enfadada', '😠']];
 const al = (l) => l[Math.floor(Math.random() * l.length)];
 const FRASES = {
   vest: ['¡Ay, Ava, qué guapa vas hoy!', '¡Vestida y lista, Ava! Hoy va a ser un día genial.', '¡Mira qué bien te has vestido tú solita, Ava!', '¡Guau, Ava! Con esa ropa vas a brillar todo el día.'],
@@ -897,6 +902,8 @@ const FRASES = {
   deber: ['¡Deberes terminados, Ava! Qué lista eres.', '¡Lo has conseguido, Ava! Estoy muy orgullosa de ti.', '¡Bravo, Ava! Has trabajado un montón.'],
   ropa: ['¡Buf, Ava! Menos mal que te has quitado esa ropa, ¡olía a aventura!', '¡Canasta, Ava! Ropa sucia a su sitio.', '¡Así me gusta, Ava! El cesto está contento.'],
   jugu: ['¡Qué ordenado está todo, Ava! Los juguetes te dan las gracias.', '¡Habitación de princesa, Ava!', '¡Muy bien, Ava! Cada juguete en su casita.'],
+  cen: ['¡Qué bien has cenado, Ava! Ahora a descansar.', '¡Plato limpio, Ava! Muy bien.', '¡Ñam! Cena terminada, campeona.'],
+  com: ['¡Qué bien has comido, Ava!', '¡Barriga llena, corazón contento, Ava!', '¡Muy bien, Ava! Así tendrás energía para jugar.'],
   duch: ['¡Qué bien hueles, Ava! Ya estás limpita para mañana.', '¡Pijama puesto, Ava! Hora de descansar como una reina.', '¡Limpita y calentita, Ava! Muy bien.'],
   general: ['¡Muy bien hecho, Ava!', '¡Eres una campeona, Ava!', '¡Genial, Ava! Lo has hecho fenomenal.']
 };
@@ -945,45 +952,81 @@ function saludoLumi(d) {
     if (cerca) return `${hola} ¡Todo hecho! Quedan ${cerca.faltan} días para ${cerca.esAva ? 'tu cumple' : cerca.nombre}. ¿Me cuentas qué te gustaría pedir?`;
     return `${hola} ¡Has hecho todas tus misiones! ¿Jugamos a las letras?`;
   }
+  const pq = preguntaAnimo(d);
+  if (pq) return `${hola} ${pq} Toca una carita.`;
   return `${hola} Te quedan ${pend.length} ${pend.length === 1 ? 'misión' : 'misiones'}. ¿Empezamos por ${minus(pend[0].nombre)}?`;
+}
+function momentoAva() { return new Date().getHours() < 15 ? 'mañana' : 'tarde'; }
+function preguntaAnimo(d) {
+  const m = momentoAva();
+  if (m === 'mañana') return d.animoManana ? '' : '¿Cómo te has levantado hoy?';
+  return d.animoTarde ? '' : (d.sinCole ? '¿Qué tal estás esta tarde?' : '¿Qué tal ha ido el cole?');
 }
 function renderAva() {
   const d = S.d;
-  const hechas = d.tareas.filter((t) => t.estado !== 'pendiente').length;
-  let h = `<div class="ava"><header><div class="yo">${avatar(d.yo, 66)}<div><div class="ahola">¡Hola, ${esc(d.yo.nombre)}!</div><div class="asub">Misiones de hoy: ${hechas} de ${d.tareas.length}</div></div></div><div class="estrellas" id="mis-estrellas">${STAR} ${d.yo.saldo}</div></header>`;
+  const hechas = d.tareas.filter((t) => t.estado !== 'pendiente').length, quedan = d.tareas.length - hechas;
+  let h = `<div class="ava"><header><div class="yo">${avatar(d.yo, 66)}<div><div class="ahola">¡Hola, ${esc(d.yo.nombre)}!</div><div class="asub">${quedan ? `Te ${quedan === 1 ? 'queda' : 'quedan'} <b>${quedan}</b> ${quedan === 1 ? 'misión' : 'misiones'}` : '¡Todas las misiones hechas!'} ${'<span class="bolita on"></span>'.repeat(hechas)}${'<span class="bolita"></span>'.repeat(quedan)}</div></div></div><div class="estrellas" id="mis-estrellas">${STAR} ${d.yo.saldo}</div></header>`;
   h += '<div class="acol">';
   h += `<div class="lumi-card"><button class="lumi-btn" onclick="abrirLumi()" aria-label="Hablar con Lumi">${lumiSvg(96)}</button><div class="lumi-txt"><b>Lumi</b><p id="lumi-bocadillo">${esc(S.lumiTexto || saludoLumi(d))}</p></div></div>`;
+  const preg = preguntaAnimo(d);
+  if (preg) h += `<div class="panel animo-q"><h3>${preg}</h3><div class="caras">${CARAS.map((c) => `<button data-e="${c[0]}" onclick="avaCara(this.dataset.e)"><span class="emo">${c[2]}</span>${c[1]}</button>`).join('')}</div></div>`;
   h += '<div class="agrid">';
   d.tareas.forEach((t, i) => {
     const cls = t.estado === 'aprobada' ? ' ok' : (t.estado === 'esperando' ? ' espera' : '');
-    const txt = t.estado === 'aprobada' ? '¡Conseguido! +1 estrella' : (t.estado === 'esperando' ? 'Esperando a papá o mamá' : 'Toca cuando acabes');
-    h += `<button class="atile${cls}" ${t.estado === 'aprobada' ? 'disabled ' : ''}data-id="${t.id}" onclick="avaToca(this.dataset.id)"><span class="ic" style="background:${TCOL[i % TCOL.length]}"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icono(t.nombre)}"/></svg></span>${esc(t.nombre)}<small>${txt}</small></button>`;
+    const txt = t.estado === 'aprobada' ? '¡Conseguido! ⭐' : (t.estado === 'esperando' ? 'Papá o mamá lo miran' : 'Toca cuando acabes');
+    h += `<button class="atile${cls}" ${t.estado === 'aprobada' ? 'disabled ' : ''}data-id="${t.id}" onclick="avaToca(this.dataset.id)"><span class="ic" style="--tc:${TCOL[i % TCOL.length]}">${t.estado === 'aprobada' ? '✅' : emojiTarea(t.nombre)}</span>${esc(t.nombre)}<small>${txt}</small></button>`;
   });
   if (!d.tareas.length) h += '<div class="panel">¡Hoy no hay misiones!</div>';
-  h += '</div></div><div class="alado">';
-  h += `<div class="botones3 b4"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()">${svgIco('M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7v14')}Fichas</button><button class="botonazo" style="background:#E85D9A" onclick="abrirPizarra()">${svgIco('M4 20l4-1 11-11-3-3L5 16zM14 6l3 3')}Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()">${svgIco('M4 5h16v11H9l-5 4z')}Lumi</button><button class="botonazo" style="background:#FF8A3D" onclick="abrirJuegos()">${svgIco('M6 9h12a3 3 0 0 1 3 3v3a3 3 0 0 1-5 2l-1-1H9l-1 1a3 3 0 0 1-5-2v-3a3 3 0 0 1 3-3zM8 11v3M6.5 12.5h3M15 12h.01M17 14h.01')}Juegos</button></div>`;
-  if (d.mensajes && d.mensajes.length) h += '<div class="panel" style="background:#FFF0F6"><h3>Mensaje de ' + esc(d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá') + '</h3><p style="margin:0;font-size:18px">' + esc(d.mensajes[0].texto) + '</p><button class="pbtn" style="margin-top:8px" data-id="' + d.mensajes[0].id + '" onclick="leerMensaje(this.dataset.id)">Escuchar otra vez</button></div>';
-  const prox = (d.proximos || []).slice(0, 3);
-  if (prox.length) {
-    h += '<div class="panel"><h3>¿Cuánto falta?</h3>';
-    prox.forEach((p) => { h += `<div class="cuenta"><span class="num">${p.faltan === 0 ? '¡HOY!' : p.faltan}</span><span>${p.faltan === 0 ? '' : (p.faltan === 1 ? 'día para ' : 'días para ')}${p.tipo === 'cumple' ? (p.esAva ? 'tu cumple' : 'el cumple de ' + esc(p.nombre)) : esc(p.nombre)}</span></div>`; });
-    h += '</div>';
-  }
-  if (d.eventos && d.eventos.length) h += '<div class="panel"><h3>Hoy</h3>' + d.eventos.map((e) => `<div class="cuenta"><span class="num" style="font-size:18px">${esc(e.inicio || 'Hoy')}</span><span>${esc(e.titulo)}</span></div>`).join('') + '</div>';
-  h += '<div class="panel"><h3>¿Cómo estás hoy?</h3><div class="caras">';
-  CARAS.forEach((c) => { h += `<button class="${d.animo === c[0] ? 'on' : ''}" data-e="${c[0]}" onclick="avaCara(this.dataset.e)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2A2150" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".8" fill="#2A2150"/><circle cx="15" cy="10" r=".8" fill="#2A2150"/><path d="${c[2]}"/></svg>${c[1]}</button>`; });
-  h += `</div></div><div class="panel tienda"><h3>Mi tienda · tienes ${d.yo.saldo}</h3>`;
-  d.tienda.forEach((p) => { const si = d.yo.saldo >= p.estrellas; h += `<div class="premio${si ? ' si' : ''}"><span>${esc(p.nombre)}<small>${si ? '¡Te llega!' : 'Te faltan ' + (p.estrellas - d.yo.saldo)}</small></span><b>${p.estrellas}</b></div>`; });
-  h += '</div><div class="panel"><h3>Papá y mamá</h3><div class="contactos">';
+  h += '</div>';
+  const cerrado = !d.deberesOk;
+  h += `<div class="botones3 b4"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()"><span class="bemo">📝</span>Fichas</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#E85D9A" onclick="${cerrado ? "primeroDeberes('pizarra')" : 'abrirPizarra()'}"><span class="bemo">${cerrado ? '🔒' : '🎨'}</span>Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()"><span class="bemo">💬</span>Lumi</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#FF8A3D" onclick="${cerrado ? "primeroDeberes('juegos')" : 'abrirJuegos()'}"><span class="bemo">${cerrado ? '🔒' : '🎮'}</span>Juegos</button></div>`;
+  h += '<div class="panel"><h3>Papá y mamá</h3><div class="contactos">';
   (d.contactos || []).forEach((c) => {
     const tel = String(c.telefono || '').replace(/[^0-9]/g, ''), num = tel.length === 9 ? '34' + tel : tel;
-    h += `<div class="contacto">${avatar(c, 52)}<b>${c.id === 'enrique' ? 'Papá' : (c.id === 'maria' ? 'Mamá' : esc(c.nombre))}</b>${num ? `<a class="pbtn verde" href="https://wa.me/${num}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="pbtn" data-id="${c.id}" onclick="escribirA(this.dataset.id)">Escribir</button></div>`;
+    h += `<div class="contacto">${avatar(c, 56)}<b>${c.id === 'enrique' ? 'Papá' : (c.id === 'maria' ? 'Mamá' : esc(c.nombre))}</b><div class="cbots">${num ? `<a class="cbot wa" href="https://wa.me/${num}" target="_blank" rel="noopener" aria-label="WhatsApp">📞</a>` : ''}<button class="cbot" data-id="${c.id}" onclick="escribirA(this.dataset.id)" aria-label="Escribir">✉️</button></div></div>`;
+  });
+  h += '</div></div></div><div class="alado">';
+  if (d.mensajes && d.mensajes.length) h += '<div class="panel" style="background:#FFF0F6"><h3>💌 Mensaje de ' + esc(d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá') + '</h3><p style="margin:0;font-size:18px">' + esc(d.mensajes[0].texto) + '</p><button class="pbtn" style="margin-top:8px" data-id="' + d.mensajes[0].id + '" onclick="leerMensaje(this.dataset.id)">🔊 Escuchar otra vez</button></div>';
+  const prox = (d.proximos || []).slice(0, 3);
+  if (prox.length) {
+    h += '<div class="panel"><h3>⏳ ¿Cuánto falta?</h3>';
+    prox.forEach((p) => { h += `<div class="cuenta"><span class="num">${p.faltan === 0 ? '¡HOY!' : p.faltan}</span><span>${p.tipo === 'cumple' ? '🎂 ' : (/navidad|reyes/i.test(p.nombre) ? '🎄 ' : '')}${p.faltan === 0 ? '' : (p.faltan === 1 ? 'día para ' : 'días para ')}${p.tipo === 'cumple' ? (p.esAva ? 'tu cumple' : 'el cumple de ' + esc(p.nombre)) : esc(p.nombre)}</span></div>`; });
+    h += '</div>';
+  }
+  if (d.eventos && d.eventos.length) h += '<div class="panel"><h3>📅 Hoy</h3>' + d.eventos.map((e) => `<div class="cuenta"><span class="num" style="font-size:18px">${esc(e.inicio || 'Hoy')}</span><span>${esc(e.titulo)}</span></div>`).join('') + '</div>';
+  if (!preg) {
+    const cara = (e) => (CARAS.find((c) => c[0] === e) || [])[2] || '❔';
+    h += `<div class="panel animo-hecho"><h3>Hoy te sientes</h3><div class="animo-fila"><span>Al levantarte ${cara(d.animoManana)}</span>${momentoAva() === 'tarde' ? `<span>Por la tarde ${cara(d.animoTarde)}</span>` : ''}</div><button class="pbtn" onclick="S.cambiarAnimo=1;cambiaAnimo()">Cambiar</button></div>`;
+  }
+  h += `<div class="panel tienda"><h3>🎁 Mi tienda · tienes ${d.yo.saldo} ⭐</h3><div class="tgrid">`;
+  d.tienda.forEach((p) => {
+    const si = d.yo.saldo >= p.estrellas, pedido = (d.pedidos || {})[p.id], pct = Math.min(100, Math.round(d.yo.saldo / Math.max(1, p.estrellas) * 100));
+    h += `<button class="tpremio${si ? ' si' : ''}${pedido ? ' pedido' : ''}" data-id="${p.id}" onclick="tocaPremio(this.dataset.id)"><span class="pemo">${emojiPremio(p)}</span><span class="pnom">${esc(p.nombre)}</span><span class="pcoste">${p.estrellas} ⭐</span><span class="pbar"><i style="width:${pct}%"></i></span><small>${pedido ? '¡Pedido! 💌' : si ? '¡Te llega!' : 'Faltan ' + (p.estrellas - d.yo.saldo)}</small></button>`;
   });
   h += '</div></div></div><button class="salir" onclick="salir()">Cambiar de usuario</button></div>';
   $('app').innerHTML = h;
   if (!document.querySelector('.pizarra')) avaAhora('Inicio', `${hechas} de ${d.tareas.length} misiones hechas`);
   avaAlAbrir();
 }
+function cambiaAnimo() {
+  modal(`<h3 style="text-align:center">¿Cómo estás ahora?</h3><div class="caras grande">${CARAS.map((c) => `<button data-e="${c[0]}" onclick="cerrarModal();avaCara(this.dataset.e)"><span class="emo">${c[2]}</span>${c[1]}</button>`).join('')}</div><button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
+  hablar('¿Cómo estás ahora, Ava?');
+}
+function primeroDeberes(que) {
+  sonido('burbuja');
+  const deb = S.d.tareas.find((t) => /deberes/i.test(t.nombre));
+  const f = deb && deb.estado === 'esperando' ? `¡Ya casi, Ava! Papá o mamá tienen que mirar tus deberes. Cuando los aprueben, se abre ${que === 'juegos' ? 'los juegos' : 'la pizarra'}.` : `Primero los deberes, Ava. Cuando los termines y papá o mamá los revisen, ¡${que === 'juegos' ? 'a jugar' : 'a pintar'}!`;
+  lumiDice(f);
+}
+function tocaPremio(id) {
+  const d = S.d, p = d.tienda.find((x) => x.id === id); if (!p) return;
+  const falta = p.estrellas - d.yo.saldo;
+  if ((d.pedidos || {})[id]) { lumiDice(`Ya se lo he dicho a papá y a mamá. ¡Pronto tendrás ${minus(p.nombre)}!`); return; }
+  if (falta > 0) { sonido('burbuja'); lumiDice(`Para ${minus(p.nombre)} te faltan ${falta} ${falta === 1 ? 'estrella' : 'estrellas'}. ¡Con unas misiones lo consigues!`); return; }
+  modal(`<div style="text-align:center"><div style="font-size:90px">${emojiPremio(p)}</div><h3>${esc(p.nombre)}</h3><p class="nota">Cuesta ${p.estrellas} ⭐. Se lo pedimos a papá y mamá.</p></div><button class="btn" data-id="${id}" onclick="cerrarModal();pedirPremio(this.dataset.id)">¡Lo quiero! 💌</button><button class="btn sec" onclick="cerrarModal()">Ahora no</button>`);
+  hablar(`¿Quieres ${minus(p.nombre)}? Se lo pido a papá y a mamá.`);
+}
+function pedirPremio(id) { call('pedirPremio', { id }, (r) => { S.d = r; sonido('premio'); confeti(40); lumiDice('¡Pedido! Papá y mamá ya lo saben.'); render(); }); }
 const svgIco = (p) => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
 // Al abrir la app cada día: saludo, mensajes de papá y mamá, cumpleaños
 function avaAlAbrir() {
@@ -1021,7 +1064,7 @@ function avaToca(id) {
   } else sonido('burbuja');
   act('avaTarea', { id }, va ? 'Ahora papá o mamá lo revisan' : '');
 }
-const CARA_FRASE = { feliz: '¡Qué bien, Ava! Me encanta verte tan contenta.', normal: 'Vale, Ava. Si te apetece, me cuentas algo o jugamos un rato.', triste: 'Oh, Ava, lo siento. ¿Vas a darle un abrazo a papá o a mamá? Seguro que te ayudan.', enfadada: 'Vamos a respirar juntas, Ava. Coge aire… y suéltalo despacito. Luego se lo cuentas a papá o a mamá.' };
+const CARA_FRASE = { cansada: 'Vaya, Ava, estás cansadita. Hoy vamos con calma, ¿vale? Y esta noche, a dormir prontito.', feliz: '¡Qué bien, Ava! Me encanta verte tan contenta.', normal: 'Vale, Ava. Si te apetece, me cuentas algo o jugamos un rato.', triste: 'Oh, Ava, lo siento. ¿Vas a darle un abrazo a papá o a mamá? Seguro que te ayudan.', enfadada: 'Vamos a respirar juntas, Ava. Coge aire… y suéltalo despacito. Luego se lo cuentas a papá o a mamá.' };
 function avaCara(e) { sonido('burbuja'); S.lumiTexto = CARA_FRASE[e]; hablar(CARA_FRASE[e]); act('avaAnimo', { estado: e }); }
 function escribirA(id) {
   const c = S.d.contactos.find((x) => x.id === id), quien = id === 'enrique' ? 'papá' : 'mamá';
@@ -1109,6 +1152,7 @@ function pregTexto(tipo, c) {
   if (tipo === 'silabas') return 'Sílaba «' + c + '»';
   if (tipo === 'bd') return '«' + c + '» empieza por…';
   if (tipo === 'leer') return 'Leer «' + c + '»';
+  if (tipo === 'ordenar') return 'Ordenar «' + c + '»';
   if (tipo === 'mayor') { const m = /^([\d,]+)([<>])$/.exec(c); return m ? (m[2] === '<' ? 'El menor de ' : 'El mayor de ') + m[1].replace(/,/g, ', ') : c; }
   if (tipo === 'siguiente') { const m = /^([das])(\d+)(?:x(\d+))?$/.exec(c); if (!m) return c; return m[1] === 'd' ? 'Después del ' + m[2] : m[1] === 'a' ? 'Antes del ' + m[2] : `Serie de ${m[3]} en ${m[3]} desde ${m[2]}`; }
   return c;
@@ -1151,9 +1195,13 @@ const PAL_LEER = [null,
   [['tomate', '🍅'], ['pelota', '⚽'], ['patata', '🥔'], ['camisa', '👕'], ['paloma', '🕊️'], ['conejo', '🐰'], ['pepino', '🥒'], ['zapato', '👞'], ['gusano', '🐛'], ['muñeca', '🪆'], ['banana', '🍌'], ['camello', '🐫'], ['caracol', '🐌'], ['tortuga', '🐢'], ['manzana', '🍎']],
   [['plato', '🍽️'], ['fresa', '🍓'], ['tren', '🚆'], ['flor', '🌸'], ['globo', '🎈'], ['libro', '📖'], ['cabra', '🐐'], ['dragón', '🐉'], ['trigo', '🌾'], ['grillo', '🦗'], ['brazo', '💪'], ['bruja', '🧙'], ['blusa', '👚'], ['tigre', '🐯'], ['cocodrilo', '🐊']],
   [['queso', '🧀'], ['cereza', '🍒'], ['girasol', '🌻'], ['cebra', '🦓'], ['guitarra', '🎸'], ['cine', '🎬'], ['gemelos', '👯'], ['mosquito', '🦟'], ['cigüeña', '🦩'], ['jirafa', '🦒'], ['guisantes', '🫛'], ['pingüino', '🐧'], ['cepillo', '🪥'], ['gigante', '🧌']]];
+const PAL_SIL = [null,
+  [['pa-to', '🦆'], ['me-sa', '🪑'], ['lu-na', '🌙'], ['ca-sa', '🏠'], ['va-ca', '🐄'], ['mo-no', '🐒'], ['sa-po', '🐸'], ['mo-to', '🏍️'], ['nu-be', '☁️'], ['lu-pa', '🔍'], ['se-ta', '🍄'], ['pa-la', '🏖️'], ['ga-to', '🐱'], ['o-so', '🐻']],
+  [['to-ma-te', '🍅'], ['pe-lo-ta', '⚽'], ['pa-ta-ta', '🥔'], ['ca-mi-sa', '👕'], ['pa-lo-ma', '🕊️'], ['co-ne-jo', '🐰'], ['pe-pi-no', '🥒'], ['za-pa-to', '👞'], ['gu-sa-no', '🐛'], ['mu-ñe-ca', '🪆'], ['ca-ra-col', '🐌'], ['ba-na-na', '🍌'], ['ca-ba-llo', '🐴'], ['pi-ja-ma', '🛌']],
+  [['pla-to', '🍽️'], ['fre-sa', '🍓'], ['glo-bo', '🎈'], ['li-bro', '📖'], ['ca-bra', '🐐'], ['dra-gón', '🐉'], ['ti-gre', '🐯'], ['bru-ja', '🧙'], ['blu-sa', '👚'], ['tri-go', '🌾'], ['pá-ja-ro', '🐦'], ['plá-ta-no', '🍌'], ['co-co-dri-lo', '🐊']]];
 const COSAS = ['🍎', '⭐', '🐞', '🎈', '🌸', '🐟', '🍓', '🦋'];
 const FICHAS = [
-  ['lengua', 'letras', 'Letras', 'Escucha y toca la letra'], ['lengua', 'silabas', 'Sílabas', 'Escucha y toca la sílaba'], ['lengua', 'bd', 'b, d o p', '¿Con qué letra empieza?'], ['lengua', 'leer', 'Leer', 'Lee y toca el dibujo'],
+  ['lengua', 'letras', 'Letras', 'Escucha y toca la letra'], ['lengua', 'silabas', 'Sílabas', 'Escucha y toca la sílaba'], ['lengua', 'bd', 'b, d o p', '¿Con qué letra empieza?'], ['lengua', 'leer', 'Leer', 'Lee y toca el dibujo'], ['lengua', 'ordenar', 'Ordena', 'Forma la palabra'],
   ['mates', 'contar', 'Contar', '¿Cuántos hay?'], ['mates', 'sumar', 'Sumas y restas', 'Calcula y toca el número'], ['mates', 'mayor', 'Mayor y menor', '¿Cuál es más grande?'], ['mates', 'siguiente', 'Qué número va', 'Antes, después y series']
 ];
 const mezcla = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
@@ -1185,6 +1233,14 @@ function genPregunta(tipo, nv, clave) {
     const lista = PAL_LEER[nv] || PAL_LEER[1], ok = (clave && lista.find((x) => x[0] === clave)) || al(lista);
     const sel = [ok, ...mezcla(lista.filter((x) => x !== ok)).slice(0, nOps(nv) - 1)];
     return { voz: 'Lee la palabra y toca su dibujo.', ver: `<span class="palabra grande">${ok[0]}</span>`, ops: mezcla(sel.map((x) => x[1])), ok: ok[1], clave: ok[0], ayuda: ok[0] };
+  }
+  if (tipo === 'ordenar') {
+    const lista = PAL_SIL[nv] || PAL_SIL[1], it = (clave && lista.concat(PAL_SIL[1], PAL_SIL[2], PAL_SIL[3]).find((x) => x[0].replace(/-/g, '') === clave)) || al(lista);
+    const sil = it[0].split('-'), pal = sil.join('');
+    let ops = sil.slice();
+    if (nv >= 2) { const otra = al(['ma', 'pe', 'lo', 'si', 'tu', 'ra', 'no']); if (ops.indexOf(otra) < 0) ops.push(otra); }
+    let mez = mezcla(ops), t = 0; while (t++ < 10 && mez.join('') === ops.join('')) mez = mezcla(ops);
+    return { esp: 'ordenar', voz: `Forma la palabra ${pal}.`, emoji: it[1], sil, pos: 0, ops: mez, ok: pal, clave: pal };
   }
   if (tipo === 'contar') {
     const r = [null, [1, 5], [1, 10], [5, 15], [10, 20]][nv] || [1, 5], n = clave ? Number(clave) : rnd(r[0], r[1]), e = al(COSAS);
@@ -1267,26 +1323,44 @@ function siguientePregunta() {
   const div = document.querySelector('.fichas'), q = f.q;
   div.innerHTML = `<div class="barra-p"><b style="font-size:20px;flex:1">${esc(FICHAS.find((x) => x[1] === f.tipo)[2])} · ${f.n + 1} de ${f.total}</b><button class="pbtn" onclick="hablar(S.f.q.voz)">🔊 Repetir</button><button class="pbtn" onclick="cerrarFichas()">Salir</button></div>
   <div class="reloj-caja"><div id="reloj" class="reloj"></div></div>
-  <div class="pregunta">${q.ver === '🔊' ? `<button class="escuchar" onclick="hablar(S.f.q.voz)">🔊</button>` : q.ver}${q.ayuda ? `<button class="pbtn" onclick="hablar('${esc(q.ayuda)}')">Ayuda: escuchar la palabra</button>` : ''}</div>
-  <div class="opciones">${q.ops.map((o) => `<button class="opcion${String(o).length > 3 ? ' larga' : ''}" data-v="${esc(o)}" onclick="responder(this)">${esc(o)}</button>`).join('')}</div>
-  <div class="estrellitas">${'★'.repeat(f.aciertos)}${'☆'.repeat(f.total - f.aciertos)}</div>`;
+  <div class="pregunta">${q.esp === 'ordenar' ? `<span class="emoji">${q.emoji}</span><button class="pbtn" onclick="hablar(S.f.q.ok)">🔊 Escuchar la palabra</button>` : ''}${q.esp ? '' : q.ver === '🔊' ? `<button class="escuchar" onclick="hablar(S.f.q.voz)">🔊</button>` : q.ver}${q.ayuda ? `<button class="pbtn" onclick="hablar('${esc(q.ayuda)}')">Ayuda: escuchar la palabra</button>` : ''}</div>
+  ${q.esp === 'ordenar' ? `<div class="ord-huecos">${q.sil.map((x, i) => `<span class="hueco" id="hu${i}"></span>`).join('')}</div><div class="opciones">${q.ops.map((o) => `<button class="opcion larga" data-v="${esc(o)}" onclick="responderSil(this)">${esc(o)}</button>`).join('')}</div>` : `<div class="opciones">${q.ops.map((o) => `<button class="opcion${String(o).length > 3 ? ' larga' : ''}" data-v="${esc(o)}" onclick="responder(this)">${esc(o)}</button>`).join('')}</div>`}
+  <div class="camino">${Array.from({ length: f.total }, (_, i) => `<span class="paso${i < f.n ? ' hecho' : i === f.n ? ' aqui' : ''}">${i < f.n ? '⭐' : i === f.n ? '🦋' : ''}</span>`).join('')}<span class="paso meta">🏁</span></div>`;
   pintarReloj();
   avaAhora('Fichas', `${FICHAS.find((x) => x[1] === f.tipo)[2]}: pregunta ${f.n + 1} de ${f.total}, ${f.aciertos} bien`);
   setTimeout(() => hablar(q.voz), 250);
 }
+function preguntaBien(b) {
+  const f = S.f;
+  if (f.intento === 0) { f.aciertos++; f.racha = (f.racha || 0) + 1; } else f.racha = 0;
+  f.detalle.push([f.q.clave, f.q.ok, f.malas.join('/'), f.intento === 0 ? 1 : 0].map((x) => String(x).replace(/[|;]/g, ' ')).join('|'));
+  if (b) b.classList.add('bien');
+  sonido('coin');
+  if (f.racha >= 3) { confeti(25); hablar(al([`¡${f.racha} seguidas, Ava! ¡Estás que vuelas!`, '¡Racha de campeona!', '¡Imparable, Ava!'])); }
+  else hablar(al(['¡Muy bien, Ava!', '¡Eso es!', '¡Genial!', '¡Correcto, campeona!', '¡Bravo!']));
+  f.n++;
+  setTimeout(() => { if (f.n >= f.total) terminarFicha(); else siguientePregunta(); }, 1200);
+}
+function preguntaMal(b, v) {
+  const f = S.f;
+  f.intento++; f.malas.push(v); f.racha = 0; if (f.intento === 1) f.fallos.push(f.q.clave);
+  b.classList.add('mal'); sonido('burbuja');
+  hablar(al(['¡Casi, Ava! Prueba otra vez.', 'Uy, esa no. ¡Tú puedes!', 'Mira bien, Ava. Otra vez.']));
+}
 function responder(b) {
   const f = S.f, ok = String(b.dataset.v) === String(f.q.ok);
-  if (ok) {
-    if (f.intento === 0) f.aciertos++;
-    f.detalle.push([f.q.clave, f.q.ok, f.malas.join('/'), f.intento === 0 ? 1 : 0].map((x) => String(x).replace(/[|;]/g, ' ')).join('|'));
-    b.classList.add('bien'); sonido('coin'); hablar(al(['¡Muy bien, Ava!', '¡Eso es!', '¡Genial!', '¡Correcto, campeona!', '¡Bravo!']));
-    f.n++;
-    setTimeout(() => { if (f.n >= f.total) terminarFicha(); else siguientePregunta(); }, 1100);
-  } else {
-    f.intento++; f.malas.push(b.dataset.v); if (f.intento === 1) f.fallos.push(f.q.clave);
-    b.classList.add('mal'); b.disabled = true; sonido('burbuja');
-    hablar(al(['¡Casi, Ava! Prueba otra vez.', 'Uy, esa no. ¡Tú puedes!', 'Mira bien, Ava. Otra vez.']));
-  }
+  if (ok) preguntaBien(b);
+  else { b.disabled = true; preguntaMal(b, b.dataset.v); }
+}
+/* Ordena la palabra: toca las sílabas en orden */
+function responderSil(b) {
+  const f = S.f, q = f.q, v = b.dataset.v;
+  if (v === q.sil[q.pos]) {
+    const hu = $('hu' + q.pos); if (hu) { hu.textContent = v; hu.classList.add('lleno'); }
+    b.disabled = true; b.classList.add('usada'); sonido('pop'); hablar(v);
+    q.pos++;
+    if (q.pos === q.sil.length) setTimeout(() => { hablar(q.ok); preguntaBien(null); }, 500);
+  } else { preguntaMal(b, v); setTimeout(() => b.classList.remove('mal'), 600); }
 }
 function terminarFicha() {
   clearInterval(S.fTimer);
@@ -1302,7 +1376,7 @@ function terminarFicha() {
 
 
 /* ---------- juegos de Ava (cuestan estrellas, duran un rato y tienen un máximo al día) ---------- */
-const JUEGOS = [['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#2EA3A3'], ['topos', 'Topitos', '🐹', '#3FA556']];
+const JUEGOS = [['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#2EA3A3'], ['topos', 'Topitos', '🐹', '#3FA556'], ['estrellas', 'Atrapa estrellas', '🌟', '#4D8DF7'], ['sombras', 'Sombras', '👤', '#8E2A4B']];
 function abrirJuegos() {
   sonido('burbuja');
   const div = document.createElement('div'); div.className = 'pizarra juegos'; document.body.appendChild(div);
@@ -1350,7 +1424,7 @@ function cabeceraJuego(nombre, extra) { return `<div class="barra-p"><b style="f
 function empezarJuego(id) {
   clearInterval(S.jLoop);
   const g = JUEGOS.find((x) => x[0] === id); avaAhora('Juegos', 'jugando a ' + g[1]);
-  ({ parejas: jParejas, globos: jGlobos, simon: jSimon, topos: jTopos })[id]();
+  ({ parejas: jParejas, globos: jGlobos, simon: jSimon, topos: jTopos, estrellas: jEstrellas, sombras: jSombras })[id]();
   relojJuegos();
 }
 /* Parejas: memoria con dibujitos */
@@ -1421,6 +1495,57 @@ function sTocar(i) {
   j.paso++;
   if (j.paso === j.seq.length) { j.turno = false; if (j.seq.length % 3 === 0) { sonido('ok'); hablar(al(['¡Qué oído tienes!', '¡Genial, Ava!', '¡Eres una cantante!'])); } setTimeout(sRonda, 900); }
 }
+
+/* Atrapa estrellas: mueve la cesta con el dedo */
+function jEstrellas() {
+  S.juego = { tipo: 'estrellas', puntos: 0, x: 50, cosas: [] };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('Atrapa estrellas', '<span id="e-pts">0</span> 🌟') + '<div class="e-cielo" id="e-cielo"><div class="e-cesta" id="e-cesta">🧺</div></div>';
+  hablar('Mueve la cesta con el dedo y atrapa las estrellas.');
+  const cielo = $('e-cielo'), j = S.juego;
+  const mover = (e) => { const r = cielo.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; j.x = Math.max(5, Math.min(95, (t.clientX - r.left) / r.width * 100)); e.preventDefault && e.cancelable && e.preventDefault(); };
+  cielo.addEventListener('pointermove', mover); cielo.addEventListener('pointerdown', mover); cielo.addEventListener('touchmove', mover, { passive: false });
+  let tick = 0;
+  S.jLoop = setInterval(() => {
+    if (!S.juego || S.juego !== j || !$('e-cielo')) { clearInterval(S.jLoop); return; }
+    tick++;
+    const vel = 0.9 + Math.min(1.6, j.puntos / 25);
+    if (tick % Math.max(14, 34 - Math.floor(j.puntos / 3)) === 0) {
+      const el = document.createElement('span'); el.className = 'e-cosa';
+      const tipo = Math.random() < 0.12 ? '🍓' : Math.random() < 0.2 ? '🌟' : '⭐';
+      el.textContent = tipo; cielo.appendChild(el);
+      j.cosas.push({ el, x: rnd(5, 95), y: -6, v: tipo === '🌟' ? 3 : tipo === '🍓' ? 2 : 1 });
+    }
+    $('e-cesta').style.left = j.x + '%';
+    j.cosas = j.cosas.filter((c) => {
+      c.y += vel; c.el.style.left = c.x + '%'; c.el.style.top = c.y + '%';
+      if (c.y > 82 && c.y < 92 && Math.abs(c.x - j.x) < 9) { j.puntos += c.v; const pt = $('e-pts'); if (pt) pt.textContent = j.puntos; sonido(c.v > 1 ? 'coin' : 'pop'); c.el.remove(); if (j.puntos % 15 < c.v) hablar(al(['¡Muy bien!', '¡Qué cesta más llena!', '¡Bravo, Ava!'])); return false; }
+      if (c.y > 100) { c.el.remove(); return false; }
+      return true;
+    });
+  }, 40);
+}
+/* Sombras: ¿de quién es esta sombra? */
+const SOMBRAS = ['🐘', '🦒', '🐢', '🦋', '🐟', '🐰', '🦕', '🐌', '🦀', '🐙', '🦉', '🐧', '✈️', '🚲', '🍌', '🍐', '🎸', '☂️', '🌵', '🦄', '🐞', '🚀', '🍦'];
+function jSombras(nivel) {
+  nivel = nivel || 1;
+  S.juego = { tipo: 'sombras', nivel, aciertos: (S.juego && S.juego.tipo === 'sombras' ? S.juego.aciertos : 0) };
+  const n = nivel >= 3 ? 4 : 3, sel = mezcla(SOMBRAS).slice(0, n), ok = sel[0];
+  S.juego.ok = ok;
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('Sombras', '<span id="s-pts">' + S.juego.aciertos + '</span> ⭐') + `<div class="sombra-zona"><span class="sombra" id="sombra">${ok}</span></div><div class="opciones">${mezcla(sel).map((e) => `<button class="opcion" data-v="${e}" onclick="sombraToca(this)">${e}</button>`).join('')}</div>`;
+  hablar('¿De quién es esta sombra?');
+}
+function sombraToca(b) {
+  const j = S.juego; if (!j || j.tipo !== 'sombras') return;
+  if (b.dataset.v === j.ok) {
+    $('sombra').classList.add('revela'); b.classList.add('bien'); sonido('coin'); j.aciertos++;
+    const pt = $('s-pts'); if (pt) pt.textContent = j.aciertos;
+    hablar(al(['¡Sí! ¡Muy bien!', '¡Lo has adivinado!', '¡Qué vista tienes, Ava!']));
+    setTimeout(() => { if (S.juego === j) jSombras(j.aciertos >= 8 ? 3 : j.aciertos >= 4 ? 2 : 1); }, 1300);
+  } else { b.classList.add('mal'); b.disabled = true; sonido('burbuja'); hablar('Esa no. ¡Mira bien la forma!'); }
+}
+
 /* Topitos: toca a los animalitos cuando asoman */
 function jTopos() {
   S.juego = { tipo: 'topos', puntos: 0 };

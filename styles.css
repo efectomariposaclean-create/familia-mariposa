@@ -400,3 +400,47 @@ a.btn,a.mini{text-decoration:none;display:inline-flex;align-items:center;justify
 .nov ul{margin:6px 0 0;padding-left:18px}.nov li{margin:4px 0;line-height:1.35}
 .prueba-b{margin:0 0 12px}
 .carta .mini.gris{margin-top:4px}
+
+/* 3.9 · pantalla de Ava */
+.ava{grid-template-columns:minmax(0,1fr) 340px}
+@media(min-width:1100px){.ava{grid-template-columns:minmax(0,1fr) 380px}}
+.asub b{font-size:18px}
+.bolita{display:inline-block;width:11px;height:11px;border-radius:50%;background:#F1E2B8;margin-left:3px;vertical-align:middle}.bolita.on{background:#3FA556}
+.atile .ic{width:76px;height:76px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px var(--tc) inset;font-size:42px;line-height:1}
+.atile.ok .ic{box-shadow:0 0 0 5px #3FA556 inset}
+.botonazo .bemo{font-size:30px;line-height:1}
+.botonazo.cerrado{filter:saturate(.45);opacity:.85}
+.caras{grid-template-columns:repeat(5,1fr)}
+.caras button{font-size:12px}.caras .emo{font-size:32px;line-height:1.1}
+.caras.grande button{min-height:96px;font-size:14px}.caras.grande .emo{font-size:44px}
+.animo-q{border:3px solid #FFC23D;animation:latido 2s ease-in-out infinite}
+@keyframes latido{50%{box-shadow:0 0 0 6px rgba(255,194,61,.25)}}
+.animo-fila{display:flex;gap:14px;flex-wrap:wrap;font-size:18px;margin-bottom:6px}
+.contactos{grid-template-columns:1fr 1fr}
+.contacto{flex-direction:row;justify-content:flex-start;gap:10px;background:#FFFBEE;border-radius:18px;padding:8px 10px}
+.contacto b{flex:1}
+.cbots{display:flex;gap:6px}
+.cbot{width:50px;height:50px;border-radius:50%;border:0;background:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 2px 0 rgba(0,0,0,.08);cursor:pointer}
+.cbot.wa{background:#3FA556}
+.tgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.tpremio{border:0;border-radius:18px;background:rgba(255,255,255,.18);color:#fff;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:'Fredoka',sans-serif;cursor:pointer}
+.tpremio.si{background:#fff;color:#2A2150}.tpremio.pedido{background:#FFF4D6;color:#2A2150}
+.pemo{font-size:44px;line-height:1.1}.pnom{font-size:14px;font-weight:600;text-align:center;line-height:1.15}.pcoste{font-size:14px;font-weight:700}
+.pbar{width:100%;height:7px;border-radius:9px;background:rgba(0,0,0,.15);overflow:hidden}.pbar i{display:block;height:100%;background:#FFC23D}
+.tpremio small{font-size:12px;opacity:.95}
+@media(max-width:820px){.ava{grid-template-columns:1fr}.tgrid{grid-template-columns:repeat(3,1fr)}}
+.ord-huecos{display:flex;gap:10px;justify-content:center;margin:10px 0}
+.hueco{min-width:90px;height:76px;border:4px dashed #C9BDF0;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;color:#2A2150;background:#fff}
+.hueco.lleno{border-style:solid;border-color:#3FA556;background:#E9F8EC}
+.opcion.usada{opacity:.25}
+.camino{display:flex;justify-content:center;align-items:center;gap:8px;margin:10px 0}
+.paso{width:42px;height:42px;border-radius:50%;background:#fff;border:3px solid #E9DFFF;display:flex;align-items:center;justify-content:center;font-size:22px}
+.paso.hecho{border-color:#FFC23D;background:#FFF4D6}.paso.aqui{border-color:#7C5CFF;transform:scale(1.15)}.paso.meta{border:0;background:none;font-size:28px}
+.juegos-menu{grid-template-columns:repeat(3,1fr)!important;max-width:900px}
+@media(max-width:600px){.juegos-menu{grid-template-columns:repeat(2,1fr)!important}}
+.e-cielo{position:relative;height:calc(100vh - 120px);overflow:hidden;border-radius:20px;background:linear-gradient(#2A2150,#5B3FA8);margin:10px;touch-action:none}
+.e-cosa{position:absolute;font-size:40px;transform:translate(-50%,-50%);pointer-events:none}
+.e-cesta{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);font-size:64px;pointer-events:none}
+.sombra-zona{display:flex;justify-content:center;align-items:center;height:min(42vh,300px)}
+.sombra{font-size:min(30vh,220px);filter:brightness(0) opacity(.85);transition:filter .5s}
+.sombra.revela{filter:none}

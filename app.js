@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.7 */
+/* Familia Mariposa · pantallas · v3.8 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -216,7 +216,7 @@ const TABS = [['hoy', 'Hoy', 'M4 12l5 5L20 6'], ['cal', 'Calendario', 'M4 5h16v1
 function renderAdulto() {
   const d = S.d, yo = d.yo, ot = d.otro;
   let h = `<div class="adulto" style="--c:${esc(yo.color)};--cd:${oscuro(yo.color)}">`;
-  h += `<header class="top"><div><div class="sub">${esc(d.diaTxt)}</div><div class="hola">Hola, ${esc(yo.nombre)}</div></div><button class="avbtn" onclick="perfil()" aria-label="Mi perfil">${avatar(yo, 50)}</button></header>`;
+  h += `<header class="top"><div><div class="sub">${esc(d.diaTxt)}</div><div class="hola">Hola, ${esc(yo.nombre)}</div></div><div class="top-der">${(() => { const n = (d.avisos || []).filter((a) => !a.leido).length; return `<button class="campana" onclick="verAvisos()" aria-label="Avisos">🔔${n ? `<span class="punto">${n}</span>` : ''}</button>`; })()}<button class="avbtn" onclick="perfil()" aria-label="Mi perfil">${avatar(yo, 50)}</button></div></header>${d.prueba ? '<div class="aviso azul prueba-b"><b>🧪 Modo prueba</b>Podéis mandaros cartas los dos el mismo día y no se bloquea nada. Cuando queráis empezar de verdad: tu foto › Empezar de verdad.</div>' : ''}`;
   h += `<div class="saldos"><div class="saldo" style="background:${claro(yo.color)}"><b style="color:${oscuro(yo.color)}">TÚ</b><span style="color:${oscuro(yo.color)}">${yo.saldo} <small>monedas</small></span></div>`;
   h += `<div class="saldo" style="background:${claro(ot.color)}"><b style="color:${oscuro(ot.color)}">${esc(String(ot.nombre).toUpperCase())}</b><span style="color:${oscuro(ot.color)}">${ot.saldo} <small>monedas</small></span></div></div>`;
   if (!({ hoy: 1, cal: 1, cartas: 1, ava: 1, dinero: 1, nos: 1 })[S.tab]) S.tab = 'hoy';
@@ -233,6 +233,7 @@ function renderAdulto() {
   });
   $('app').innerHTML = h + '</div></nav></div>';
   if (S.tab === 'cal' && !S.cal) cargarCal();
+  if ((d.novedades || []).length && !S.novVistas && !$('modal').classList.contains('show')) { S.novVistas = true; setTimeout(verNovedades, 400); }
 }
 function irTab(t) { S.tab = t; if (t === 'cal') S.cal = null; render(); window.scrollTo(0, 0); if (t === 'nos') { marcarLeidoPareja(); const z = $('pareja-msgs'); if (z) z.scrollTop = z.scrollHeight; } }
 
@@ -503,6 +504,24 @@ function continuo(i) {
   act('horario', { fecha: i.dataset.f, horas: `${f2(ini)}-${f2(fin)}` }, 'Continuo de 8 horas guardado');
 }
 
+
+/* ----- avisos (campanita) y novedades ----- */
+function verAvisos() {
+  const av = S.d.avisos || [];
+  let h = '<h3>Avisos</h3>';
+  h += av.length ? '<div class="avisos-l">' + av.map((a) => `<div class="av-item${a.leido ? '' : ' nuevo'}"><b>${esc(a.asunto)}</b><small>${esc(a.ts)}</small><p>${esc(a.texto).replace(/\n/g, '<br>')}</p></div>`).join('') + '</div>' : '<div class="vacio">No tienes avisos.</div>';
+  h += `<p class="nota">Por correo te llega ${S.d.modoAvisos === 'todo' ? '<b>todo</b>' : 'solo <b>lo urgente</b> (alertas de Lumi y mensajes de Ava)'}. Lo cambias en tu perfil.</p><button class="btn" onclick="cerrarModal();render()">Cerrar</button>`;
+  modal(h);
+  if (av.some((a) => !a.leido)) call('avisosLeidos', {}, (r) => { S.d = r; }, true);
+}
+function verNovedades() {
+  const nv = S.d.novedades || []; if (!nv.length) return;
+  let h = `<div style="display:flex;flex-direction:column;align-items:center">${lumiSvg(100)}<h3>¡La app se ha actualizado!</h3></div>`;
+  h += nv.map((v) => `<div class="nov"><b>Versión ${esc(v.version)}</b><ul>${v.cosas.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`).join('');
+  h += '<button class="btn" onclick="cerrarModal();call(\'novedadesVistas\',{},(r)=>{S.d=r;render();},true)">¡Entendido!</button>';
+  modal(h);
+}
+
 /* ----- CARTAS ----- */
 function tabCartas() {
   const d = S.d;
@@ -521,7 +540,7 @@ function tabCartas() {
 }
 function htmlCarta(c) {
   const d = S.d, puede = !d.bloqueos.length && !d.bloqueado && d.yo.saldo >= c.coste && (!c.euros || d.caja >= c.euros);
-  return `<div class="carta${c.euros ? ' dinero' : ''}">${sticker(c, 84)}<b>${esc(c.nombre)}</b><span class="nota">${esc(c.descripcion)}</span><span class="precio">${c.coste} monedas</span><button class="mini" ${puede ? '' : 'disabled '}data-id="${c.id}" onclick="mandarCarta(this.dataset.id)">Mandar a ${esc(d.otro.nombre)}</button></div>`;
+  return `<div class="carta${c.euros ? ' dinero' : ''}">${sticker(c, 84)}<b>${esc(c.nombre)}</b><span class="nota">${esc(c.descripcion)}</span><span class="precio">${c.coste} monedas</span><button class="mini" ${puede ? '' : 'disabled '}data-id="${c.id}" onclick="mandarCarta(this.dataset.id)">Mandar a ${esc(d.otro.nombre)}</button><button class="mini gris" data-id="${c.id}" onclick="verCartaPrevia(this.dataset.id)">👁 Ver cómo le llega</button></div>`;
 }
 function mandarCarta(id) {
   const c = S.d.catalogo.find((x) => x.id === id);
@@ -529,12 +548,16 @@ function mandarCarta(id) {
     act('jugarCarta', { cartaId: id }, '¡Carta mandada!', () => { sonido('ok'); confeti(25); });
   });
 }
-function abrirCarta(id) {
-  const c = S.d.cartasRecibidas.find((x) => x.id === id), cat = S.d.catalogo.find((x) => x.id === c.cartaId) || {};
-  modal(`<h3 style="text-align:center">Carta de ${esc(nombreDe(c.de))}</h3><div class="rasca-zona"><div class="dentro"><div id="stk">${sticker(cat.id ? cat : { id: 'estrella' }, 120)}</div><h2>${esc(cat.mensaje || c.nombre)}</h2><div class="nota">${esc(c.nombre)} · ${esc(c.coste)} monedas</div></div><canvas id="rasca" width="290" height="360"></canvas></div><p class="nota" style="text-align:center">Rasca con el dedo</p><button class="btn" id="rascaOk" style="display:none" onclick="cerrarModal();render()">¡Entendido!</button>`);
-  iniciarRasca(id);
+function verCartaPrevia(cartaId) {
+  const cat = S.d.catalogo.find((x) => x.id === cartaId); if (!cat) return;
+  abrirCarta(null, { id: null, cartaId, de: S.d.yo.id, nombre: cat.nombre, coste: cat.coste, previa: true });
 }
-function iniciarRasca(id) {
+function abrirCarta(id, previa) {
+  const c = previa || S.d.cartasRecibidas.find((x) => x.id === id), cat = S.d.catalogo.find((x) => x.id === c.cartaId) || {};
+  modal(`${previa ? `<div class="aviso azul" style="margin-bottom:8px"><b>👁 Vista previa</b>Así le llega a ${esc(S.d.otro.nombre)}. No se manda ni se gasta nada.</div>` : ''}<h3 style="text-align:center">Carta de ${esc(previa ? S.d.yo.nombre : nombreDe(c.de))}</h3><div class="rasca-zona"><div class="dentro"><div id="stk">${sticker(cat.id ? cat : { id: 'estrella' }, 120)}</div><h2>${esc(cat.mensaje || c.nombre)}</h2><div class="nota">${esc(c.nombre)} · ${esc(c.coste)} monedas</div></div><canvas id="rasca" width="290" height="360"></canvas></div><p class="nota" style="text-align:center">Rasca con el dedo</p><button class="btn" id="rascaOk" style="display:none" onclick="cerrarModal();render()">¡Entendido!</button>${previa ? '<button class="btn sec" onclick="cerrarModal()">Cerrar la vista previa</button>' : ''}`);
+  iniciarRasca(id, !!previa);
+}
+function iniciarRasca(id, previa) {
   const cv = $('rasca'), ctx = cv.getContext('2d'), w = cv.width, hh = cv.height; let n = 0, abajo = false, hecho = false;
   const gr = ctx.createLinearGradient(0, 0, w, hh); gr.addColorStop(0, '#D7D0EA'); gr.addColorStop(.5, '#B9B0D6'); gr.addColorStop(1, '#9C93C2');
   ctx.fillStyle = gr; ctx.fillRect(0, 0, w, hh);
@@ -550,7 +573,7 @@ function iniciarRasca(id) {
       hecho = true; cv.style.transition = 'opacity .5s'; cv.style.opacity = '0';
       setTimeout(() => { cv.style.display = 'none'; }, 500);
       $('stk').classList.add('salta'); sonido('premio'); confeti(); $('rascaOk').style.display = 'flex';
-      call('rascar', { id }, (r) => { S.d = r; }, true);
+      if (!previa) call('rascar', { id }, (r) => { S.d = r; }, true);
     }
   };
   cv.addEventListener('mousedown', (e) => { abajo = true; raspa(e); });
@@ -812,10 +835,16 @@ function perfil() {
   COLORES.forEach((c) => { h += `<button class="${c === yo.color ? 'on' : ''}" style="background:${c}" data-c="${c}" onclick="cerrarModal();act('color',{color:this.dataset.c},'Color cambiado')" aria-label="Color ${c}"></button>`; });
   h += '</div><div class="sec-t">Cambiar mi PIN</div><div class="fila2"><input class="campo" id="pa" type="password" inputmode="numeric" maxlength="4" placeholder="PIN actual"><input class="campo" id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN nuevo"></div><button class="btn" onclick="cambiaPin()">Guardar PIN</button>';
   h += `<button class="btn sec" onclick="modal(tabReglas()+'<button class=&quot;btn&quot; onclick=&quot;cerrarModal()&quot;>Cerrar</button>')">Cómo se juega</button>`;
+  h += `<div class="sec-t">Mis avisos</div><p class="nota">Todo llega a la campanita 🔔. Por correo, elige qué quieres recibir y pon tu correo propio si no queréis compartir uno.</p><input class="campo" id="mi-email" type="email" placeholder="tu@correo.com" value="${esc(S.d.miEmail || '')}"><div class="segm" id="mi-modo">${[['urgente', 'Por correo solo lo urgente'], ['todo', 'Todo por correo']].map((x) => `<button data-v="${x[0]}" class="${(S.d.modoAvisos || 'urgente') === x[0] ? 'on' : ''}" onclick="segm(this)">${x[1]}</button>`).join('')}</div><button class="btn sec" onclick="guardarAvisos()">Guardar avisos</button>`;
   h += `<div class="sec-t">Pruebas y empezar de verdad</div><button class="btn sec" onclick="cerrarModal();preguntar('¿Monedas de prueba?','Se dan 100 monedas a cada uno y 20 estrellas a Ava para probar cartas, rasca y gana, canjes y juegos. Cuando empecéis de verdad, se borran.','Dar monedas de prueba',()=>act('prueba',{},'¡+100 monedas para probar!',()=>{sonido('premio');confeti()}))">🧪 Dar 100 monedas de prueba a cada uno</button><button class="btn sec" onclick="formReiniciar()">🚀 Empezar de verdad (poner todo a cero)</button>`;
   h += '<button class="btn sec" onclick="salir()">Cambiar de usuario</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
   h += `<p class="nota" style="text-align:center;margin-top:10px">Familia Mariposa · versión ${esc(S.d.version || '')}</p>`;
   modal(h);
+}
+function guardarAvisos() {
+  const em = $('mi-email').value.trim(), modo = (document.querySelector('#mi-modo .on') || {}).dataset?.v || 'urgente';
+  if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast('Ese correo no parece correcto'); return; }
+  act('perfilAvisos', { email: em, modo }, 'Avisos guardados');
 }
 function formReiniciar() {
   modal(`<h3>Empezar de verdad</h3><p class="nota">Se borran las monedas, estrellas, cartas jugadas, tareas hechas y la caja (se vuelve a poner la aportación de este mes). Las tareas, cartas, tienda, calendario y ajustes se quedan como están.</p>

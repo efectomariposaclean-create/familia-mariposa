@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.4.0 */
+/* Familia Mariposa · pantallas · v3.5.0 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -101,25 +101,40 @@ function elegirVoz() {
   VOZ = vs.sort((a, b) => punt(b) - punt(a))[0] || null;
 }
 if ('speechSynthesis' in window) { elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
-// Habla frase a frase, con más alegría en las exclamaciones y pequeñas pausas, para que suene menos a robot
-function hablar(t) {
+// Voz del dispositivo (de reserva): una sola frase seguida, para que no haga pausas raras
+function hablarDispositivo(t) {
   try {
     if (!('speechSynthesis' in window) || !t) return;
     speechSynthesis.cancel();
-    const trozos = String(t).replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]*/g) || [t];
-    trozos.forEach((tr) => {
-      tr = tr.trim(); if (!tr) return;
-      const u = new SpeechSynthesisUtterance(tr);
-      u.lang = 'es-ES'; if (VOZ) u.voice = VOZ;
-      const exclama = /!/.test(tr), pregunta = /\?/.test(tr);
-      u.rate = exclama ? 1.04 : 0.98;
-      u.pitch = exclama ? 1.3 : (pregunta ? 1.22 : 1.14);
-      u.volume = 1;
-      u.onstart = () => document.body.classList.add('lumi-habla');
-      u.onend = () => { if (!speechSynthesis.speaking || speechSynthesis.pending === false) setTimeout(() => { if (!speechSynthesis.speaking) document.body.classList.remove('lumi-habla'); }, 120); };
-      speechSynthesis.speak(u);
-    });
+    const u = new SpeechSynthesisUtterance(String(t).replace(/\s+/g, ' '));
+    u.lang = 'es-ES'; if (VOZ) u.voice = VOZ; u.rate = 1.0; u.pitch = 1.15;
+    u.onstart = () => document.body.classList.add('lumi-habla');
+    u.onend = () => document.body.classList.remove('lumi-habla');
+    speechSynthesis.speak(u);
   } catch (e) {}
+}
+// Voz natural de Google (si hay clave de voz); si falla, usa la del dispositivo
+const AUD = new Audio(); let VOZ_ID = 0;
+const SILENCIO = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
+let AUD_OK = false;
+document.addEventListener('pointerdown', () => { if (AUD_OK) return; AUD_OK = true; try { AUD.src = SILENCIO; AUD.play().catch(() => {}); } catch (e) {} }, { capture: true });
+AUD.onended = () => document.body.classList.remove('lumi-habla');
+function pararVoz() { VOZ_ID++; try { AUD.pause(); speechSynthesis.cancel(); } catch (e) {} document.body.classList.remove('lumi-habla'); }
+function hablar(t) {
+  if (!t) return;
+  pararVoz();
+  if (!(S.d && S.d.vozNatural) || !API || API === 'PENDIENTE') { hablarDispositivo(t); return; }
+  const id = VOZ_ID;
+  document.body.classList.add('lumi-habla');
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'voz', user: S.user, pin: S.pin, p: { texto: t } }) })
+    .then((r) => r.json())
+    .then((r) => {
+      if (id !== VOZ_ID) return;
+      if (!r || !r.audio) { document.body.classList.remove('lumi-habla'); hablarDispositivo(t); return; }
+      AUD.src = 'data:audio/mp3;base64,' + r.audio;
+      AUD.play().catch(() => { document.body.classList.remove('lumi-habla'); hablarDispositivo(t); });
+    })
+    .catch(() => { if (id === VOZ_ID) { document.body.classList.remove('lumi-habla'); hablarDispositivo(t); } });
 }
 function confeti(n) {
   const cols = ['#8E2A4B', '#7BD389', '#FFC23D', '#4D8DF7', '#E85D9A', '#7C5CFF'];
@@ -543,6 +558,7 @@ function tabAva() {
   h += `<div class="sec-t">Lumi</div>`;
   h += x.lumiActiva ? '<div class="aviso azul"><b>Lumi está despierta</b>Ava ya puede hablar con ella. Aquí abajo podéis leer lo que hablan.</div>' : '<div class="aviso oro"><b>Lumi todavía no puede chatear</b>Pega aquí la clave de IA para despertarla. Mientras tanto, Lumi saluda y anima con frases propias.</div>';
   h += `<div class="fila2"><input class="campo" id="clave-ia" type="password" placeholder="${x.lumiActiva ? 'Clave guardada (escribe para cambiarla)' : 'Clave sk-ant-…'}"><button class="btn" style="margin-top:8px" onclick="guardaClave()">Guardar clave</button></div>`;
+  h += `<p class="nota" style="margin-top:12px"><b>Voz natural de Lumi</b> ${x.vozNatural ? '· activada ✓' : '· ahora usa la voz del dispositivo'}</p><div class="fila2"><input class="campo" id="clave-voz" type="password" placeholder="${x.vozNatural ? 'Clave de voz guardada' : 'Clave de Google AIza…'}"><button class="btn" style="margin-top:8px" onclick="act('claveVoz',{clave:$('clave-voz').value},'Voz natural activada')">Guardar voz</button></div><button class="btn sec" onclick="S.d.vozNatural=${x.vozNatural ? 'true' : 'false'};hablar('¡Hola, Ava! Soy Lumi. ¿Qué te apetece hacer hoy?')">🔊 Probar la voz de Lumi</button>`;
   if (otras.length) h += '<p class="nota" style="margin-top:12px"><b>Lo que Lumi recuerda de Ava:</b></p><ul class="lista">' + otras.map((m) => `<li><span>${esc(m.texto)}</span><button class="mini gris" data-id="${m.id}" onclick="act('borrarMemoria',{id:this.dataset.id},'Olvidado')">Borrar</button></li>`).join('') + '</ul>';
   if ((x.chat || []).length) h += `<details class="det"><summary>Ver conversaciones (solo si hace falta)</summary><p class="nota">Es el espacio de Ava: lo importante os llega por correo y en el resumen del domingo.</p><div class="chat-adulto">${x.chat.slice(-20).map((c) => `<div class="burbuja ${c.quien === 'ava' ? 'nina' : 'lumi'}"><small>${esc(c.ts.slice(5))}</small> ${esc(c.texto)}</div>`).join('')}</div></details>`;
   return h + '</div></div>';
@@ -924,7 +940,7 @@ function dictar(campo, alTerminar) {
   r.onresult = (e) => { const t = e.results[0][0].transcript; const el = $(campo); if (el) el.value = (el.value ? el.value + ' ' : '') + t; if (alTerminar) alTerminar(t); };
   r.onend = () => { const b = document.querySelector('.mic'); if (b) b.classList.remove('escuchando'); };
   r.onerror = () => toast('No te he oído bien, prueba otra vez');
-  try { speechSynthesis.cancel(); } catch (e) {}
+  pararVoz();
   r.start();
 }
 
@@ -952,7 +968,7 @@ function toggleTeclado() { const t = $('chat-teclado'); t.style.display = t.styl
 function hablarConLumi() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toggleTeclado(); toast('Esta tablet no deja usar el micrófono aquí'); return; }
-  try { speechSynthesis.cancel(); } catch (e) {}
+  pararVoz();
   const r = new SR(); r.lang = 'es-ES'; r.interimResults = false;
   const btn = document.querySelector('.mic.grande'); btn.classList.add('escuchando'); $('mic-txt').textContent = 'Te escucho…'; sonido('pop');
   r.onresult = (e) => { const t = e.results[0][0].transcript; $('chat-t').value = t; enviarLumi(); };
@@ -986,7 +1002,7 @@ function enviarLumi() {
     delete r.lumi; S.d = r;
   }, true);
 }
-function cerrarLumi() { try { speechSynthesis.cancel(); } catch (e) {} const p = document.querySelector('.lumichat'); if (p) p.remove(); render(); }
+function cerrarLumi() { pararVoz(); const p = document.querySelector('.lumichat'); if (p) p.remove(); render(); }
 
 /* ---------- fichas ---------- */
 const LETRAS = { a: 'a', e: 'e', i: 'i', o: 'o', u: 'u', m: 'eme', p: 'pe', l: 'ele', s: 'ese', t: 'te', n: 'ene', d: 'de', b: 'be' };
@@ -1022,7 +1038,7 @@ function abrirFichas() {
   avaAhora('Fichas', 'eligiendo ficha');
   hablar('¿Qué ficha te apetece hoy, Ava?');
 }
-function cerrarFichas() { clearInterval(S.fTimer); try { speechSynthesis.cancel(); } catch (e) {} const p = document.querySelector('.fichas'); if (p) p.remove(); render(); }
+function cerrarFichas() { clearInterval(S.fTimer); pararVoz(); const p = document.querySelector('.fichas'); if (p) p.remove(); render(); }
 function empezarFicha(tipo) {
   S.f = { tipo, n: 0, total: 5, aciertos: 0, fallos: [], inicio: Date.now(), intento: 0 };
   clearInterval(S.fTimer);

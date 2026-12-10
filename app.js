@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.11.1 */
+/* Familia Mariposa · pantallas · v3.12 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -161,6 +161,10 @@ const tituloLogo = () => '<h1><span style="color:#8E2A4B">Familia </span><span s
 // Stickers de las cartas (borde blanco grueso, como una pegatina)
 const PEGA = 'stroke="#fff" stroke-width="6" paint-order="stroke" stroke-linejoin="round"';
 const STICKERS = {
+  c12: `<circle cx="60" cy="60" r="50" fill="#FDE8F1" ${PEGA}/><path d="M40 34h16l-3 22a5 5 0 0 1-10 0zM64 34h16l-3 22a5 5 0 0 1-10 0z" fill="#fff" stroke="#E85D9A" stroke-width="4" stroke-linejoin="round"/><path d="M42 40h12l-2 14a4 4 0 0 1-8 0zM66 40h12l-2 14a4 4 0 0 1-8 0z" fill="#F7C873"/><path d="M48 61v18M72 61v18M41 81h14M65 81h14" stroke="#E85D9A" stroke-width="4" stroke-linecap="round"/><path d="M60 98c-5-5-12-7-12-14 4 0 8 3 12 7 4-4 8-7 12-7 0 7-7 9-12 14z" fill="#E85D3A"/>`,
+  c13: `<circle cx="60" cy="60" r="50" fill="#FFF3D1" ${PEGA}/><rect x="22" y="70" width="76" height="12" rx="6" fill="#C9A06A"/><path d="M34 70V58M86 70V58" stroke="#C9A06A" stroke-width="5" stroke-linecap="round"/><path d="M40 52h26v8a13 13 0 0 1-26 0z" fill="#fff" stroke="#7A5C3E" stroke-width="3"/><path d="M66 54a6 6 0 0 1 0 10" stroke="#7A5C3E" stroke-width="3" fill="none"/><path d="M46 44c-3-4 3-6 0-10M56 44c-3-4 3-6 0-10" stroke="#B9B0D6" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M72 66c0-8 8-12 14-8 4 3 2 8-2 8z" fill="#F4A64A"/>`,
+  c14: `<circle cx="60" cy="60" r="50" fill="#E8F0FE" ${PEGA}/><rect x="24" y="30" width="72" height="46" rx="8" fill="#1F1B3A"/><path d="M52 44v18l16-9z" fill="#FFC23D"/><path d="M48 84l12-8 12 8" stroke="#1F1B3A" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M80 66l6 22h-16l6-22z" fill="#FF5D73"/><circle cx="74" cy="64" r="4" fill="#FFF3D1"/><circle cx="80" cy="60" r="4" fill="#FFF3D1"/><circle cx="86" cy="64" r="4" fill="#FFF3D1"/>`,
+  c15: `<circle cx="60" cy="60" r="50" fill="#E9F8EC" ${PEGA}/><path d="M30 66h48l-4 22H34z" fill="#fff" stroke="#3FA556" stroke-width="4" stroke-linejoin="round"/><rect x="74" y="40" width="16" height="22" rx="4" fill="#FFC23D" transform="rotate(20 82 51)"/><circle cx="42" cy="56" r="6" fill="#BFE6FF"/><circle cx="54" cy="50" r="8" fill="#BFE6FF"/><circle cx="64" cy="58" r="5" fill="#BFE6FF"/><path d="M84 28l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#3FA556"/>`,
   c1: `<circle cx="60" cy="60" r="50" fill="#E8F0FE" ${PEGA}/><path d="M30 52a30 30 0 0 1 52-16" fill="none" stroke="#4D8DF7" stroke-width="9" stroke-linecap="round"/><path d="M78 22l6 16-17 2" fill="#4D8DF7" stroke="#4D8DF7" stroke-width="5" stroke-linejoin="round"/><path d="M90 68a30 30 0 0 1-52 16" fill="none" stroke="#FF7A59" stroke-width="9" stroke-linecap="round"/><path d="M42 98l-6-16 17-2" fill="#FF7A59" stroke="#FF7A59" stroke-width="5" stroke-linejoin="round"/>`,
   c2: `<circle cx="60" cy="62" r="50" fill="#FFF3D1" ${PEGA}/><path d="M28 64h64a32 26 0 0 1-64 0z" fill="#FF7A59"/><rect x="24" y="58" width="72" height="9" rx="4.5" fill="#E85D3A"/><path d="M48 46c-4-6 4-10 0-16M60 46c-4-6 4-10 0-16M72 46c-4-6 4-10 0-16" stroke="#C9A06A" stroke-width="4" fill="none" stroke-linecap="round"/><g transform="rotate(-18 92 26)"><rect x="70" y="10" width="44" height="26" rx="13" fill="#1F1B3A" ${PEGA}/><text x="92" y="29" font-family="Fredoka,sans-serif" font-weight="700" font-size="16" fill="#FFC23D" text-anchor="middle">¡TÚ!</text></g>`,
   c3: `<circle cx="60" cy="60" r="50" fill="#FDE8F1" ${PEGA}/><path d="M60 92c-10-10-26-14-26-34 8 0 18 6 26 16 8-10 18-16 26-16 0 20-16 24-26 34z" fill="#E85D9A"/><path d="M60 74c-6-10-6-26 0-38 6 12 6 28 0 38z" fill="#F49AC1"/><circle cx="34" cy="34" r="4" fill="#E85D9A"/><circle cx="88" cy="30" r="3" fill="#E85D9A"/>`,
@@ -233,6 +237,7 @@ function renderAdulto() {
   });
   $('app').innerHTML = h + '</div></nav></div>';
   if (S.tab === 'cal' && !S.cal) cargarCal();
+  setTimeout(avisarTarde, 1500);
   if ((d.novedades || []).length && !S.novVistas && !$('modal').classList.contains('show')) { S.novVistas = true; setTimeout(verNovedades, 400); }
 }
 function irTab(t) { S.tab = t; if (t === 'cal') S.cal = null; render(); window.scrollTo(0, 0); if (t === 'nos') { marcarLeidoPareja(); const z = $('pareja-msgs'); if (z) z.scrollTop = z.scrollHeight; } }
@@ -245,13 +250,29 @@ function filaMia(t, marcaAhora) {
   const otroN = S.d.otro.nombre;
   let extra = { relevo: 'pediste relevo', cuidadora: 'otra persona', nohecha: 'no hecha: ' + (t.valida || ''), rescatada: 'te rescató ' + nombreDe(t.hechoPor) }[t.estado] || (t.hechoPor === 'juntos' ? 'juntos' : '');
   if (espera) extra = t.hechoPor === S.d.yo.id ? `falta que ${otroN} la valide` : `${otroN} dice que ${t.valida === 'juntos' ? 'la habéis hecho juntos' : t.valida.indexOf('rescate') === 0 ? 'te la ha rescatado' : 'la ha hecho'}`;
-  let h = `<div class="tarea${hecho ? ' ok' : ''}${espera ? ' espera' : ''}${marcaAhora ? ' ahora' : ''}">`;
+  const sem = semaforo(t);
+  let h = `<div class="tarea${hecho ? ' ok' : ''}${espera ? ' espera' : ''}${marcaAhora ? ' ahora' : ''}${sem ? ' t-' + sem : ''}">`;
   const puede = (['pendiente', 'hecha'].includes(t.estado) && t.hechoPor !== 'juntos') || (espera && t.hechoPor === S.d.yo.id);
   h += `<button class="check" ${puede ? '' : 'disabled '}data-id="${t.id}" onclick="marcar(this.dataset.id)" aria-label="Marcar hecha">${hecho ? '✓' : espera ? '⏳' : ''}</button>`;
-  h += `<div class="tinfo"><div class="tnom">${esc(t.nombre)}${marcaAhora ? '<span class="etq ahora">AHORA</span>' : ''}${t.auto ? '<span class="etq gris">te tocó</span>' : ''}</div><div class="thora">${esc(t.hora || 'Durante el día')}${extra ? ' · ' + esc(extra) : ''}</div></div>`;
+  h += `<div class="tinfo"><div class="tnom">${esc(t.nombre)}${marcaAhora ? '<span class="etq ahora">AHORA</span>' : ''}${t.auto ? '<span class="etq gris">te tocó</span>' : ''}</div><div class="thora">${esc(t.hora || 'Durante el día')}${extra ? ' · ' + esc(extra) : ''}${sem === 'tarde' ? ' · <b>⚠ debería estar hecha</b>' : sem === 'cerca' ? ' · <b>se acerca la hora</b>' : ''}</div></div>`;
   h += `<span class="coin">+${t.monedas}</span>`;
   if (t.estado === 'pendiente') h += `<button class="mas" data-id="${t.id}" onclick="opciones(this.dataset.id)" aria-label="Más opciones">⋯</button>`;
   return h + '</div>';
+}
+/* Semáforo: naranja si falta poco o acaba de pasar la hora, rojo si ya pasó de largo */
+function semaforo(t) {
+  if (t.estado !== 'pendiente' || !t.hora || (t.fecha && t.fecha < S.d.fecha)) return t.estado === 'pendiente' && t.fecha && t.fecha < S.d.fecha ? 'tarde' : '';
+  const h = aMin(t.hora), m = horaAhoraMin(); if (h < 0) return '';
+  if (m >= h + 30) return 'tarde';
+  if (m >= h - 30) return 'cerca';
+  return '';
+}
+function avisarTarde() {
+  const d = S.d; if (!d || d.modo !== 'adulto') return;
+  S.avisadas = S.avisadas || {};
+  const t = d.hoy.find((x) => x.quien === d.yo.id && semaforo(x) === 'tarde' && !S.avisadas[x.id]);
+  if (!t) return;
+  S.avisadas[t.id] = 1; sonido('burbuja'); toast(`⏰ «${t.nombre}» debería estar hecha (${t.hora})`);
 }
 function filaSuya(t) {
   const d = S.d; let accion = '', info = t.hora || 'Durante el día';
@@ -495,6 +516,7 @@ function tabHorario() {
     if (mi.estado === 'trabaja') {
       h += '<div class="dfila">' + (d.yo.rapidos || []).map((p) => `<button class="mini ${mi.horas === p.horas ? '' : 'gris'}" data-f="${s.fecha}" data-h="${esc(p.horas)}" onclick="act('horario',{fecha:this.dataset.f,horas:this.dataset.h},'Guardado')">${esc(p.nombre)}</button>`).join('') + `<span class="continuo">Continuo 8 h desde <input type="time" data-f="${s.fecha}" onchange="continuo(this)"></span></div>`;
       h += `<input class="horas" data-f="${s.fecha}" placeholder="O escribe las horas: 10:00-14:00 y 16:00-19:00" value="${esc(mi.horas || '')}" onchange="setHoras(this)">`;
+      if (/ y /.test(mi.horas || '') && d.yo.id === 'maria') { const oc = (mi.ocio || '').toLowerCase(), on = !oc.includes('sin descanso') && (oc.includes('descanso') || 'LXV'.includes(s.letra)); h += `<div class="dfila"><button class="pill${on ? ' on' : ''}" data-f="${s.fecha}" data-o="${esc(mi.ocio || '')}" onclick="setDescanso(this,${!on})">😴 Descanso 14:00-17:00 ${on ? '(protegido)' : '(este día hay tarea corta)'}</button></div>`; }
       h += `<div class="dfila"><span class="nota" style="margin:0">¿Dónde?</span><button class="pill${(mi.lugar || 'fuera') === 'fuera' ? ' on' : ''}" data-f="${s.fecha}" data-l="fuera" onclick="setLugar(this)">🏢 Fuera de casa</button><button class="pill${mi.lugar === 'casa' ? ' on' : ''}" data-f="${s.fecha}" data-l="casa" onclick="setLugar(this)">🏠 En casa</button></div>`;
     }
     h += mi.ocio || S.ocioAbierto === s.fecha
@@ -507,6 +529,7 @@ function tabHorario() {
 function setDia(b) { act('horario', { fecha: b.dataset.f, estado: b.dataset.e }); }
 function setHoras(i) { act('horario', { fecha: i.dataset.f, horas: i.value }, 'Guardado'); }
 function setLugar(b) { act('horario', { fecha: b.dataset.f, lugar: b.dataset.l }, b.dataset.l === 'casa' ? 'En casa: te pueden tocar cosas cortas' : 'Fuera de casa'); }
+function setDescanso(b, on) { const limpio = (b.dataset.o || '').replace(/sin descanso|descanso/gi, '').trim(); act('horario', { fecha: b.dataset.f, ocio: (limpio + (on ? ' descanso' : ' sin descanso')).trim() }, on ? 'Descanso protegido' : 'Ese día el hueco sirve para una tarea corta'); }
 function setOcio(i) { S.ocioAbierto = null; act('horario', { fecha: i.dataset.f, ocio: i.value.trim() }, 'Ocio guardado'); }
 function borrarDia(f) { preguntar('¿Borrar este día?', 'Se quita lo que pusiste (trabajo, libranza y ocio) y queda sin poner.', 'Borrar', () => act('horario', { fecha: f, borrar: true }, 'Borrado')); }
 function continuo(i) {
@@ -763,43 +786,130 @@ function tabMas() {
   <button class="btn sec" onclick="salir()">Cambiar de usuario</button>
   <p class="nota" style="text-align:center;margin-top:20px">Familia Mariposa · versión ${esc(d.version || '')}</p>`;
 }
+/* ================= DINERO (estilo más serio) ================= */
+const COL_P = { enrique: '#8E2A4B', maria: '#3E9A5A', comun: '#3F5BD9' };
+function nomP(id) { return id === 'comun' ? 'Común' : (S.d.yo.id === id ? 'Tú' : nombreDe(id)); }
+function mesMas(m, n) { const [y, mm] = m.split('-').map(Number), d = new Date(y, mm - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function eur0(n) { return (Math.round(n || 0)).toLocaleString('es-ES') + ' €'; }
 function tabDinero() {
   const d = S.d, x = d.dinero; S.din = S.din || 'resumen';
-  let h = `<div class="segm">${[['resumen', 'Resumen'], ['movs', 'Movimientos'], ['ahorro', 'Ahorro'], ['caja', 'Caja del juego']].map((t) => `<button class="${S.din === t[0] ? 'on' : ''}" onclick="S.din='${t[0]}';render()">${t[1]}</button>`).join('')}</div>`;
-  if (!x) return h + '<div class="vacio" style="margin-top:12px">Actualiza el servidor para usar las cuentas.</div>' + (S.din === 'caja' ? tabCaja() : '');
-  if (S.din === 'caja') return h + tabCaja();
-  h += `<button class="btn asis-btn" onclick="abrirAsistente()">🎤 Dímelo hablando: «me he gastado 45 € en el súper»</button>`;
-  h += `<div class="fila3"><button class="btn sec" onclick="formCuenta('gasto')">+ Gasto</button><button class="btn sec" onclick="formCuenta('ingreso')">+ Ingreso</button><button class="btn sec" onclick="formCuenta('aporte')">+ Al bote</button></div>`;
-  if (S.din === 'movs') {
-    h += '<div class="sec-t">Movimientos de este mes</div><ul class="lista">';
-    x.movimientos.forEach((m) => { h += `<li><span><b>${esc(m.concepto || m.categoria || TIPO_CUENTA[m.tipo])}</b><br><small class="nota">${esc(m.fecha.slice(5))} · ${esc(quienTxt(m.quien))} · ${esc(TIPO_CUENTA[m.tipo])}${m.tipo === 'gasto' ? ' ' + (m.comun ? 'común' : 'personal') + ' · ' + esc(m.categoria) : ''}</small></span><span style="display:flex;align-items:center;gap:6px"><b style="color:${m.tipo === 'gasto' ? '#A8401F' : '#2F7A3E'}">${m.tipo === 'gasto' ? '−' : '+'}${euros(m.importe)}</b><button class="mas" data-id="${m.id}" onclick="borraCuenta(this.dataset.id)" aria-label="Borrar">⋯</button></span></li>`; });
-    if (!x.movimientos.length) h += '<li><span class="nota">Todavía no hay movimientos este mes.</span></li>';
-    return h + '</ul>';
-  }
-  if (S.din === 'ahorro') {
-    h += '<div class="sec-t">Objetivos de ahorro <button class="mini gris" onclick="formObjetivo()">+ Objetivo</button></div>';
-    x.objetivos.forEach((o) => {
-      const pct = o.meta ? Math.min(100, Math.round(o.llevado / o.meta * 100)) : 0;
-      h += `<div class="objetivo"><div class="dfila" style="justify-content:space-between"><b>${esc(o.nombre)}</b><button class="mas" data-id="${o.id}" onclick="formObjetivo(this.dataset.id)" aria-label="Editar">⋯</button></div><div class="barra-o"><i style="width:${pct}%"></i></div><div class="nota">${euros(o.llevado)} de ${euros(o.meta)} (${pct}%)${o.fecha ? ' · para el ' + esc(fechaCumple(o.fecha)) : ''}${o.alMes ? ' · a este ritmo, unos ' + euros(o.alMes) + ' al mes' : ''}</div>${o.nota ? `<div class="nota">${esc(o.nota)}</div>` : ''}<button class="mini verde" data-id="${o.id}" onclick="formCuenta('ahorro',this.dataset.id)">+ Meter en el sobre</button></div>`;
-    });
-    if (!x.objetivos.length) h += '<div class="vacio">Crea un objetivo, por ejemplo las vacaciones de agosto.</div>';
-    return h;
-  }
-  // resumen
-  if (!x.revisadaSemana) h += `<div class="aviso oro"><b>¿Has apuntado todos tus gastos de esta semana?</b>${x.diasSinGastos !== null && x.diasSinGastos >= 7 ? `Hace ${x.diasSinGastos} días que no apuntas ningún gasto. ` : ''}Si lo llevas al día todas las semanas, empiezas el mes siguiente con +${x.bono} monedas.<div class="dfila" style="margin-top:8px"><button class="mini verde" onclick="act('revision',{respuesta:'al dia'},'¡Genial! Semana al día')">Sí, está todo</button><button class="mini gris" onclick="formCuenta('gasto')">Me falta apuntar</button></div></div>`;
-  else h += '<div class="aviso azul"><b>Semana al día ✓</b>Ya has revisado tus gastos de esta semana.</div>';
-  const b = x.bote;
-  h += `<div class="cols"><div class="col"><div class="sec-t">Bote común · ${esc(nombreMes(x.mes))}</div><div class="bote"><div><small>Puesto</small><b>${euros(b.aportado)}</b></div><div><small>Gastado</small><b>${euros(b.gastado)}</b></div><div><small>Queda</small><b style="color:${b.queda < 0 ? '#A8401F' : '#2F7A3E'}">${euros(b.queda)}</b></div></div>`;
-  if (b.queda < 0) h += '<p class="nota">El bote está en negativo: alguien ha adelantado dinero para gastos comunes.</p>';
-  h += '<div class="sec-t">Cada uno este mes</div>';
-  x.personas.forEach((p) => { h += `<div class="persona-d"><b>${esc(p.id === d.yo.id ? 'Tú' : p.nombre)}</b><div class="pd-grid"><span>Ingresos<br><b>${euros(p.ingresos)}</b></span><span>Al bote<br><b>${euros(p.aportado)}</b></span><span>Personal<br><b>${euros(p.personal)}</b></span><span>Ahorro<br><b>${euros(p.ahorrado)}</b></span><span>Le queda<br><b style="color:${p.disponible < 0 ? '#A8401F' : '#2F7A3E'}">${euros(p.disponible)}</b></span></div>${p.comunPagado ? `<small class="nota">Ha pagado ${euros(p.comunPagado)} de gastos comunes</small>` : ''}</div>`; });
-  h += '</div><div class="col"><div class="sec-t">Gastos por categoría</div>';
-  x.presupuestos.forEach((c) => {
-    const pct = c.mensual ? Math.min(100, Math.round(c.gastado / c.mensual * 100)) : 0, pasa = c.mensual && c.gastado > c.mensual;
-    h += `<button class="cat" data-c="${esc(c.categoria)}" data-m="${c.mensual || ''}" onclick="formPresupuesto(this.dataset.c,this.dataset.m)"><span class="dfila" style="justify-content:space-between;width:100%"><span>${esc(c.categoria)}</span><span>${euros(c.gastado)}${c.mensual ? ' / ' + euros(c.mensual) : ''}</span></span>${c.mensual ? `<span class="barra-o ${pasa ? 'pasa' : ''}"><i style="width:${pct}%"></i></span>` : '<small class="nota">Toca para poner un presupuesto</small>'}</button>`;
-  });
-  return h + '</div></div>';
+  let h = `<div class="din"><div class="segm din-tabs">${[['resumen', 'Resumen'], ['movs', 'Movimientos'], ['ahorro', 'Ahorro'], ['caja', 'Caja del juego']].map((t) => `<button class="${S.din === t[0] ? 'on' : ''}" onclick="S.din='${t[0]}';render()">${t[1]}</button>`).join('')}</div>`;
+  if (!x) return h + '<div class="vacio" style="margin-top:12px">Actualiza el servidor para usar las cuentas.</div></div>';
+  if (S.din === 'caja') return h + tabCaja() + '</div>';
+  const esAct = x.mes === x.mesActual;
+  h += `<div class="din-top"><div class="din-mes"><button class="din-fl" onclick="act('dinMes',{mes:'${mesMas(x.mes, -1)}'})" aria-label="Mes anterior">‹</button><b>${esc(nombreMes(x.mes))}</b><button class="din-fl" ${esAct ? 'disabled' : ''} onclick="act('dinMes',{mes:'${mesMas(x.mes, 1) === x.mesActual ? '' : mesMas(x.mes, 1)}'})" aria-label="Mes siguiente">›</button></div>
+  <div class="din-acc"><button class="dbtn" onclick="formCuenta('gasto')">+ Gasto</button><button class="dbtn" onclick="formCuenta('ingreso')">+ Ingreso</button><button class="dbtn" onclick="formCuenta('aporte')">+ Al bote</button><button class="dbtn prim" onclick="subirExtracto()">📷 Leer captura del banco</button><button class="dbtn" onclick="abrirAsistente()">🎤 Dictar</button></div></div>`;
+  if (S.din === 'movs') return h + dinMovs(x) + '</div>';
+  if (S.din === 'ahorro') return h + dinAhorro(x) + '</div>';
+  return h + dinResumen(x) + '</div>';
 }
+function dinResumen(x) {
+  const d = S.d;
+  let h = '';
+  if (!x.revisadaSemana) h += `<div class="din-alert"><div><b>Revisión semanal pendiente</b><span>${x.diasSinGastos !== null && x.diasSinGastos >= 7 ? `Hace ${x.diasSinGastos} días que no apuntas gastos. ` : ''}Comprueba que tienes todo apuntado. Si lo llevas al día todo el mes: +${x.bono} monedas.</span></div><div class="din-alert-b"><button class="dbtn prim" onclick="act('revision',{respuesta:'al dia'},'Semana revisada')">Está todo</button><button class="dbtn" onclick="subirExtracto()">Leer captura</button></div></div>`;
+  const ing = x.personas.reduce((a, p) => a + p.ingresos, 0), gp = x.personas.reduce((a, p) => a + p.personal, 0), gc = x.bote.gastado, ah = x.personas.reduce((a, p) => a + p.ahorrado, 0), gas = gp + gc;
+  const hist = x.historico || [], prev = hist.slice(0, -1).filter((m) => m.gastos > 0), media = prev.length ? prev.slice(-3).reduce((a, m) => a + m.gastos, 0) / Math.min(3, prev.length) : 0;
+  h += `<div class="kpis"><div class="kpi"><small>Ingresos</small><b>${euros(ing)}</b></div><div class="kpi"><small>Gastos</small><b>${euros(gas)}</b>${media ? `<em class="${gas > media ? 'mal' : 'bien'}">${gas > media ? '▲' : '▼'} media 3 meses ${eur0(media)}</em>` : ''}</div><div class="kpi"><small>Ahorrado</small><b>${euros(ah)}</b></div><div class="kpi"><small>Balance</small><b class="${ing - gas - ah < 0 ? 'neg' : 'pos'}">${euros(ing - gas - ah)}</b></div></div>`;
+  // reparto del gasto
+  const partes = [['comun', gc]].concat(x.personas.map((p) => [p.id, p.personal])).filter((p) => p[1] > 0);
+  h += `<div class="din-card"><div class="din-h">¿Quién gasta qué?</div>`;
+  if (gas > 0) {
+    h += `<div class="stack">${partes.map((p) => `<i style="width:${p[1] / gas * 100}%;background:${COL_P[p[0]] || '#888'}" title="${esc(nomP(p[0]))}"></i>`).join('')}</div><div class="leyenda">${partes.map((p) => `<span><i style="background:${COL_P[p[0]] || '#888'}"></i>${esc(nomP(p[0]))} <b>${euros(p[1])}</b> · ${Math.round(p[1] / gas * 100)}%</span>`).join('')}</div>`;
+  } else h += '<p class="nota">Todavía no hay gastos este mes.</p>';
+  h += `<div class="din-sub">Bote común: puesto <b>${euros(x.bote.aportado)}</b> · gastado <b>${euros(x.bote.gastado)}</b> · queda <b class="${x.bote.queda < 0 ? 'neg' : 'pos'}">${euros(x.bote.queda)}</b></div></div>`;
+  // por persona
+  h += '<div class="din-grid">';
+  x.personas.forEach((p) => {
+    h += `<div class="din-card per" style="--c:${COL_P[p.id] || '#555'}"><div class="din-h">${esc(p.id === d.yo.id ? 'Tú' : p.nombre)}</div><div class="per-f"><span>Ingresos</span><b>${euros(p.ingresos)}</b></div><div class="per-f"><span>Al bote común</span><b>${euros(p.aportado)}</b></div><div class="per-f"><span>Gastos comunes pagados</span><b>${euros(p.comunPagado)}</b></div><div class="per-f"><span>Gastos personales</span><b>${euros(p.personal)}</b></div><div class="per-f"><span>Ahorro</span><b>${euros(p.ahorrado)}</b></div><div class="per-f tot"><span>Le queda</span><b class="${p.disponible < 0 ? 'neg' : 'pos'}">${euros(p.disponible)}</b></div></div>`;
+  });
+  h += '</div>';
+  // categorías
+  const pc = x.porCategoria || [], maxC = Math.max(1, ...pc.map((c) => c.total));
+  h += `<div class="din-card"><div class="din-h">¿En qué se va el dinero?</div>`;
+  h += pc.length ? pc.map((c) => { const pres = (x.presupuestos || []).find((p) => p.categoria === c.categoria) || {}; return `<button class="catb" data-c="${esc(c.categoria)}" data-m="${pres.mensual || ''}" onclick="formPresupuesto(this.dataset.c,this.dataset.m)"><span class="catb-n">${esc(c.categoria)}</span><span class="catb-bar"><span class="stack fino" style="width:${c.total / maxC * 100}%">${Object.keys(c.partes).map((k) => `<i style="width:${c.partes[k] / c.total * 100}%;background:${COL_P[k] || '#888'}"></i>`).join('')}</span></span><span class="catb-v">${euros(c.total)}${pres.mensual ? `<small class="${c.total > pres.mensual ? 'neg' : ''}"> / ${eur0(pres.mensual)}</small>` : ''}</span></button>`; }).join('') : '<p class="nota">Sin gastos todavía.</p>';
+  h += '<p class="nota" style="margin:8px 0 0">Toca una categoría para ponerle un presupuesto al mes.</p></div>';
+  // histórico
+  const maxH = Math.max(1, ...hist.map((m) => Math.max(m.ingresos, m.gastos)));
+  h += `<div class="din-card"><div class="din-h">Últimos 6 meses</div><div class="hist">${hist.map((m) => `<div class="hist-c"><div class="hist-b"><i class="ing" style="height:${m.ingresos / maxH * 100}%" title="Ingresos ${euros(m.ingresos)}"></i><i class="gas" style="height:${m.gastos / maxH * 100}%" title="Gastos ${euros(m.gastos)}"></i></div><small>${MESES[+m.mes.slice(5) - 1].slice(0, 3)}</small></div>`).join('')}</div><div class="leyenda"><span><i style="background:#2F7A3E"></i>Ingresos</span><span><i style="background:#C0563A"></i>Gastos</span></div></div>`;
+  return h;
+}
+function dinMovs(x) {
+  S.dinF = S.dinF || 'todos';
+  const f = S.dinF, lista = x.movimientos.filter((m) => f === 'todos' || (f === 'comun' ? m.comun : f === 'ingresos' ? m.tipo === 'ingreso' : m.quien === f && !m.comun));
+  let h = `<div class="chips">${[['todos', 'Todos'], ['comun', 'Común'], [S.d.yo.id, 'Míos'], [S.d.otro.id, S.d.otro.nombre], ['ingresos', 'Ingresos']].map((c) => `<button class="chip${f === c[0] ? ' on' : ''}" onclick="S.dinF='${c[0]}';render()">${esc(c[1])}</button>`).join('')}</div>`;
+  const tg = lista.filter((m) => m.tipo === 'gasto').reduce((a, m) => a + m.importe, 0), ti = lista.filter((m) => m.tipo === 'ingreso').reduce((a, m) => a + m.importe, 0);
+  h += `<div class="din-sub" style="margin:6px 0 10px">${lista.length} movimientos · gastos <b>${euros(tg)}</b> · ingresos <b>${euros(ti)}</b></div><div class="din-card movs">`;
+  let dia = '';
+  lista.forEach((m) => {
+    if (m.fecha !== dia) { dia = m.fecha; h += `<div class="mov-dia">${esc(fechaLarga(m.fecha))}</div>`; }
+    const k = m.comun ? 'comun' : m.quien, neg = m.tipo === 'gasto' || m.tipo === 'aporte' || m.tipo === 'ahorro';
+    h += `<div class="mov"><span class="mov-dot" style="background:${COL_P[k] || '#888'}"></span><span class="mov-t"><b>${esc(m.concepto || m.categoria || TIPO_CUENTA[m.tipo])}</b><small>${esc(nomP(m.quien))} · ${esc(TIPO_CUENTA[m.tipo])}${m.tipo === 'gasto' ? ' · ' + (m.comun ? 'común' : 'personal') + ' · ' + esc(m.categoria) : ''}</small></span><b class="mov-i ${m.tipo === 'ingreso' ? 'pos' : ''}">${neg ? '−' : '+'}${euros(m.importe)}</b><button class="mas" data-id="${m.id}" onclick="borraCuenta(this.dataset.id)" aria-label="Borrar">⋯</button></div>`;
+  });
+  if (!lista.length) h += '<p class="nota" style="padding:10px">No hay movimientos con este filtro.</p>';
+  return h + '</div>';
+}
+function fechaLarga(f) { const dt = new Date(f + 'T12:00:00'); return ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][dt.getDay()] + ' ' + dt.getDate() + ' de ' + MESES[dt.getMonth()].toLowerCase(); }
+function dinAhorro(x) {
+  let h = `<div class="din-h" style="margin:4px 0 8px;display:flex;justify-content:space-between;align-items:center">Objetivos de ahorro <button class="dbtn" onclick="formObjetivo()">+ Objetivo</button></div><p class="nota">El ahorro es aparte de la caja del juego: es para vuestros planes (vacaciones, imprevistos…). Sin cuota obligatoria: cada uno mete lo que puede.</p>`;
+  x.objetivos.forEach((o) => {
+    const pct = o.meta ? Math.min(100, Math.round(o.llevado / o.meta * 100)) : 0;
+    h += `<div class="din-card"><div class="din-h" style="display:flex;justify-content:space-between">${esc(o.nombre)}<button class="mas" data-id="${o.id}" onclick="formObjetivo(this.dataset.id)" aria-label="Editar">⋯</button></div><div class="obj-n"><b>${euros(o.llevado)}</b><span>de ${euros(o.meta)} · ${pct}%</span></div><div class="stack"><i style="width:${pct}%;background:#3F5BD9"></i></div><div class="nota" style="margin-top:6px">${o.fecha ? 'Para el ' + esc(fechaCumple(o.fecha)) : ''}${o.alMes ? ' · a este ritmo, unos ' + euros(o.alMes) + ' al mes' : ''}${o.nota ? ' · ' + esc(o.nota) : ''}</div><button class="dbtn prim" style="margin-top:8px" data-id="${o.id}" onclick="formCuenta('ahorro',this.dataset.id)">+ Meter en el sobre</button></div>`;
+  });
+  if (!x.objetivos.length) h += '<div class="vacio">Crea un objetivo, por ejemplo las vacaciones de agosto.</div>';
+  return h;
+}
+/* ----- leer capturas del banco ----- */
+function subirExtracto() {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true;
+  i.onchange = () => { const fs = [...i.files].slice(0, 6); if (fs.length) leerCapturas(fs); };
+  i.click();
+}
+function comprimir(file) {
+  return new Promise((ok, ko) => {
+    const r = new FileReader();
+    r.onload = () => { const im = new Image(); im.onload = () => { const max = 1600, k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.85)); }; im.onerror = ko; im.src = r.result; };
+    r.onerror = ko; r.readAsDataURL(file);
+  });
+}
+async function leerCapturas(files) {
+  modal(`<div style="text-align:center">${lumiImg(90, 'piensa')}<h3>Leyendo ${files.length === 1 ? 'la captura' : files.length + ' capturas'}…</h3><p class="nota">Claude está sacando los movimientos. Tarda unos segundos por imagen.</p></div>`);
+  let todos = [];
+  for (const f of files) {
+    try {
+      const img = await comprimir(f);
+      const r = await new Promise((ok) => call('leerExtracto', { imagen: img }, ok, true));
+      if (r && r.lectura) todos = todos.concat(r.lectura);
+      else if (r && r.error) toast(r.error);
+    } catch (e) { toast('No he podido abrir una de las imágenes'); }
+  }
+  S.extracto = todos.map((m, i) => Object.assign({ i, descartar: m.repetido }, m));
+  revisarExtracto();
+}
+function revisarExtracto() {
+  const L = S.extracto || [], cats = S.d.dinero.categorias;
+  if (!L.length) { modal('<h3>No he encontrado movimientos</h3><p class="nota">Prueba con una captura más nítida donde se vean fecha, concepto e importe.</p><button class="btn" onclick="cerrarModal()">Cerrar</button>'); return; }
+  const dudas = L.filter((m) => m.duda && !m.descartar && !m.empresa).length;
+  let h = `<h3>Revisa antes de guardar</h3><p class="nota">${L.length} movimientos leídos${dudas ? ` · <b>${dudas} con dudas</b> (en naranja)` : ''}. Los repetidos y los de empresa no se guardan.</p><div class="ext">`;
+  L.forEach((m) => {
+    h += `<div class="ext-f${m.descartar ? ' off' : ''}${m.empresa ? ' emp' : ''}${m.duda && !m.descartar ? ' duda' : ''}">
+      <label class="ext-ok"><input type="checkbox" ${m.descartar ? '' : 'checked'} onchange="S.extracto[${m.i}].descartar=!this.checked;revisarExtracto()"></label>
+      <div class="ext-c"><div class="ext-l1"><b>${esc(m.concepto)}</b><b class="${m.tipo === 'ingreso' ? 'pos' : ''}">${m.tipo === 'ingreso' ? '+' : '−'}${euros(m.importe)}</b></div>
+      <div class="ext-l2"><small>${esc(m.fecha)}</small>
+      <select onchange="S.extracto[${m.i}].tipo=this.value"><option value="gasto" ${m.tipo === 'gasto' ? 'selected' : ''}>Gasto</option><option value="ingreso" ${m.tipo === 'ingreso' ? 'selected' : ''}>Ingreso</option></select>
+      ${m.tipo === 'gasto' ? `<select onchange="S.extracto[${m.i}].categoria=this.value">${cats.map((c) => `<option ${c === m.categoria ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select><select onchange="S.extracto[${m.i}].comun=this.value==='si'"><option value="si" ${m.comun ? 'selected' : ''}>Común</option><option value="no" ${m.comun ? '' : 'selected'}>Personal</option></select>` : ''}
+      <label class="ext-emp"><input type="checkbox" ${m.empresa ? 'checked' : ''} onchange="S.extracto[${m.i}].empresa=this.checked;revisarExtracto()"> Empresa</label></div>
+      ${m.repetido ? '<small class="ext-d">Parece que ya estaba apuntado</small>' : ''}${m.duda && !m.descartar ? `<small class="ext-d">❓ ${esc(m.duda)}</small>` : ''}</div></div>`;
+  });
+  const n = L.filter((m) => !m.descartar && !m.empresa).length;
+  h += `</div><button class="btn" onclick="guardarExtracto()">Guardar ${n} movimientos</button><button class="btn sec" onclick="S.extracto=null;cerrarModal()">Cancelar</button>`;
+  modal(h);
+}
+function guardarExtracto() {
+  const lista = (S.extracto || []).filter((m) => !m.descartar && !m.empresa);
+  cerrarModal(); S.extracto = null;
+  call('guardarCuentas', { lista }, (r) => { S.d = r; S.din = 'movs'; render(); toast(`Guardados ${r.importados || lista.length} movimientos`); sonido('coin'); });
+}
+
 const TIPO_CUENTA = { gasto: 'Gasto', ingreso: 'Ingreso', aporte: 'Al bote común', ahorro: 'Ahorro' };
 function nombreMes(m) { const [y, mm] = m.split('-'); return MESES[+mm - 1] + ' ' + y; }
 function formCuenta(tipo, objetivo) {

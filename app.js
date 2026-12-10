@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.10 */
+/* Familia Mariposa · pantallas · v3.10.1 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -563,7 +563,7 @@ function verAvisos() {
 }
 function verNovedades() {
   const nv = S.d.novedades || []; if (!nv.length) return;
-  let h = `<div style="display:flex;flex-direction:column;align-items:center">${lumiSvg(100)}<h3>¡La app se ha actualizado!</h3></div>`;
+  let h = `<div style="display:flex;flex-direction:column;align-items:center">${lumiImg(100, 'celebra')}<h3>¡La app se ha actualizado!</h3></div>`;
   h += nv.map((v) => `<div class="nov"><b>Versión ${esc(v.version)}</b><ul>${v.cosas.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`).join('');
   h += '<button class="btn" onclick="cerrarModal();call(\'novedadesVistas\',{},(r)=>{S.d=r;render();},true)">¡Entendido!</button>';
   modal(h);
@@ -988,6 +988,19 @@ function frase(n) { n = String(n).toLowerCase(); const k = Object.keys(FRASES).f
 const minus = (t) => String(t).charAt(0).toLowerCase() + String(t).slice(1);
 
 // Lumi: cantante K-pop original con alitas de mariposa; parpadea, saluda y mueve la boca al hablar
+/* Lumi en dibujo 3D (poses: hola, celebra, calma, noche, piensa, canta). Si no carga la imagen, sale la Lumi de siempre */
+function lumiPose() {
+  if (S.lumiPose) return S.lumiPose;
+  if (typeof esNoche === 'function' && S.d && S.d.modo === 'ava' && esNoche()) return 'noche';
+  const h = new Date().getHours(); if (h >= 21) return 'noche';
+  const d = S.d; if (d && d.tareas && d.tareas.length && d.tareas.every((t) => t.estado !== 'pendiente')) return 'celebra';
+  return 'hola';
+}
+function lumiImg(size, pose) {
+  pose = pose || lumiPose();
+  return `<img class="lumi-img" src="img/lumi-${pose}.webp" alt="Lumi" style="height:${Math.round(size * 1.25)}px" onerror="this.outerHTML=lumiSvg(${size})">`;
+}
+function sticker3d(n, size) { return `<img class="st3d" src="img/st-${n}.webp" alt="" style="height:${size}px">`; }
 function lumiSvg(size) {
   return `<svg class="lumi-svg" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 120 138" aria-hidden="true">
   <g class="alas"><path d="M52 92C30 70 6 76 10 96c3 14 28 14 42 2z" fill="#C9B5FF" opacity=".9"/><path d="M68 92c22-22 46-16 42 4-3 14-28 14-42 2z" fill="#9BE3A9" opacity=".9"/></g>
@@ -1067,7 +1080,7 @@ function avaNoticias() {
   S.noticiaAbierta = n.id;
   const bien = n.n > 0, k = Math.abs(n.n);
   const frase = bien ? `¡${n.de} te ha dado ${k === 1 ? 'una estrella' : k + ' estrellas'}, Ava! Porque ${n.motivo}. ¡Qué orgullo!` : `Ava, ${n.de} te ha quitado ${k === 1 ? 'una estrella' : k + ' estrellas'}. Porque ${n.motivo}. No pasa nada: mañana lo haces mejor, ¿vale?`;
-  modal(`<div class="noticia ${bien ? 'bien' : 'mal'}"><div class="not-ico">${bien ? '⭐'.repeat(Math.min(k, 3)) : '💔'}</div><div class="not-num">${bien ? '+' : '−'}${k}</div><div class="not-de">${n.de === 'Papá' ? '👨' : n.de === 'Mamá' ? '👩' : '🧑'} ${esc(n.de)}</div><p>${esc(n.motivo)}</p><button class="btn" onclick="cerrarNoticia('${n.id}')">${bien ? '¡Bien! 🎉' : 'Vale 💪'}</button></div>`);
+  modal(`<div class="noticia ${bien ? 'bien' : 'mal'}"><div class="not-ico">${bien ? sticker3d(al(['estrella', 'trofeo', 'corazon', 'arcoiris', 'cohete']), 150) : sticker3d('animo', 150)}</div><div class="not-num">${bien ? '+' : '−'}${k}</div><div class="not-de">${n.de === 'Papá' ? '👨' : n.de === 'Mamá' ? '👩' : '🧑'} ${esc(n.de)}</div><p>${esc(n.motivo)}</p><button class="btn" onclick="cerrarNoticia('${n.id}')">${bien ? '¡Bien! 🎉' : 'Vale 💪'}</button></div>`);
   if (bien) { sonido('premio'); confeti(60); } else sonido('burbuja');
   setTimeout(() => hablar(frase, bien ? 'alegre' : 'calma'), 400);
 }
@@ -1083,7 +1096,7 @@ function renderAva() {
   const hechas = d.tareas.filter((t) => t.estado !== 'pendiente').length, quedan = d.tareas.length - hechas;
   let h = `<div class="ava"><header><div class="yo">${avatar(d.yo, 66)}<div><div class="ahola">¡Hola, ${esc(d.yo.nombre)}!</div><div class="asub">${quedan ? `Te ${quedan === 1 ? 'queda' : 'quedan'} <b>${quedan}</b> ${quedan === 1 ? 'misión' : 'misiones'}` : '¡Todas las misiones hechas!'} ${'<span class="bolita on"></span>'.repeat(hechas)}${'<span class="bolita"></span>'.repeat(quedan)}</div></div></div><button class="estrellas" id="mis-estrellas" onclick="verMisEstrellas()" aria-label="Mis estrellas">${STAR} ${d.yo.saldo}</button></header>`;
   h += '<div class="acol">';
-  h += `<div class="lumi-card"><button class="lumi-btn" onclick="abrirLumi()" aria-label="Hablar con Lumi">${lumiSvg(96)}</button><div class="lumi-txt"><b>Lumi</b><p id="lumi-bocadillo">${esc(S.lumiTexto || saludoLumi(d))}</p></div></div>`;
+  h += `<div class="lumi-card"><button class="lumi-btn" onclick="abrirLumi()" aria-label="Hablar con Lumi">${lumiImg(96)}</button><div class="lumi-txt"><b>Lumi</b><p id="lumi-bocadillo">${esc(S.lumiTexto || saludoLumi(d))}</p></div></div>`;
   const preg = preguntaAnimo(d);
   if (preg) h += `<div class="panel animo-q"><h3>${preg}</h3><div class="caras">${CARAS.map((c) => `<button data-e="${c[0]}" onclick="avaCara(this.dataset.e)"><span class="emo">${c[2]}</span>${c[1]}</button>`).join('')}</div></div>`;
   h += '<div class="agrid">';
@@ -1201,6 +1214,7 @@ function dictar(campo, alTerminar) {
 }
 
 /* ---------- chat con Lumi ---------- */
+function ponPose(p) { document.querySelectorAll('.chat-lumi .lumi-img').forEach((i) => { i.src = 'img/lumi-' + p + '.webp'; }); }
 function abrirLumi() {
   if (siNoche()) return;
   sonido('burbuja');
@@ -1208,7 +1222,7 @@ function abrirLumi() {
   S.lumiSesion = Date.now().toString(36); S.chat = [];
   const div = document.createElement('div'); div.className = 'pizarra lumichat';
   div.innerHTML = `<div class="barra-p"><b style="font-size:22px;flex:1">Hablar con Lumi</b><button class="pbtn" onclick="toggleTeclado()" aria-label="Teclado">⌨️</button><button class="pbtn" onclick="cerrarLumi()">Salir</button></div>
-  <div class="chat-zona"><div class="chat-lumi">${lumiSvg(170)}</div><div class="chat-der"><div id="chat-palabra"></div><div id="chat-msgs" class="chat-msgs"></div></div></div>
+  <div class="chat-zona"><div class="chat-lumi">${lumiImg(170, esNoche() ? 'noche' : 'hola')}</div><div class="chat-der"><div id="chat-palabra"></div><div id="chat-msgs" class="chat-msgs"></div></div></div>
   <div class="chat-voz"><button class="mic grande" onclick="hablarConLumi()" aria-label="Pulsa y habla con Lumi">🎤</button><span id="mic-txt">Pulsa y habla</span></div>
   <div class="chat-input" id="chat-teclado" style="display:none"><input id="chat-t" class="campo" placeholder="Escribe aquí…" onkeydown="if(event.key==='Enter')enviarLumi()"><button class="pbtn verde" onclick="enviarLumi()">Enviar</button></div>`;
   document.body.appendChild(div);
@@ -1250,7 +1264,9 @@ function enviarLumi() {
   const i = $('chat-t'); const t = i.value.trim(); if (!t) return;
   i.value = ''; S.chat.push({ q: 'nina', t }); S.chat.push({ q: 'lumi pensando', t: 'Lumi está pensando…' }); pintarChat();
   $('mic-txt').textContent = 'Lumi está pensando…';
+  ponPose('piensa');
   call('lumi', { texto: t, sesion: S.lumiSesion }, (r) => {
+    ponPose('hola');
     S.chat = S.chat.filter((m) => m.q !== 'lumi pensando');
     const lm = r.lumi || {}, resp = lm.respuesta || '¿Me lo repites, Ava?';
     S.chat.push({ q: 'lumi', t: resp }); pintarChat(); hablar(resp);
@@ -1486,7 +1502,7 @@ function terminarFicha() {
   clearInterval(S.fTimer);
   const f = S.f, seg = Math.round((Date.now() - f.inicio) / 1000);
   const div = document.querySelector('.fichas');
-  div.innerHTML = `<div class="fin-ficha">${lumiSvg(160)}<h2>¡Ficha terminada!</h2><div class="estrellitas grande">${'★'.repeat(f.aciertos)}${'☆'.repeat(f.total - f.aciertos)}</div><p>${f.aciertos} de ${f.total} a la primera</p><button class="botonazo" style="background:#7C5CFF;max-width:340px" onclick="cerrarFichas();abrirFichas()">Otra ficha</button><button class="botonazo" style="background:#3FA556;max-width:340px" onclick="cerrarFichas()">Volver</button></div>`;
+  div.innerHTML = `<div class="fin-ficha">${lumiImg(160, 'celebra')}<h2>¡Ficha terminada!</h2><div class="estrellitas grande">${'★'.repeat(f.aciertos)}${'☆'.repeat(f.total - f.aciertos)}</div><p>${f.aciertos} de ${f.total} a la primera</p><button class="botonazo" style="background:#7C5CFF;max-width:340px" onclick="cerrarFichas();abrirFichas()">Otra ficha</button><button class="botonazo" style="background:#3FA556;max-width:340px" onclick="cerrarFichas()">Volver</button></div>`;
   sonido('premio'); confeti(60);
   avaAhora('Fichas', `terminó ${FICHAS.find((x) => x[1] === f.tipo)[2]}: ${f.aciertos} de ${f.total}`);
   hablar(f.aciertos >= 4 ? '¡Fenomenal, Ava! Lo has hecho genial. ¡Te has ganado una estrella!' : '¡Muy bien, Ava! Cuanto más practiques, más fácil será. ¡Toma tu estrella!');
@@ -1524,7 +1540,7 @@ function pintarJuegos() {
   else if (j.precio && estrellas < j.precio) msg = `Para jugar necesitas ${j.precio} estrellas y tienes ${estrellas}. ¡Haz una misión o una ficha!`;
   else if (!j.precio) { msg = `¡Puedes jugar ${j.minutos} minutos!`; boton = `<button class="botonazo" style="background:#FF8A3D;max-width:420px" onclick="pagarJuegos()">¡A jugar! 🎮</button>`; }
   else { msg = `Jugar ${j.minutos} minutos cuesta ${j.precio} estrellas.`; boton = `<button class="botonazo" style="background:#FF8A3D;max-width:420px" onclick="pagarJuegos()">Usar ${'⭐'.repeat(Math.min(j.precio, 6))} y jugar</button>`; }
-  div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">Juegos</b><button class="pbtn" onclick="cerrarJuegos()">Salir</button></div><div class="fin-ficha">${lumiSvg(140)}<h2>${msg}</h2><p>Tienes <b>${estrellas}</b> ⭐ · Hoy puedes jugar ${Math.max(0, quedan)} ${quedan === 1 ? 'vez' : 'veces'} más</p>${boton}</div>`;
+  div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">Juegos</b><button class="pbtn" onclick="cerrarJuegos()">Salir</button></div><div class="fin-ficha">${lumiImg(140, 'piensa')}<h2>${msg}</h2><p>Tienes <b>${estrellas}</b> ⭐ · Hoy puedes jugar ${Math.max(0, quedan)} ${quedan === 1 ? 'vez' : 'veces'} más</p>${boton}</div>`;
   avaAhora('Juegos', 'mirando los juegos');
   hablar(msg.replace(/⭐/g, ''));
 }
@@ -1541,7 +1557,7 @@ function relojJuegos() {
 }
 function finJuegos() {
   const div = document.querySelector('.juegos'); if (!div) return;
-  div.innerHTML = `<div class="fin-ficha">${lumiSvg(150)}<h2>¡Se acabó el rato de juegos!</h2><p>Lo has pasado genial. Ahora a descansar los ojos.</p><button class="botonazo" style="background:#3FA556;max-width:340px" onclick="cerrarJuegos()">Volver</button></div>`;
+  div.innerHTML = `<div class="fin-ficha">${sticker3d('luna', 150)}<h2>¡Se acabó el rato de juegos!</h2><p>Lo has pasado genial. Ahora a descansar los ojos.</p><button class="botonazo" style="background:#3FA556;max-width:340px" onclick="cerrarJuegos()">Volver</button></div>`;
   sonido('ok'); hablar('¡Se acabó el rato de juegos, Ava! Ahora a descansar los ojos. ¿Dibujamos o jugamos con papá y mamá?');
   avaAhora('Juegos', 'se acabó el tiempo');
 }
@@ -1599,7 +1615,7 @@ const SIMON = [['#FF5D73', 392], ['#4D8DF7', 523], ['#FFC23D', 659], ['#3FA556',
 function jSimon() {
   S.juego = { tipo: 'simon', seq: [], paso: 0, turno: false, record: 0 };
   const div = document.querySelector('.juegos');
-  div.innerHTML = cabeceraJuego('Lumi canta', 'ronda <span id="s-ronda">1</span>') + `<div class="s-grid">${SIMON.map((c, i) => `<button class="s-pad" id="s${i}" style="background:${c[0]}" onpointerdown="sTocar(${i})"></button>`).join('')}</div><p class="nota" style="text-align:center;font-size:18px" id="s-msg">Escucha y repite</p>`;
+  div.innerHTML = cabeceraJuego('Lumi canta', 'ronda <span id="s-ronda">1</span>') + `<div style="display:flex;justify-content:center">${lumiImg(90, 'canta')}</div><div class="s-grid">${SIMON.map((c, i) => `<button class="s-pad" id="s${i}" style="background:${c[0]}" onpointerdown="sTocar(${i})"></button>`).join('')}</div><p class="nota" style="text-align:center;font-size:18px" id="s-msg">Escucha y repite</p>`;
   hablar('Escucha la canción de colores y repítela.');
   setTimeout(sRonda, 1800);
 }

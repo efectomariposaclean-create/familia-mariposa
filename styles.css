@@ -472,3 +472,10 @@ a.btn,a.mini{text-decoration:none;display:inline-flex;align-items:center;justify
 .ap-m.suyo{background:#EEF3FF;align-self:flex-start}.ap-m.nuestro{background:#F6F3FF;align-self:flex-end}
 .he-t{flex:1;min-width:0;text-align:left;line-height:1.25;display:block;white-space:normal;word-break:normal}.hist-e{max-height:55vh;overflow:auto}
 .hist-e{align-items:stretch;width:100%}.he{width:100%;box-sizing:border-box}
+/* 3.10.1 · Lumi 3D y stickers */
+.lumi-img{display:block;width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(42,33,80,.18));transform-origin:50% 90%;user-select:none;-webkit-user-drag:none}
+body.lumi-habla .lumi-img{animation:hablaImg .32s ease-in-out infinite alternate}
+@keyframes hablaImg{from{transform:scale(1) rotate(-1.5deg)}to{transform:scale(1.04,1.02) rotate(1.5deg) translateY(-3px)}}
+.lumi-btn .lumi-img{animation:flota 3s ease-in-out infinite}
+.st3d{display:block;margin:0 auto;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.15))}
+.not-ico .st3d{animation:salta .7s ease 2}

@@ -450,3 +450,25 @@ a.btn,a.mini{text-decoration:none;display:inline-flex;align-items:center;justify
 .fila-b{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .aj-j summary{cursor:pointer;font-weight:600;font-size:14px;color:#5B5577;padding:4px 0}
 .fila3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.fila3 label{font-size:12px;color:#5B5577}
+/* 3.10 · estrellas con motivo, apoyo, voces */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips .chip{cursor:pointer;border-left-width:1px;font-family:inherit;max-width:none}
+.hist-a{margin-top:10px;font-size:14px;display:flex;flex-direction:column;gap:4px}.hist-a small{color:#7A7391}
+.hist-a .mas,.he.mas .he-n{color:#2D7A3E}.hist-a .menos,.he.menos .he-n{color:#C2185B}
+.noticia{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.not-ico{font-size:72px;line-height:1;animation:salta .6s ease 2}
+.not-num{font-family:'Fredoka',sans-serif;font-size:56px;font-weight:700}.noticia.bien .not-num{color:#E0A100}.noticia.mal .not-num{color:#C2185B}
+.not-de{font-size:22px;font-weight:600}.noticia p{font-size:20px;margin:4px 0 10px}
+.hist-e{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.he{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:8px 12px;font-size:15px}
+.he-n{font-family:'Fredoka',sans-serif;font-weight:700;font-size:22px;min-width:40px}.he-ico{font-size:28px}
+.estrellas{border:0;cursor:pointer;font-family:inherit}
+.icono-b{font-size:22px;min-width:52px}
+.voces{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin:8px 0}
+.voz{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #ECE7F5;border-radius:12px;padding:6px 8px}.voz span{flex:1;font-weight:600}.voz.on{border-color:#3FA556;background:#E9F8EC}
+.fila3.cuatro{grid-template-columns:repeat(4,1fr)}
+.chat-ap{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto;margin-bottom:8px}
+.ap-m{border-radius:14px;padding:8px 10px;font-size:14px;max-width:85%}.ap-m small{display:block;color:#7A7391;font-size:11px}
+.ap-m.suyo{background:#EEF3FF;align-self:flex-start}.ap-m.nuestro{background:#F6F3FF;align-self:flex-end}
+.he-t{flex:1;min-width:0;text-align:left;line-height:1.25;display:block;white-space:normal;word-break:normal}.hist-e{max-height:55vh;overflow:auto}
+.hist-e{align-items:stretch;width:100%}.he{width:100%;box-sizing:border-box}

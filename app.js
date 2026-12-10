@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.9.2 */
+/* Familia Mariposa · pantallas · v3.10 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -121,13 +121,13 @@ let AUD_OK = false;
 document.addEventListener('pointerdown', () => { if (AUD_OK) return; AUD_OK = true; try { AUD.src = SILENCIO; AUD.play().catch(() => {}); } catch (e) {} }, { capture: true });
 AUD.onended = () => document.body.classList.remove('lumi-habla');
 function pararVoz() { VOZ_ID++; try { AUD.pause(); speechSynthesis.cancel(); } catch (e) {} document.body.classList.remove('lumi-habla'); }
-function hablar(t) {
+function hablar(t, tono) {
   if (!t) return;
   pararVoz();
   if (!(S.d && S.d.vozNatural) || !API || API === 'PENDIENTE') { hablarDispositivo(t); return; }
   const id = VOZ_ID;
   document.body.classList.add('lumi-habla');
-  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'voz', user: S.user, pin: S.pin, p: { texto: t } }) })
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'voz', user: S.user, pin: S.pin, p: { texto: t, tono: tono || '', voz: S.vozPrueba || '' } }) })
     .then((r) => r.json())
     .then((r) => {
       if (id !== VOZ_ID) return;
@@ -189,7 +189,7 @@ function pantallaQuien() {
 }
 function elegir(id) {
   const u = S.users.find((x) => x.id === id); if (!u) return;
-  if (u.rol !== 'adulto') { S.user = id; S.pin = ''; guardarSesion(); refrescar(); return; }
+  if (u.rol === 'nina') { S.user = id; S.pin = ''; guardarSesion(); refrescar(); return; }
   S.buf = ''; S.elegido = id; pantallaPin();
 }
 function pantallaPin() {
@@ -209,7 +209,7 @@ function teclaPin(k) {
   pantallaPin();
   if (S.buf.length === 4) { S.user = S.elegido; S.pin = S.buf; call('estado', {}, (r) => { guardarSesion(); S.d = r; render(); }); }
 }
-function render() { if (!S.d) return; if (S.d.modo === 'ava') renderAva(); else renderAdulto(); }
+function render() { if (!S.d) return; if (S.d.modo === 'ava') renderAva(); else if (S.d.modo === 'apoyo') renderApoyo(); else renderAdulto(); }
 
 /* ================= ADULTOS ================= */
 const TABS = [['hoy', 'Hoy', 'M4 12l5 5L20 6'], ['cal', 'Calendario', 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4'], ['cartas', 'Cartas', 'M4 6h11v14H4zM9 3h11v14'], ['ava', 'Ava', 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z'], ['dinero', 'Dinero', 'M3 7h18v12H3zM3 11h18M16 15h2'], ['nos', 'Nosotros', 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z']];
@@ -505,6 +505,29 @@ function continuo(i) {
 }
 
 
+/* ----- dar o quitar estrellas a Ava con motivo ----- */
+function panelEstrellasAdulto(x) {
+  const hist = (x.historialAva || []).slice(0, 6);
+  let h = `<div class="sec-t">⭐ Dar o quitar estrellas</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Escribe el motivo: Ava lo verá con dibujos y Lumi se lo explicará.</p>`;
+  h += `<div class="segm" id="est-n">${[[-2, '−2'], [-1, '−1'], [1, '+1'], [2, '+2'], [3, '+3']].map((v) => `<button data-v="${v[0]}" class="${v[0] === 1 ? 'on' : ''}" onclick="segm(this)">${v[1]}</button>`).join('')}</div>`;
+  h += `<input class="campo" id="est-m" placeholder="Motivo: se ha portado genial todo el día…" maxlength="160">`;
+  h += `<div class="chips">${['se ha portado genial todo el día', 'ha ayudado sin que se lo pidamos', 'ha recogido sola', 'no ha hecho caso', 'ha contestado mal', 'no ha querido hacer los deberes'].map((m) => `<button class="chip" onclick="$('est-m').value=this.textContent">${m}</button>`).join('')}</div>`;
+  h += `<button class="btn" onclick="darEstrellas()">Enviar a Ava</button>`;
+  if (hist.length) h += '<div class="hist-a">' + hist.map((m) => `<div><b class="${m.n >= 0 ? 'mas' : 'menos'}">${m.n >= 0 ? '+' + m.n : m.n}</b> ${esc(m.motivo)} <small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') + '</div>';
+  return h + '</div>';
+}
+function darEstrellas() {
+  const n = Number((document.querySelector('#est-n .on') || {}).dataset?.v || 1), m = $('est-m').value.trim();
+  if (!m) { toast('Escribe el motivo'); return; }
+  act('estrellaAva', { n, motivo: m }, n > 0 ? `+${n} ⭐ para Ava` : `${n} ⭐ a Ava`);
+}
+/* ----- persona de apoyo: notas y dudas ----- */
+function panelApoyoAdulto(x) {
+  if (!x.apoyo || !x.apoyo.activo) return '';
+  const ch = (x.apoyoChat || []).slice(-8);
+  return `<div class="sec-t">📝 Con ${esc(x.apoyo.nombre)}</div><div class="panel-j"><div class="chat-ap">${ch.map((m) => `<div class="ap-m ${m.de === 'apoyo' ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') || '<p class="nota">Todavía no hay notas.</p>'}</div><div class="fila2"><input class="campo" id="ap-t" placeholder="Contestar a ${esc(x.apoyo.nombre)}…"><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Enviado')">Enviar</button></div></div>`;
+}
+
 /* ----- control de los juegos de Ava desde el móvil ----- */
 function panelJuegosAdulto(j) {
   if (!j) return '';
@@ -515,7 +538,19 @@ function panelJuegosAdulto(j) {
   h += `<details class="aj-j"><summary>Cambiar precio y tiempo</summary><div class="fila3"><label>Estrellas<input class="campo" id="jj-p" type="number" min="0" value="${j.precio}"></label><label>Minutos<input class="campo" id="jj-m" type="number" min="1" value="${j.minutos}"></label><label>Ratos al día<input class="campo" id="jj-x" type="number" min="0" value="${j.max}"></label></div><button class="btn sec" onclick="ajJ({precio:$('jj-p').value,minutos:$('jj-m').value,max:$('jj-x').value},'Guardado')">Guardar</button></details></div>`;
   return h;
 }
+function probarVoz(v) { S.vozPrueba = v; const ant = S.d.vozNatural; S.d.vozNatural = true; hablar('¡Hola, Ava! Soy Lumi. ¡Qué bien lo has hecho hoy! ¿Jugamos?', 'alegre'); S.d.vozNatural = ant; setTimeout(() => { S.vozPrueba = ''; }, 500); }
 function ajJ(p, msg) { act('juegosAjuste', p, msg); }
+
+/* ----- pantalla de la persona de apoyo ----- */
+function renderApoyo() {
+  const d = S.d, CA = (e) => (CARAS.find((c) => c[0] === e) || [])[2] || '—';
+  let h = `<div class="wrap"><header><div><div class="fecha">${esc(d.fechaTxt)}</div><h1>Hola, ${esc(d.yo.nombre)}</h1></div><button class="pbtn" onclick="salir()">Salir</button></header>`;
+  h += `<p class="nota">Ava tiene <b>${d.ava.saldo} ⭐</b> · Al levantarse ${CA(d.ava.animoManana)} · Por la tarde ${CA(d.ava.animoTarde)}</p>`;
+  h += '<div class="sec-t">Misiones de Ava hoy</div>';
+  h += d.avaHoy.map((t) => `<div class="tarea${t.estado === 'aprobada' ? ' ok' : ''}"><span style="font-size:28px">${t.estado === 'aprobada' ? '✅' : emojiTarea(t.nombre)}</span><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${t.estado === 'esperando' ? 'Ava dice que la ha hecho' : t.estado === 'aprobada' ? 'Aprobada' : 'Pendiente'}</div></div>${t.estado === 'esperando' ? `<button class="mini verde" onclick="act('aprobarAva',{id:'${t.id}',ok:true},'¡Aprobada! +1 ⭐')">Aprobar</button><button class="mini gris" onclick="act('aprobarAva',{id:'${t.id}',ok:false},'Vuelve a pendiente')">No</button>` : ''}</div>`).join('') || '<div class="vacio">Hoy no hay misiones.</div>';
+  h += '<div class="sec-t">Notas y dudas para papá y mamá</div><div class="panel-j"><div class="chat-ap">' + (d.chat || []).slice(-12).map((m) => `<div class="ap-m ${m.de === d.yo.id ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') + `</div><textarea class="campo" id="ap-t" rows="3" placeholder="Ha comido bien, se ha dormido a las…, tengo una duda…"></textarea><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Nota enviada a papá y mamá')">Enviar nota</button></div></div>`;
+  $('app').innerHTML = h;
+}
 
 /* ----- avisos (campanita) y novedades ----- */
 function verAvisos() {
@@ -567,7 +602,27 @@ function verCartaPrevia(cartaId) {
 function abrirCarta(id, previa) {
   const c = previa || S.d.cartasRecibidas.find((x) => x.id === id), cat = S.d.catalogo.find((x) => x.id === c.cartaId) || {};
   modal(`${previa ? `<div class="aviso azul" style="margin-bottom:8px"><b>👁 Vista previa</b>Así le llega a ${esc(S.d.otro.nombre)}. No se manda ni se gasta nada.</div>` : ''}<h3 style="text-align:center">Carta de ${esc(previa ? S.d.yo.nombre : nombreDe(c.de))}</h3><div class="rasca-zona"><div class="dentro"><div id="stk">${sticker(cat.id ? cat : { id: 'estrella' }, 120)}</div><h2>${esc(cat.mensaje || c.nombre)}</h2><div class="nota">${esc(c.nombre)} · ${esc(c.coste)} monedas</div></div><canvas id="rasca" width="290" height="360"></canvas></div><p class="nota" style="text-align:center">Rasca con el dedo</p><button class="btn" id="rascaOk" style="display:none" onclick="cerrarModal();render()">¡Entendido!</button>${previa ? '<button class="btn sec" onclick="cerrarModal()">Cerrar la vista previa</button>' : ''}`);
+  S.rascaInfo = { cat, de: previa ? S.d.yo.nombre : nombreDe(c.de), para: previa ? S.d.otro.nombre : S.d.yo.nombre };
   iniciarRasca(id, !!previa);
+}
+/* Frase y sonido al destapar, según la carta */
+function clink() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); [0, .09, .18, .3].forEach((d, i) => { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + d; o.type = 'triangle'; o.frequency.value = [1760, 2093, 2637, 3136][i]; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.start(t); o.stop(t + .26); }); } catch (e) {}
+}
+function fraseRasca() {
+  const r = S.rascaInfo || {}, c = r.cat || {}, n = String(c.nombre || '').toLowerCase(), de = r.de || 'Alguien', para = r.para || '';
+  let f, dinero = Number(c.euros) > 0;
+  if (dinero) f = al([`¡Clink, clink! ¡Qué rico! Vale de ${c.euros} euros para ${de}. ¡A darse un capricho!`, `¡Dinerito, dinerito! ${de} se lleva ${c.euros} euros de la caja.`]);
+  else if (/mañana libre/.test(n)) f = al([`¡${de} se va de mañana libre! ${para}, hoy mandas tú.`, `¡Mañana libre para ${de}! Pijama, sofá y cero tareas.`]);
+  else if (/2 horas|horas para m/.test(n)) f = `¡${de} se escapa dos horitas! ${para}, te quedas al mando.`;
+  else if (/masaje/.test(n)) f = al([`¡Uy, uy! Toca masaje de veinte minutos. ${para}, calienta esas manos.`, `¡Masaje a la vista! ${de} ya se está tumbando.`]);
+  else if (/cena/.test(n)) f = `¡Hoy cocina ${para}! ${de} solo pone la mesa… o ni eso.`;
+  else if (/plan del finde/.test(n)) f = `¡Este finde manda ${de}! Prepárate para su plan.`;
+  else if (/cambiar una tarea/.test(n)) f = `¡Cambio de tarea! ${para}, te toca una de las de ${de}.`;
+  else if (/odio|semana/.test(n)) f = `¡Siete días sin la tarea que más odia ${de}! ${para}, ánimo.`;
+  else f = `¡Carta de ${de}! ${c.mensaje || ''}`;
+  if (dinero) { clink(); setTimeout(clink, 350); } else sonido('premio');
+  setTimeout(() => hablar(f, 'alegre'), dinero ? 700 : 300);
 }
 function iniciarRasca(id, previa) {
   const cv = $('rasca'), ctx = cv.getContext('2d'), w = cv.width, hh = cv.height; let n = 0, abajo = false, hecho = false;
@@ -584,7 +639,7 @@ function iniciarRasca(id, previa) {
     if (n > 55) {
       hecho = true; cv.style.transition = 'opacity .5s'; cv.style.opacity = '0';
       setTimeout(() => { cv.style.display = 'none'; }, 500);
-      $('stk').classList.add('salta'); sonido('premio'); confeti(); $('rascaOk').style.display = 'flex';
+      $('stk').classList.add('salta'); confeti(); $('rascaOk').style.display = 'flex'; fraseRasca();
       if (!previa) call('rascar', { id }, (r) => { S.d = r; }, true);
     }
   };
@@ -605,7 +660,9 @@ function tabAva() {
   h += '<div class="sec-t">Por revisar</div>';
   h += esp.length ? esp.map((t) => `<div class="tarea"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">Dice que ya está hecha</div></div><button class="mini verde" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:true},'Estrella para Ava',()=>sonido('coin'))">Aprobar</button><button class="mini gris" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:false},'Vuelve a pendiente')">No</button></div>`).join('') : '<div class="vacio">Nada por revisar ahora.</div>';
 
+  h += panelEstrellasAdulto(x);
   h += panelJuegosAdulto(x.juegos);
+  h += panelApoyoAdulto(x);
   h += `<div class="sec-t">Mensajes</div><button class="btn" onclick="formMensajeAva()">💌 Mensaje para Ava (Lumi se lo dice)</button>`;
   const msgs = (x.mensajes || []).slice(0, 8);
   if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
@@ -646,6 +703,9 @@ function tabAva() {
   if (x.lumiActiva) h += `<button class="btn sec" onclick="probarLumi()">🦋 Probar Lumi ahora</button>`;
   h += `<div class="fila2"><input class="campo" id="clave-ia" type="password" placeholder="${x.lumiActiva ? 'Clave guardada (escribe para cambiarla)' : 'Clave sk-ant-…'}"><button class="btn" style="margin-top:8px" onclick="guardaClave()">Guardar clave</button></div>`;
   h += `<p class="nota" style="margin-top:12px"><b>Voz natural de Lumi</b> ${x.vozNatural ? '· activada ✓' : '· ahora usa la voz del dispositivo'}</p><div class="fila2"><input class="campo" id="clave-voz" type="password" placeholder="${x.vozNatural ? 'Clave de voz guardada' : 'Clave de Google AIza…'}"><button class="btn" style="margin-top:8px" onclick="act('claveVoz',{clave:$('clave-voz').value},'Voz natural activada')">Guardar voz</button></div><button class="btn sec" onclick="S.d.vozNatural=${x.vozNatural ? 'true' : 'false'};hablar('¡Hola, Ava! Soy Lumi. ¿Qué te apetece hacer hoy?')">🔊 Probar la voz de Lumi</button>`;
+  if (x.vozNatural && x.voces) h += `<details class="aj-j"><summary>Elegir otra voz para Lumi (ahora: ${esc(x.vozActual)})</summary><p class="nota">Escúchalas con ▶ y elige la que más os guste.</p><div class="voces">${x.voces.map((v) => `<div class="voz${v === x.vozActual ? ' on' : ''}"><span>${esc(v)}</span><button class="mini gris" onclick="probarVoz('${v}')">▶</button><button class="mini ${v === x.vozActual ? '' : 'gris'}" onclick="act('vozElegir',{voz:'${v}'},'Voz de Lumi cambiada')">${v === x.vozActual ? '✓' : 'Elegir'}</button></div>`).join('')}</div></details>`;
+  const ha = x.horasAva || {};
+  h += `<details class="aj-j"><summary>Horario de Ava (Lumi se lo recuerda)</summary><div class="fila3 cuatro"><label>Ducha<input class="campo" id="ha-d" type="time" value="${esc(ha.ducha || '20:00')}"></label><label>Cena<input class="campo" id="ha-c" type="time" value="${esc(ha.cena || '20:30')}"></label><label>A dormir<input class="campo" id="ha-s" type="time" value="${esc(ha.dormir || '21:30')}"></label><label>Todo cerrado<input class="campo" id="ha-l" type="time" value="${esc(ha.limite || '22:00')}"></label></div><button class="btn sec" onclick="act('horasAva',{ducha:$('ha-d').value,cena:$('ha-c').value,dormir:$('ha-s').value,limite:$('ha-l').value},'Horario guardado')">Guardar horario</button></details>`;
   if (otras.length) h += '<p class="nota" style="margin-top:12px"><b>Lo que Lumi recuerda de Ava:</b></p><ul class="lista">' + otras.map((m) => `<li><span>${esc(m.texto)}</span><button class="mini gris" data-id="${m.id}" onclick="act('borrarMemoria',{id:this.dataset.id},'Olvidado')">Borrar</button></li>`).join('') + '</ul>';
   if ((x.chat || []).length) h += `<details class="det"><summary>Ver conversaciones (solo si hace falta)</summary><p class="nota">Es el espacio de Ava: lo importante os llega por correo y en el resumen del domingo.</p><div class="chat-adulto">${x.chat.slice(-20).map((c) => `<div class="burbuja ${c.quien === 'ava' ? 'nina' : 'lumi'}"><small>${esc(c.ts.slice(5))}</small> ${esc(c.texto)}</div>`).join('')}</div></details>`;
   return h + '</div></div>';
@@ -850,6 +910,8 @@ function perfil() {
   h += '</div><div class="sec-t">Cambiar mi PIN</div><div class="fila2"><input class="campo" id="pa" type="password" inputmode="numeric" maxlength="4" placeholder="PIN actual"><input class="campo" id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN nuevo"></div><button class="btn" onclick="cambiaPin()">Guardar PIN</button>';
   h += `<button class="btn sec" onclick="modal(tabReglas()+'<button class=&quot;btn&quot; onclick=&quot;cerrarModal()&quot;>Cerrar</button>')">Cómo se juega</button>`;
   h += `<div class="sec-t">Mis avisos</div><p class="nota">Todo llega a la campanita 🔔. Por correo, elige qué quieres recibir y pon tu correo propio si no queréis compartir uno.</p><input class="campo" id="mi-email" type="email" placeholder="tu@correo.com" value="${esc(S.d.miEmail || '')}"><div class="segm" id="mi-modo">${[['urgente', 'Por correo solo lo urgente'], ['todo', 'Todo por correo']].map((x) => `<button data-v="${x[0]}" class="${(S.d.modoAvisos || 'urgente') === x[0] ? 'on' : ''}" onclick="segm(this)">${x[1]}</button>`).join('')}</div><button class="btn sec" onclick="guardarAvisos()">Guardar avisos</button>`;
+  const ap = (S.d.avaExtra || {}).apoyo || {};
+  h += `<div class="sec-t">Persona de apoyo</div><p class="nota">Para la cuidadora, los abuelos…: entra con su PIN, aprueba las misiones de Ava y os deja notas o dudas que os llegan a la campanita.</p><input class="campo" id="ap-n" placeholder="Nombre (Abuela, Cuidadora…)" value="${esc(ap.nombre || '')}"><input class="campo" id="ap-p" inputmode="numeric" maxlength="6" placeholder="${ap.nombre ? 'PIN (déjalo vacío para no cambiarlo)' : 'PIN de 4 números'}"><div class="segm" id="ap-a">${[['si', 'Activada'], ['no', 'Desactivada']].map((v) => `<button data-v="${v[0]}" class="${(ap.activo ? 'si' : 'no') === v[0] ? 'on' : ''}" onclick="segm(this)">${v[1]}</button>`).join('')}</div><button class="btn sec" onclick="act('apoyoGuardar',{nombre:$('ap-n').value,pin:$('ap-p').value,activo:(document.querySelector('#ap-a .on')||{}).dataset?.v==='si'},'Persona de apoyo guardada')">Guardar persona de apoyo</button>`;
   h += `<div class="sec-t">Pruebas y empezar de verdad</div><button class="btn sec" onclick="cerrarModal();preguntar('¿Monedas de prueba?','Se dan 100 monedas a cada uno y 20 estrellas a Ava para probar cartas, rasca y gana, canjes y juegos. Cuando empecéis de verdad, se borran.','Dar monedas de prueba',()=>act('prueba',{},'¡+100 monedas para probar!',()=>{sonido('premio');confeti()}))">🧪 Dar 100 monedas de prueba a cada uno</button><button class="btn sec" onclick="formReiniciar()">🚀 Empezar de verdad (poner todo a cero)</button>`;
   h += '<button class="btn sec" onclick="salir()">Cambiar de usuario</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
   h += `<p class="nota" style="text-align:center;margin-top:10px">Familia Mariposa · versión ${esc(S.d.version || '')}</p>`;
@@ -902,7 +964,7 @@ function subirFoto(inp) {
 const ICONOS = [['vest', 'M8 3l-5 4 3 3 2-1v12h8V9l2 1 3-3-5-4a4 4 0 0 1-8 0z'], ['dient', 'M4 20l9-9M13 11l3-3 4 4-3 3zM16 8l2-2'], ['desayun', 'M5 10h12v4a6 6 0 0 1-12 0zM17 11h1a2 2 0 0 1 0 4h-1M8 3v3M12 3v3'], ['mochila', 'M6 8h12v12H6zM9 8V6a3 3 0 0 1 6 0v2M9 13h6'], ['deber', 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7v14M16 9h2M16 12h2'], ['ropa', 'M5 9h14l-2 11H7zM8 9l2-5M16 9l-2-5'], ['jugu', 'M4 10h16v10H4zM2 6h20v4H2zM12 6v14'], ['duch', 'M7 4h6a3 3 0 0 1 3 3v1M4 12h16M7 16v2M12 16v3M17 16v2'], ['habit', 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6']];
 const EMOJI_TAREA = [['vest', '👕'], ['dient', '🪥'], ['desayun', '🥣'], ['mochila', '🎒'], ['deber', '📚'], ['ropa', '🧺'], ['jugu', '🧸'], ['duch', '🛁'], ['pijam', '🛁'], ['cen', '🍽️'], ['com', '🍝'], ['habit', '🛏️'], ['cama', '🛏️'], ['lee', '📖'], ['mesa', '🍴'], ['agua', '💧']];
 const emojiTarea = (n) => { n = String(n).toLowerCase(); const x = EMOJI_TAREA.find((i) => n.includes(i[0])); return x ? x[1] : '⭐'; };
-const EMOJI_PREMIO = [['dibuj', '🖍️'], ['peli', '🍿'], ['cine', '🎬'], ['parque de bolas', '🎪'], ['bolas', '🎪'], ['parque', '🛝'], ['juguete grande', '🎁'], ['juguete', '🧸'], ['helado', '🍦'], ['tablet', '📱'], ['piscina', '🏊'], ['chuche', '🍬'], ['pizza', '🍕'], ['excursi', '🚗'], ['cuento', '📚'], ['baile', '💃'], ['tarde', '🌳'], ['noche', '🌙'], ['libro', '📚']];
+const EMOJI_PREMIO = [['dibujos', '📺'], ['tele', '📺'], ['dibuj', '🖍️'], ['peli', '🍿'], ['cine', '🎬'], ['parque de bolas', '🎪'], ['bolas', '🎪'], ['parque', '🛝'], ['juguete grande', '🎁'], ['juguete', '🧸'], ['helado', '🍦'], ['tablet', '📱'], ['piscina', '🏊'], ['chuche', '🍬'], ['pizza', '🍕'], ['excursi', '🚗'], ['cuento', '📚'], ['baile', '💃'], ['tarde', '🌳'], ['noche', '🌙'], ['libro', '📚']];
 const emojiPremio = (p) => { if (p.icono) return p.icono; const n = String(p.nombre).toLowerCase(); const x = EMOJI_PREMIO.find((i) => n.includes(i[0])); return x ? x[1] : '🎁'; };
 const TCOL = ['#8E2A4B', '#4D8DF7', '#3FA556', '#E0A000', '#7C5CFF', '#2EA3A3', '#E85D9A', '#5E6AD2'];
 const CARAS = [['feliz', 'Feliz', '😄'], ['normal', 'Normal', '🙂'], ['cansada', 'Cansada', '🥱'], ['triste', 'Triste', '😢'], ['enfadada', 'Enfadada', '😠']];
@@ -954,6 +1016,7 @@ function lumiDice(t, sinVoz) {
 function saludoLumi(d) {
   const hr = new Date().getHours();
   const hola = hr < 13 ? '¡Buenos días, Ava!' : (hr < 20 ? '¡Hola, Ava!' : '¡Buenas noches, Ava!');
+  if (esNoche()) return 'Ava, ya es hora de dormir. Mañana jugamos mucho. ¡Buenas noches! 🌙';
   const hoyP = (d.proximos || []).filter((p) => p.faltan === 0);
   if (hoyP.length) { const p = hoyP[0]; return p.tipo === 'cumple' ? (p.esAva ? '¡FELIZ CUMPLEAÑOS, AVA! ¡Hoy es tu día!' : `${hola} ¡Hoy es el cumple de ${p.nombre}! No te olvides de felicitarle.`) : `${hola} ¡Hoy es ${p.nombre}!`; }
   const pend = d.tareas.filter((t) => t.estado === 'pendiente');
@@ -967,6 +1030,13 @@ function saludoLumi(d) {
   }
   const pq = preguntaAnimo(d);
   if (pq) return `${hola} ${pq} Toca una carita.`;
+  const toca = siguienteMision(d);
+  const hs = d.horas || {}, ahoraM = new Date().getHours() * 60 + new Date().getMinutes(), aM = (x) => { const m = /^(\d{1,2}):(\d{2})$/.exec(x || ''); return m ? +m[1] * 60 + +m[2] : 9999; };
+  if (ahoraM >= aM(hs.dormir) - 15) return `Ava, ya casi es hora de dormir. ${toca ? '¿Terminamos ' + minus(toca.nombre) + '?' : '¡A la cama, campeona!'}`;
+  if (toca && /duch|pijam/i.test(toca.nombre) && ahoraM >= aM(hs.ducha)) return `${hola} Es la hora de la ducha. ¡Al agua, patito! 🛁`;
+  if (toca && /cen/i.test(toca.nombre) && ahoraM >= aM(hs.cena)) return `${hola} ¡A cenar! Que la barriga dice ñam ñam.`;
+  if (toca && /deber/i.test(toca.nombre)) return `${hola} Primero los deberes y luego a jugar. ¿Empezamos?`;
+  if (toca) return `${hola} Te ${pend.length === 1 ? 'queda 1 misión' : 'quedan ' + pend.length + ' misiones'}. Ahora toca ${minus(toca.nombre)}.`;
   return `${hola} Te quedan ${pend.length} ${pend.length === 1 ? 'misión' : 'misiones'}. ¿Empezamos por ${minus(pend[0].nombre)}?`;
 }
 function momentoAva() { return new Date().getHours() < 15 ? 'mañana' : 'tarde'; }
@@ -975,10 +1045,43 @@ function preguntaAnimo(d) {
   if (m === 'mañana') return d.animoManana ? '' : '¿Cómo te has levantado hoy?';
   return d.animoTarde ? '' : (d.sinCole ? '¿Qué tal estás esta tarde?' : '¿Qué tal ha ido el cole?');
 }
+
+/* Orden de las misiones según el momento del día */
+const ORDEN_MISION = [['vest', 1], ['desayun', 2], ['dient', 3], ['mochila', 4], ['com', 5], ['deber', 6], ['jugu', 7], ['ropa', 8], ['duch', 9], ['pijam', 9], ['cen', 10]];
+function ordenMision(n) { n = String(n).toLowerCase(); const x = ORDEN_MISION.find((i) => n.includes(i[0])); return x ? x[1] : 6; }
+function siguienteMision(d) {
+  const pend = d.tareas.filter((t) => t.estado === 'pendiente').sort((a, b) => ordenMision(a.nombre) - ordenMision(b.nombre));
+  const h = new Date().getHours();
+  if (h >= 14) { const tarde = pend.find((t) => ordenMision(t.nombre) >= 5 && !/dient/i.test(t.nombre)); if (tarde) return tarde; }
+  return pend[0];
+}
+function esNoche() {
+  const hs = (S.d && S.d.horas) || {}, m = new Date().getHours() * 60 + new Date().getMinutes();
+  const aM = (x, def) => { const r = /^(\d{1,2}):(\d{2})$/.exec(x || def); return +r[1] * 60 + +r[2]; };
+  return m >= aM(hs.limite, '22:00') || m < aM(hs.despertar, '07:00');
+}
+function siNoche() { if (!esNoche()) return false; sonido('burbuja'); lumiDice(al(['Ava, ya es muy tarde. Ahora no hay juegos, fichas ni pizarra. ¡A dormir y mañana más! 🌙', 'Shhh… es hora de dormir, Ava. Hasta yo tengo sueño. ¡Buenas noches!'])); return true; }
+/* Estrellas que papá o mamá dan o quitan, con su motivo */
+function avaNoticias() {
+  const n = (S.d.noticias || [])[0]; if (!n || S.noticiaAbierta) return;
+  S.noticiaAbierta = n.id;
+  const bien = n.n > 0, k = Math.abs(n.n);
+  const frase = bien ? `¡${n.de} te ha dado ${k === 1 ? 'una estrella' : k + ' estrellas'}, Ava! Porque ${n.motivo}. ¡Qué orgullo!` : `Ava, ${n.de} te ha quitado ${k === 1 ? 'una estrella' : k + ' estrellas'}. Porque ${n.motivo}. No pasa nada: mañana lo haces mejor, ¿vale?`;
+  modal(`<div class="noticia ${bien ? 'bien' : 'mal'}"><div class="not-ico">${bien ? '⭐'.repeat(Math.min(k, 3)) : '💔'}</div><div class="not-num">${bien ? '+' : '−'}${k}</div><div class="not-de">${n.de === 'Papá' ? '👨' : n.de === 'Mamá' ? '👩' : '🧑'} ${esc(n.de)}</div><p>${esc(n.motivo)}</p><button class="btn" onclick="cerrarNoticia('${n.id}')">${bien ? '¡Bien! 🎉' : 'Vale 💪'}</button></div>`);
+  if (bien) { sonido('premio'); confeti(60); } else sonido('burbuja');
+  setTimeout(() => hablar(frase, bien ? 'alegre' : 'calma'), 400);
+}
+function cerrarNoticia(id) { cerrarModal(); call('noticiaVista', { id }, (r) => { S.d = r; S.noticiaAbierta = null; render(); }, true); }
+function verMisEstrellas() {
+  const h = (S.d.historial || []).slice(0, 8);
+  modal(`<h3 style="text-align:center">⭐ Mis estrellas: ${S.d.yo.saldo}</h3><div class="hist-e">${h.map((m) => `<div class="he ${m.n >= 0 ? 'mas' : 'menos'}"><span class="he-n">${m.n >= 0 ? '+' + m.n : m.n}</span><span class="he-ico">${m.n < 0 ? '💔' : /Premio de/.test(m.motivo) ? '🏅' : /ficha/i.test(m.motivo) ? '📝' : /Juegos/.test(m.motivo) ? '🎮' : /Canje/.test(m.motivo) ? '🎁' : emojiTarea(m.motivo)}</span><span class="he-t">${esc(m.motivo.replace(/^Estrella: /, ''))}</span></div>`).join('') || '<div class="vacio">Todavía no hay estrellas.</div>'}</div><button class="btn" onclick="cerrarModal()">Cerrar</button>`);
+  const u = h[0]; if (u) hablar(`Tienes ${S.d.yo.saldo} estrellas. La última: ${u.n >= 0 ? 'ganaste ' + u.n : 'perdiste ' + Math.abs(u.n)}, por ${u.motivo.replace(/^Estrella: |^Premio de |^Te ha quitado /, '')}.`);
+}
+
 function renderAva() {
   const d = S.d;
   const hechas = d.tareas.filter((t) => t.estado !== 'pendiente').length, quedan = d.tareas.length - hechas;
-  let h = `<div class="ava"><header><div class="yo">${avatar(d.yo, 66)}<div><div class="ahola">¡Hola, ${esc(d.yo.nombre)}!</div><div class="asub">${quedan ? `Te ${quedan === 1 ? 'queda' : 'quedan'} <b>${quedan}</b> ${quedan === 1 ? 'misión' : 'misiones'}` : '¡Todas las misiones hechas!'} ${'<span class="bolita on"></span>'.repeat(hechas)}${'<span class="bolita"></span>'.repeat(quedan)}</div></div></div><div class="estrellas" id="mis-estrellas">${STAR} ${d.yo.saldo}</div></header>`;
+  let h = `<div class="ava"><header><div class="yo">${avatar(d.yo, 66)}<div><div class="ahola">¡Hola, ${esc(d.yo.nombre)}!</div><div class="asub">${quedan ? `Te ${quedan === 1 ? 'queda' : 'quedan'} <b>${quedan}</b> ${quedan === 1 ? 'misión' : 'misiones'}` : '¡Todas las misiones hechas!'} ${'<span class="bolita on"></span>'.repeat(hechas)}${'<span class="bolita"></span>'.repeat(quedan)}</div></div></div><button class="estrellas" id="mis-estrellas" onclick="verMisEstrellas()" aria-label="Mis estrellas">${STAR} ${d.yo.saldo}</button></header>`;
   h += '<div class="acol">';
   h += `<div class="lumi-card"><button class="lumi-btn" onclick="abrirLumi()" aria-label="Hablar con Lumi">${lumiSvg(96)}</button><div class="lumi-txt"><b>Lumi</b><p id="lumi-bocadillo">${esc(S.lumiTexto || saludoLumi(d))}</p></div></div>`;
   const preg = preguntaAnimo(d);
@@ -1009,7 +1112,7 @@ function renderAva() {
   if (d.eventos && d.eventos.length) h += '<div class="panel"><h3>📅 Hoy</h3>' + d.eventos.map((e) => `<div class="cuenta"><span class="num" style="font-size:18px">${esc(e.inicio || 'Hoy')}</span><span>${esc(e.titulo)}</span></div>`).join('') + '</div>';
   if (!preg) {
     const cara = (e) => (CARAS.find((c) => c[0] === e) || [])[2] || '❔';
-    h += `<div class="panel animo-hecho"><h3>Hoy te sientes</h3><div class="animo-fila"><span>Al levantarte ${cara(d.animoManana)}</span>${momentoAva() === 'tarde' ? `<span>Por la tarde ${cara(d.animoTarde)}</span>` : ''}</div><button class="pbtn" onclick="S.cambiarAnimo=1;cambiaAnimo()">Cambiar</button></div>`;
+    h += `<div class="panel animo-hecho" onclick="if(event.target.tagName!=='BUTTON')hablar('Al levantarte estabas ${esc(d.animoManana || 'sin decir')}${momentoAva() === 'tarde' ? ', y por la tarde estás ' + esc(d.animoTarde || 'sin decir') : ''}. Si quieres cambiarlo, toca las flechas.')"><h3>Hoy te sientes</h3><div class="animo-fila"><span>Al levantarte ${cara(d.animoManana)}</span>${momentoAva() === 'tarde' ? `<span>Por la tarde ${cara(d.animoTarde)}</span>` : ''}</div><button class="pbtn icono-b" onclick="cambiaAnimo()" aria-label="Cambiar cómo me siento">🔄</button></div>`;
   }
   h += `<div class="panel tienda"><h3>🎁 Mi tienda · tienes ${d.yo.saldo} ⭐</h3><div class="tgrid">`;
   d.tienda.forEach((p) => {
@@ -1020,6 +1123,7 @@ function renderAva() {
   $('app').innerHTML = h;
   if (!document.querySelector('.pizarra')) avaAhora('Inicio', `${hechas} de ${d.tareas.length} misiones hechas`);
   avaAlAbrir();
+  if ((d.noticias || []).length) setTimeout(avaNoticias, 900);
 }
 function cambiaAnimo() {
   modal(`<h3 style="text-align:center">¿Cómo estás ahora?</h3><div class="caras grande">${CARAS.map((c) => `<button data-e="${c[0]}" onclick="cerrarModal();avaCara(this.dataset.e)"><span class="emo">${c[2]}</span>${c[1]}</button>`).join('')}</div><button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
@@ -1037,7 +1141,7 @@ function tocaPremio(id) {
   if ((d.pedidos || {})[id]) { lumiDice(`Ya se lo he dicho a papá y a mamá. ¡Pronto tendrás ${minus(p.nombre)}!`); return; }
   if (falta > 0) { sonido('burbuja'); lumiDice(`Para ${minus(p.nombre)} te faltan ${falta} ${falta === 1 ? 'estrella' : 'estrellas'}. ¡Con unas misiones lo consigues!`); return; }
   modal(`<div style="text-align:center"><div style="font-size:90px">${emojiPremio(p)}</div><h3>${esc(p.nombre)}</h3><p class="nota">Cuesta ${p.estrellas} ⭐. Se lo pedimos a papá y mamá.</p></div><button class="btn" data-id="${id}" onclick="cerrarModal();pedirPremio(this.dataset.id)">¡Lo quiero! 💌</button><button class="btn sec" onclick="cerrarModal()">Ahora no</button>`);
-  hablar(`¿Quieres ${minus(p.nombre)}? Se lo pido a papá y a mamá.`);
+  hablar(`¿Quieres ${minus(p.nombre)}? Se lo pido a papá y a mamá${/dibujos|peli|tele|parque|cine/i.test(p.nombre) ? ', y ellos te dicen cuándo hay un ratito' : ''}.`);
 }
 function pedirPremio(id) { call('pedirPremio', { id }, (r) => { S.d = r; sonido('premio'); confeti(40); lumiDice('¡Pedido! Papá y mamá ya lo saben.'); render(); }); }
 const svgIco = (p) => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
@@ -1098,6 +1202,7 @@ function dictar(campo, alTerminar) {
 
 /* ---------- chat con Lumi ---------- */
 function abrirLumi() {
+  if (siNoche()) return;
   sonido('burbuja');
   /* Cada vez que entra, conversación nueva */
   S.lumiSesion = Date.now().toString(36); S.chat = [];
@@ -1307,6 +1412,7 @@ function preguntaNueva(f) {
   return q;
 }
 function abrirFichas() {
+  if (siNoche()) return;
   sonido('burbuja');
   const div = document.createElement('div'); div.className = 'pizarra fichas';
   let h = `<div class="barra-p"><b style="font-size:24px;flex:1">Mis fichas</b><button class="pbtn" onclick="cerrarFichas()">Salir</button></div><div class="fichas-menu">`;
@@ -1392,6 +1498,7 @@ function terminarFicha() {
 /* ---------- juegos de Ava (cuestan estrellas, duran un rato y tienen un máximo al día) ---------- */
 const JUEGOS = [['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#2EA3A3'], ['topos', 'Topitos', '🐹', '#3FA556'], ['estrellas', 'Atrapa estrellas', '🌟', '#4D8DF7'], ['sombras', 'Sombras', '👤', '#8E2A4B']];
 function abrirJuegos() {
+  if (siNoche()) return;
   sonido('burbuja');
   const div = document.createElement('div'); div.className = 'pizarra juegos'; document.body.appendChild(div);
   pintarJuegos();
@@ -1588,6 +1695,7 @@ function tTocar(i) {
 const PCOL = ['#2A2150', '#E0442B', '#FF7A59', '#FFC23D', '#3FA556', '#4D8DF7', '#7C5CFF', '#E85D9A', '#8B5A2B'];
 const P = { color: PCOL[1], grosor: 8, goma: false, pasos: [] };
 function abrirPizarra() {
+  if (siNoche()) return;
   sonido('burbuja');
   const div = document.createElement('div'); div.className = 'pizarra';
   div.innerHTML = `<div class="barra-p">${PCOL.map((c) => `<button class="pcol${c === P.color ? ' on' : ''}" style="background:${c}" data-c="${c}" onclick="pColor(this)" aria-label="Color"></button>`).join('')}

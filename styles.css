@@ -444,3 +444,9 @@ a.btn,a.mini{text-decoration:none;display:inline-flex;align-items:center;justify
 .sombra-zona{display:flex;justify-content:center;align-items:center;height:min(42vh,300px)}
 .sombra{font-size:min(30vh,220px);filter:brightness(0) opacity(.85);transition:filter .5s}
 .sombra.revela{filter:none}
+
+/* 3.9.1 · control de juegos */
+.panel-j{background:#fff;border:1px solid #ECE7F5;border-radius:16px;padding:12px}
+.fila-b{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.aj-j summary{cursor:pointer;font-weight:600;font-size:14px;color:#5B5577;padding:4px 0}
+.fila3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.fila3 label{font-size:12px;color:#5B5577}

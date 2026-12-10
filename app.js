@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.9 */
+/* Familia Mariposa · pantallas · v3.9.1 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -505,6 +505,18 @@ function continuo(i) {
 }
 
 
+/* ----- control de los juegos de Ava desde el móvil ----- */
+function panelJuegosAdulto(j) {
+  if (!j) return '';
+  const q = j.quedanSeg, est = j.cerrados ? '⛔ Cerrados' : q > 0 ? `▶️ Jugando: quedan ${Math.ceil(q / 60)} min` : `Hoy ha usado ${j.veces} de ${j.max} ratos`;
+  let h = `<div class="sec-t">🎮 Juegos de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px"><b>${est}</b> · ${j.precio ? j.precio + ' ⭐' : 'gratis'} por ${j.minutos} min, ${j.max} ratos al día${j.sinDeberes ? ' · hoy abiertos sin deberes' : ''}</p>`;
+  h += `<div class="fila-b"><button class="mini verde" onclick="ajJ({regalo:10},'¡10 minutos de regalo!')">🎁 +10 min</button><button class="mini verde" onclick="ajJ({regalo:20},'¡20 minutos de regalo!')">🎁 +20 min</button>${q > 0 ? `<button class="mini gris" onclick="ajJ({parar:true},'Juegos parados')">⏹ Parar ahora</button>` : ''}<button class="mini gris" onclick="ajJ({reiniciar:true},'Ratos de hoy a cero')">↺ Reiniciar ratos de hoy</button></div>`;
+  h += `<div class="fila-b"><button class="mini ${j.sinDeberes ? '' : 'gris'}" onclick="ajJ({sinDeberes:${!j.sinDeberes}},'${j.sinDeberes ? 'Vuelven a pedir deberes' : 'Abiertos hoy sin deberes'}')">${j.sinDeberes ? '📚 Volver a pedir deberes' : '🔓 Abrir hoy sin deberes'}</button><button class="mini ${j.cerrados ? 'verde' : 'gris'}" onclick="ajJ({cerrar:${!j.cerrados}},'${j.cerrados ? 'Juegos abiertos' : 'Juegos cerrados'}')">${j.cerrados ? '✅ Abrir juegos' : '⛔ Cerrar juegos'}</button></div>`;
+  h += `<details class="aj-j"><summary>Cambiar precio y tiempo</summary><div class="fila3"><label>Estrellas<input class="campo" id="jj-p" type="number" min="0" value="${j.precio}"></label><label>Minutos<input class="campo" id="jj-m" type="number" min="1" value="${j.minutos}"></label><label>Ratos al día<input class="campo" id="jj-x" type="number" min="0" value="${j.max}"></label></div><button class="btn sec" onclick="ajJ({precio:$('jj-p').value,minutos:$('jj-m').value,max:$('jj-x').value},'Guardado')">Guardar</button></details></div>`;
+  return h;
+}
+function ajJ(p, msg) { act('juegosAjuste', p, msg); }
+
 /* ----- avisos (campanita) y novedades ----- */
 function verAvisos() {
   const av = S.d.avisos || [];
@@ -588,11 +600,12 @@ function tabAva() {
   let h = '<div class="cols"><div class="col">';
   const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
   h += `<div class="ahora-card ${activa ? 'on' : ''}"><span class="pulso"></span><div><b>${activa ? 'Ahora mismo: ' + esc(ah.pantalla) : 'Ava no está usando la tablet'}</b><small>${activa ? esc(ah.detalle || '') : (ah ? 'Última vez a las ' + esc(ah.hora) + (ah.pantalla ? ' · ' + esc(ah.pantalla) : '') : 'Todavía sin datos')}</small></div></div>`;
-  h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${(() => { const c = (e) => e ? ((CARAS.find((x) => x[0] === e) || [])[2] || '') + ' ' + e : 'sin decir'; return ` Al levantarse: <b>${c(d.ava.animoManana)}</b> · Por la tarde: <b>${c(d.ava.animoTarde)}</b>.${d.ava.primeraHora ? ` Encendió la tablet a las <b>${esc(d.ava.primeraHora)}</b>.` : ''}${d.ava.sinCole ? ' Hoy no tiene cole.' : ''}`; })()} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).${x.juegos ? ` Juegos hoy: <b>${x.juegos.veces} de ${x.juegos.max}</b> ratos (${x.juegos.precio} ⭐ por ${x.juegos.minutos} min; se cambia en la pestaña Config).` : ''}</p>`;
+  h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${(() => { const c = (e) => e ? ((CARAS.find((x) => x[0] === e) || [])[2] || '') + ' ' + e : 'sin decir'; return ` Al levantarse: <b>${c(d.ava.animoManana)}</b> · Por la tarde: <b>${c(d.ava.animoTarde)}</b>.${d.ava.primeraHora ? ` Encendió la tablet a las <b>${esc(d.ava.primeraHora)}</b>.` : ''}${d.ava.sinCole ? ' Hoy no tiene cole.' : ''}`; })()} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).</p>`;
   const esp = d.avaHoy.filter((t) => t.estado === 'esperando');
   h += '<div class="sec-t">Por revisar</div>';
   h += esp.length ? esp.map((t) => `<div class="tarea"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">Dice que ya está hecha</div></div><button class="mini verde" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:true},'Estrella para Ava',()=>sonido('coin'))">Aprobar</button><button class="mini gris" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:false},'Vuelve a pendiente')">No</button></div>`).join('') : '<div class="vacio">Nada por revisar ahora.</div>';
 
+  h += panelJuegosAdulto(x.juegos);
   h += `<div class="sec-t">Mensajes</div><button class="btn" onclick="formMensajeAva()">💌 Mensaje para Ava (Lumi se lo dice)</button>`;
   const msgs = (x.mensajes || []).slice(0, 8);
   if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
@@ -1381,6 +1394,7 @@ function abrirJuegos() {
   sonido('burbuja');
   const div = document.createElement('div'); div.className = 'pizarra juegos'; document.body.appendChild(div);
   pintarJuegos();
+  call('estado', {}, (r) => { if (!r || !r.juegos || !document.querySelector('.juegos')) return; S.d = r; S.juegoFin = r.juegos.quedanSeg > 0 ? Date.now() + r.juegos.quedanSeg * 1000 : 0; if (!S.juego) pintarJuegos(); }, true);
 }
 function juegoQueda() { return S.juegoFin ? Math.max(0, Math.round((S.juegoFin - Date.now()) / 1000)) : 0; }
 function pintarJuegos() {
@@ -1397,9 +1411,11 @@ function pintarJuegos() {
   }
   const estrellas = S.d.yo.saldo, quedan = j.max - j.veces;
   let msg, boton = '';
-  if (quedan <= 0) msg = '¡Hoy ya has jugado mucho! Mañana más juegos.';
-  else if (estrellas < j.precio) msg = `Para jugar necesitas ${j.precio} estrellas y tienes ${estrellas}. ¡Haz una misión o una ficha!`;
-  else { msg = `Jugar ${j.minutos} minutos cuesta ${j.precio} estrellas.`; boton = `<button class="botonazo" style="background:#FF8A3D;max-width:420px" onclick="pagarJuegos()">Usar ${'⭐'.repeat(j.precio)} y jugar</button>`; }
+  if (j.cerrados) msg = 'Ahora los juegos están cerrados. ¡Pregunta a papá o a mamá!';
+  else if (quedan <= 0) msg = '¡Hoy ya has jugado mucho! Mañana más juegos.';
+  else if (j.precio && estrellas < j.precio) msg = `Para jugar necesitas ${j.precio} estrellas y tienes ${estrellas}. ¡Haz una misión o una ficha!`;
+  else if (!j.precio) { msg = `¡Puedes jugar ${j.minutos} minutos!`; boton = `<button class="botonazo" style="background:#FF8A3D;max-width:420px" onclick="pagarJuegos()">¡A jugar! 🎮</button>`; }
+  else { msg = `Jugar ${j.minutos} minutos cuesta ${j.precio} estrellas.`; boton = `<button class="botonazo" style="background:#FF8A3D;max-width:420px" onclick="pagarJuegos()">Usar ${'⭐'.repeat(Math.min(j.precio, 6))} y jugar</button>`; }
   div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">Juegos</b><button class="pbtn" onclick="cerrarJuegos()">Salir</button></div><div class="fin-ficha">${lumiSvg(140)}<h2>${msg}</h2><p>Tienes <b>${estrellas}</b> ⭐ · Hoy puedes jugar ${Math.max(0, quedan)} ${quedan === 1 ? 'vez' : 'veces'} más</p>${boton}</div>`;
   avaAhora('Juegos', 'mirando los juegos');
   hablar(msg.replace(/⭐/g, ''));
@@ -1408,6 +1424,8 @@ function pagarJuegos() {
   call('jugar', {}, (r) => { S.d = r; S.juegoFin = Date.now() + (r.juegos.quedanSeg || 0) * 1000; sonido('premio'); confeti(40); pintarJuegos(); });
 }
 function relojJuegos() {
+  S.jSync = (S.jSync || 0) + 1;
+  if (S.jSync % 20 === 0) call('estado', {}, (r) => { if (r && r.juegos) { S.d = r; S.juegoFin = Date.now() + r.juegos.quedanSeg * 1000; } }, true);
   const q = juegoQueda(), el = $('j-tiempo');
   if (el) el.textContent = `⏳ ${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`;
   if (q === 60) hablar('Queda un minuto de juegos, Ava.');

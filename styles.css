@@ -322,3 +322,24 @@ nav.abajo button{font-size:11px}
 .objetivo{background:#fff;border:1px solid #ECE8F4;border-radius:16px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
 .objetivo .barra-o{height:16px}
 @media(max-width:420px){.pd-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* 3.6 · fichas para papá y mamá, dibujos grandes */
+.ficha-btn .nivel-f{display:block;margin-top:4px;font-size:14px;letter-spacing:2px;opacity:.9}
+.fichas-adulto{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:8px}
+.fa-card{background:#fff;border:1px solid #ECE7F5;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.fa-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.fa-nivel{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.fa-nivel .mini{padding:2px 9px;min-width:0}
+.fa-cuesta{color:#B4235A;font-weight:600}
+.fa-ses{background:#fff;border:1px solid #ECE7F5;border-radius:14px;margin:6px 0;padding:0 12px}
+.fa-ses summary{display:flex;justify-content:space-between;align-items:center;padding:10px 0;cursor:pointer;list-style:none}
+.fa-ses summary::-webkit-details-marker{display:none}
+.fa-bien,.fa-mal{font-weight:700;font-size:18px}.fa-bien{color:#3FA556}.fa-mal{color:#E0442B}
+.fa-preg{list-style:none;margin:0 0 10px;padding:0}
+.fa-preg li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px dashed #ECE7F5;font-size:14px}
+.fa-preg li.ko{color:#B4235A}.fa-preg li.ok{color:#2D7A3E}
+.dibujo-btn{border:0;padding:0;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.dibujo-btn small{font-size:12px;color:#7A7391}
+.dibujo-grande{display:flex;flex-direction:column;gap:10px}
+.dibujo-grande img{width:100%;max-height:70vh;object-fit:contain;background:#fff;border-radius:12px}
+a.btn,a.mini{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}

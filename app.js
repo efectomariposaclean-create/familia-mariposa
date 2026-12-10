@@ -1,4 +1,4 @@
-/* Familia Mariposa · pantallas · v3.5.2 */
+/* Familia Mariposa · pantallas · v3.6 */
 'use strict';
 
 const API = (window.FM_CONFIG || {}).API_URL;
@@ -540,10 +540,11 @@ function tabAva() {
   else h += '<div class="vacio">Cada domingo por la tarde Lumi os prepara un resumen de su semana: qué le ilusiona, cómo se ha sentido, qué le cuesta e ideas para vosotros.</div>';
   if (gustos.length) h += '<ul class="lista">' + gustos.slice(-12).reverse().map((m) => `<li><span>${esc(m.texto)}</span></li>`).join('') + '</ul>';
   h += '</div><div class="col">';
-  h += '<div class="sec-t">Fichas (últimas 2 semanas)</div>';
-  h += (x.fichas || []).length ? '<ul class="lista">' + x.fichas.map((f) => `<li><span><b>${esc(f.nombre)}</b> · ${f.veces} ${f.veces === 1 ? 'vez' : 'veces'}${f.fallos.length ? `<br><small class="nota">Le cuesta: ${esc(f.fallos.join(', '))}</small>` : ''}</span><b>${f.pct}%</b></li>`).join('') + '</ul>' : '<div class="vacio">Todavía no ha hecho fichas.</div>';
-
-  if (d.dibujos.length) h += '<div class="sec-t">Sus últimos dibujos</div><div class="dibujos">' + d.dibujos.map((y) => `<img src="${esc(y.url)}" alt="Dibujo de Ava del ${esc(y.fecha)}" loading="lazy">`).join('') + '</div>';
+  h += fichasAdultos(x);
+  if (d.dibujos.length) {
+    h += `<div class="sec-t">Sus dibujos${x.carpetaDibujos ? ` <a class="mini gris" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/${esc(x.carpetaDibujos)}">Ver todos</a>` : ''}</div><div class="dibujos">`;
+    h += d.dibujos.map((y, i) => `<button class="dibujo-btn" onclick="verDibujo(${i})"><img src="${esc(y.url)}" alt="Dibujo de Ava del ${esc(y.fecha)}" loading="lazy"><small>${esc(fechaCorta(y.fecha))}</small></button>`).join('') + '</div>';
+  }
 
   h += '<div class="sec-t">Cumpleaños y fechas <button class="mini gris" onclick="formCumple()">+ Añadir</button></div>';
   h += (x.cumples || []).length ? '<ul class="lista">' + x.cumples.map((c) => `<li><span>${esc(c.nombre)}${c.relacion ? ' · ' + esc(c.relacion) : ''}<br><small class="nota">${esc(fechaCumple(c.fecha))}</small></span><button class="mas" data-id="${c.id}" onclick="formCumple(this.dataset.id)" aria-label="Editar">⋯</button></li>`).join('') + '</ul>' : '<div class="vacio">Añade el cumple de Ava, el vuestro, los abuelos… Lumi le dirá cuánto falta y le recordará felicitar.</div>';
@@ -558,6 +559,7 @@ function tabAva() {
 
   h += `<div class="sec-t">Lumi</div>`;
   h += x.lumiActiva ? '<div class="aviso azul"><b>Lumi está despierta</b>Ava ya puede hablar con ella. Aquí abajo podéis leer lo que hablan.</div>' : '<div class="aviso oro"><b>Lumi todavía no puede chatear</b>Pega aquí la clave de IA para despertarla. Mientras tanto, Lumi saluda y anima con frases propias.</div>';
+  if (x.lumiActiva && x.lumiUso) { const u = x.lumiUso; h += `<p class="nota">🦋 <b>Conectada a Claude</b>${u.modelo ? ' (' + esc(u.modelo) + ')' : ''}. ${u.anterior ? 'Hoy todavía no ha hablado; última respuesta el ' + esc(fechaCorta(u.fecha)) + '.' : `Hoy: <b>${u.n}</b> respuestas · última a las ${esc(u.hora || '')} · ${(u.entrada || 0) + (u.salida || 0)} tokens.`} La consola de Claude tarda un rato en mostrar el consumo.</p>`; }
   if (x.lumiActiva && x.lumiError && x.lumiError.msg) h += `<div class="aviso rojo"><b>Lumi no ha podido contestar (${esc(String(x.lumiError.ts || '').slice(5, 16).replace('T', ' '))})</b>${esc(x.lumiError.msg)}</div>`;
   if (x.lumiActiva) h += `<button class="btn sec" onclick="probarLumi()">🦋 Probar Lumi ahora</button>`;
   h += `<div class="fila2"><input class="campo" id="clave-ia" type="password" placeholder="${x.lumiActiva ? 'Clave guardada (escribe para cambiarla)' : 'Clave sk-ant-…'}"><button class="btn" style="margin-top:8px" onclick="guardaClave()">Guardar clave</button></div>`;
@@ -1008,34 +1010,148 @@ function enviarLumi() {
 }
 function cerrarLumi() { pararVoz(); const p = document.querySelector('.lumichat'); if (p) p.remove(); render(); }
 
+/* ---------- fichas y dibujos en la vista de papá y mamá ---------- */
+function fechaCorta(f) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f || '')); return m ? `${+m[3]}/${+m[2]}` : String(f || ''); }
+function pregTexto(tipo, c) {
+  if (tipo === 'sumar') return c.replace(/(\d)([+-])(\d)/, '$1 $2 $3');
+  if (tipo === 'contar') return 'Contar ' + c;
+  if (tipo === 'letras') return 'Letra «' + c + '»';
+  if (tipo === 'silabas') return 'Sílaba «' + c + '»';
+  if (tipo === 'bd') return '«' + c + '» empieza por…';
+  if (tipo === 'leer') return 'Leer «' + c + '»';
+  if (tipo === 'mayor') { const m = /^([\d,]+)([<>])$/.exec(c); return m ? (m[2] === '<' ? 'El menor de ' : 'El mayor de ') + m[1].replace(/,/g, ', ') : c; }
+  if (tipo === 'siguiente') { const m = /^([das])(\d+)(?:x(\d+))?$/.exec(c); if (!m) return c; return m[1] === 'd' ? 'Después del ' + m[2] : m[1] === 'a' ? 'Antes del ' + m[2] : `Serie de ${m[3]} en ${m[3]} desde ${m[2]}`; }
+  return c;
+}
+function fichasAdultos(x) {
+  const niv = x.fichasNivel || {}, max = x.fichasMax || {}, res = {};
+  (x.fichas || []).forEach((f) => { res[f.tipo] = f; });
+  let h = '<div class="sec-t">Fichas de Ava</div>';
+  h += '<p class="nota">Se adaptan solas: si acierta casi todo dos veces seguidas en una ficha, sube de nivel; si le cuesta mucho dos veces, baja. Lo que falla vuelve a salir otros días hasta que lo acierta, y procuran no repetir preguntas. Podéis subir o bajar el nivel a mano.</p>';
+  h += '<div class="fichas-adulto">' + FICHAS.map((f) => {
+    const t = f[1], r = res[t], nv = niv[t] || 1, mx = max[t] || 1;
+    return `<div class="fa-card"><div class="fa-top"><b>${esc(f[2])}</b><span class="fa-nivel"><button class="mini gris" ${nv <= 1 ? 'disabled ' : ''}onclick="act('nivelFicha',{tipo:'${t}',nivel:${nv - 1}},'Nivel cambiado')">−</button> Nivel ${nv}/${mx} <button class="mini gris" ${nv >= mx ? 'disabled ' : ''}onclick="act('nivelFicha',{tipo:'${t}',nivel:${nv + 1}},'Nivel cambiado')">+</button></span></div>${r ? `<small class="nota">${r.veces} ${r.veces === 1 ? 'vez' : 'veces'} en 2 semanas · <b>${r.pct}%</b> a la primera</small>${r.fallos.length ? `<small class="fa-cuesta">Le cuesta: ${r.fallos.map((c) => esc(pregTexto(t, c))).join(' · ')}</small>` : ''}` : '<small class="nota">Todavía sin hacer</small>'}</div>`;
+  }).join('') + '</div>';
+  const ult = x.fichasUltimas || [];
+  if (ult.length) {
+    h += '<div class="sec-t">Últimas fichas, pregunta a pregunta</div>';
+    h += ult.map((u) => {
+      const det = String(u.detalle || '').split(';').filter(Boolean).map((e) => e.split('|'));
+      const malas = det.filter((c) => c[3] === '0').length;
+      const filas = det.length ? det.map((c) => `<li class="${c[3] === '1' ? 'ok' : 'ko'}"><span>${c[3] === '1' ? '✓' : '✗'} ${esc(pregTexto(u.tipo, c[0]))}</span><span>${c[3] === '1' ? esc(c[1]) : `dijo ${esc((c[2] || '').replace(/\//g, ', luego '))} · era <b>${esc(c[1])}</b>`}</span></li>`).join('') : `<li><span class="nota">${u.fallos ? 'Falló: ' + esc(u.fallos.split(',').map((c) => pregTexto(u.tipo, c)).join(' · ')) : 'Sin detalle (ficha de antes de la 3.6)'}</span></li>`;
+      return `<details class="fa-ses"><summary><span><b>${esc(u.nombre)}</b> · nivel ${u.nivel}<br><small class="nota">${esc(u.ts)} · ${Math.round(u.segundos / 60) || '<1'} min</small></span><span class="${malas ? 'fa-mal' : 'fa-bien'}">${u.aciertos}/${u.total}</span></summary><ul class="fa-preg">${filas}</ul></details>`;
+    }).join('');
+  }
+  return h;
+}
+function verDibujo(i) {
+  const y = S.d.dibujos[i]; if (!y) return;
+  modal(`<div class="dibujo-grande"><img src="${esc(y.grande || y.url)}" alt="Dibujo de Ava"><p class="nota">Dibujo del ${esc(fechaCorta(y.fecha))}${y.ts ? ' a las ' + esc(String(y.ts).slice(11, 16)) : ''}</p><div class="fila2">${i > 0 ? `<button class="btn sec" onclick="verDibujo(${i - 1})">‹ Anterior</button>` : '<span></span>'}${i < S.d.dibujos.length - 1 ? `<button class="btn sec" onclick="verDibujo(${i + 1})">Siguiente ›</button>` : '<span></span>'}</div><a class="btn" target="_blank" rel="noopener" href="${esc(y.ver || y.grande)}">Abrir en Drive (para guardar o compartir)</a><button class="btn sec" onclick="cerrarModal()">Cerrar</button></div>`);
+}
+
 /* ---------- fichas ---------- */
-const LETRAS = { a: 'a', e: 'e', i: 'i', o: 'o', u: 'u', m: 'eme', p: 'pe', l: 'ele', s: 'ese', t: 'te', n: 'ene', d: 'de', b: 'be' };
+const LETRAS = { a: 'a', e: 'e', i: 'i', o: 'o', u: 'u', m: 'eme', p: 'pe', l: 'ele', s: 'ese', t: 'te', n: 'ene', d: 'de', b: 'be', f: 'efe', r: 'erre', c: 'ce', g: 'ge', j: 'jota', ñ: 'eñe', v: 'uve', z: 'zeta', ch: 'che', ll: 'elle', y: 'i griega', h: 'hache', k: 'ka', q: 'cu', x: 'equis' };
+const LET_NIVEL = [null, ['a', 'e', 'i', 'o', 'u'], ['a', 'e', 'i', 'o', 'u', 'm', 'p', 'l', 's'], ['m', 'p', 'l', 's', 't', 'n', 'd', 'b', 'f', 'r'], ['t', 'n', 'd', 'b', 'f', 'r', 'c', 'g', 'j', 'ñ', 'v', 'z', 'ch', 'll']];
+const SIL_NIVEL = [null, ['m', 'p', 'l', 's'], ['t', 'n', 'd', 'b', 'f', 'r', 'm', 'p', 'l', 's'], ['l', 'm', 'n', 's', 'r'], ['pl', 'bl', 'pr', 'br', 'tr', 'cl', 'fl', 'gr', 'dr']];
 const PAL_BD = [['bota', '👢'], ['dedo', '☝️'], ['ballena', '🐳'], ['dado', '🎲'], ['burro', '🫏'], ['dulce', '🍬'], ['barco', '⛵'], ['diente', '🦷'], ['boca', '👄'], ['delfín', '🐬'], ['bebé', '👶'], ['dino', '🦖'], ['bici', '🚲'], ['ducha', '🚿']];
-const PAL_LEER = [['sol', '☀️'], ['mesa', '🪑'], ['pato', '🦆'], ['luna', '🌙'], ['oso', '🐻'], ['papá', '👨'], ['mamá', '👩'], ['tomate', '🍅'], ['lupa', '🔍'], ['seta', '🍄'], ['moto', '🏍️'], ['pelota', '⚽'], ['mono', '🐒'], ['pie', '🦶'], ['uva', '🍇'], ['ojo', '👁️'], ['lima', '🍋'], ['pala', '🏖️'], ['nube', '☁️'], ['sapo', '🐸']];
+const PAL_P = [['pato', '🦆'], ['pera', '🍐'], ['perro', '🐶'], ['pez', '🐟'], ['pino', '🌲'], ['piña', '🍍'], ['pan', '🍞'], ['pie', '🦶'], ['pala', '🏖️'], ['pelota', '⚽']];
+const PAL_BD3 = [['brazo', '💪'], ['dragón', '🐉'], ['blanco', '⚪'], ['bruja', '🧙'], ['pluma', '🪶'], ['prado', '🌾'], ['plato', '🍽️'], ['brillo', '✨'], ['bloque', '🧱'], ['droga', null]].filter((x) => x[1]);
+const PAL_LEER = [null,
+  [['sol', '☀️'], ['mesa', '🪑'], ['pato', '🦆'], ['luna', '🌙'], ['oso', '🐻'], ['papá', '👨'], ['mamá', '👩'], ['lupa', '🔍'], ['seta', '🍄'], ['moto', '🏍️'], ['mono', '🐒'], ['pie', '🦶'], ['uva', '🍇'], ['ojo', '👁️'], ['lima', '🍋'], ['pala', '🏖️'], ['nube', '☁️'], ['sapo', '🐸'], ['casa', '🏠'], ['vaca', '🐄']],
+  [['tomate', '🍅'], ['pelota', '⚽'], ['patata', '🥔'], ['camisa', '👕'], ['paloma', '🕊️'], ['conejo', '🐰'], ['pepino', '🥒'], ['zapato', '👞'], ['gusano', '🐛'], ['muñeca', '🪆'], ['banana', '🍌'], ['camello', '🐫'], ['caracol', '🐌'], ['tortuga', '🐢'], ['manzana', '🍎']],
+  [['plato', '🍽️'], ['fresa', '🍓'], ['tren', '🚆'], ['flor', '🌸'], ['globo', '🎈'], ['libro', '📖'], ['cabra', '🐐'], ['dragón', '🐉'], ['trigo', '🌾'], ['grillo', '🦗'], ['brazo', '💪'], ['bruja', '🧙'], ['blusa', '👚'], ['tigre', '🐯'], ['cocodrilo', '🐊']],
+  [['queso', '🧀'], ['cereza', '🍒'], ['girasol', '🌻'], ['cebra', '🦓'], ['guitarra', '🎸'], ['cine', '🎬'], ['gemelos', '👯'], ['mosquito', '🦟'], ['cigüeña', '🦩'], ['jirafa', '🦒'], ['guisantes', '🫛'], ['pingüino', '🐧'], ['cepillo', '🪥'], ['gigante', '🧌']]];
 const COSAS = ['🍎', '⭐', '🐞', '🎈', '🌸', '🐟', '🍓', '🦋'];
 const FICHAS = [
-  ['lengua', 'letras', 'Letras', 'Escucha y toca la letra'], ['lengua', 'silabas', 'Sílabas', 'Escucha y toca la sílaba'], ['lengua', 'bd', 'b o d', '¿Con b o con d?'], ['lengua', 'leer', 'Leer', 'Lee y toca el dibujo'],
-  ['mates', 'contar', 'Contar', '¿Cuántos hay?'], ['mates', 'sumar', 'Sumas', 'Suma y toca el número'], ['mates', 'mayor', 'Mayor', '¿Cuál es más grande?'], ['mates', 'siguiente', 'Qué número va', 'El número que va después']
+  ['lengua', 'letras', 'Letras', 'Escucha y toca la letra'], ['lengua', 'silabas', 'Sílabas', 'Escucha y toca la sílaba'], ['lengua', 'bd', 'b, d o p', '¿Con qué letra empieza?'], ['lengua', 'leer', 'Leer', 'Lee y toca el dibujo'],
+  ['mates', 'contar', 'Contar', '¿Cuántos hay?'], ['mates', 'sumar', 'Sumas y restas', 'Calcula y toca el número'], ['mates', 'mayor', 'Mayor y menor', '¿Cuál es más grande?'], ['mates', 'siguiente', 'Qué número va', 'Antes, después y series']
 ];
 const mezcla = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-function opcionesNum(ok, min, max) { const s = new Set([ok]); while (s.size < 3) s.add(Math.max(min, Math.min(max, ok + rnd(-3, 3)))); return mezcla([...s]); }
-function genPregunta(tipo) {
-  if (tipo === 'letras') { const ks = mezcla(Object.keys(LETRAS)).slice(0, 3), ok = ks[0]; return { voz: `¿Dónde está la letra ${LETRAS[ok]}?`, ver: '🔊', ops: mezcla(ks), ok, clave: ok }; }
-  if (tipo === 'silabas') { const c = al(['m', 'p', 'l', 's', 't']), vs = mezcla(['a', 'e', 'i', 'o', 'u']).slice(0, 3), ops = vs.map((v) => c + v), ok = ops[0]; return { voz: `¿Dónde pone ${ok}?`, ver: '🔊', ops: mezcla(ops), ok, clave: ok }; }
-  if (tipo === 'bd') { const [p, e] = al(PAL_BD); return { voz: `${p}. ¿Empieza por be o por de?`, ver: `<span class="emoji">${e}</span><span class="palabra">_${p.slice(1)}</span>`, ops: ['b', 'd'], ok: p[0], clave: p }; }
-  if (tipo === 'leer') { const sel = mezcla(PAL_LEER).slice(0, 3), ok = sel[0]; return { voz: 'Lee la palabra y toca su dibujo.', ver: `<span class="palabra grande">${ok[0]}</span>`, ops: mezcla(sel.map((x) => x[1])), ok: ok[1], clave: ok[0], ayuda: ok[0] }; }
-  if (tipo === 'contar') { const n = rnd(1, 10), e = al(COSAS); return { voz: '¿Cuántos hay? Cuenta despacito.', ver: `<span class="contar">${e.repeat(n)}</span>`, ops: opcionesNum(n, 1, 12), ok: n, clave: String(n) }; }
-  if (tipo === 'sumar') { const a = rnd(1, 5), b = rnd(1, 5); return { voz: `¿Cuánto es ${a} más ${b}?`, ver: `<span class="palabra">${a} + ${b} = ?</span><span class="puntos-s">${'●'.repeat(a)} <b>+</b> ${'●'.repeat(b)}</span>`, ops: opcionesNum(a + b, 1, 12), ok: a + b, clave: a + '+' + b }; }
-  if (tipo === 'mayor') { let a = rnd(1, 20), b = rnd(1, 20); while (b === a) b = rnd(1, 20); return { voz: '¿Cuál es el número más grande?', ver: '🔊', ops: [a, b], ok: Math.max(a, b), clave: a + 'vs' + b }; }
-  const n = rnd(1, 19); return { voz: `¿Qué número va después del ${n}?`, ver: `<span class="palabra">${n}, ?</span>`, ops: opcionesNum(n + 1, 1, 20), ok: n + 1, clave: String(n) };
+function opcionesNum(ok, min, max, n) { n = n || 3; const s = new Set([ok]); let t = 0; while (s.size < n && t++ < 60) s.add(Math.max(min, Math.min(max, ok + rnd(-3, 3)))); return mezcla([...s]); }
+function nOps(nv) { return nv >= 3 ? 4 : 3; }
+function nombreLetra(l) { return LETRAS[l] || l; }
+/* Cada pregunta tiene una "clave": sirve para no repetir, para repasar lo que falló y para que papá y mamá vean qué le cuesta */
+function genPregunta(tipo, nv, clave) {
+  nv = nv || 1;
+  if (tipo === 'letras') {
+    const pool = LET_NIVEL[nv] || LET_NIVEL[1], ok = clave || al(pool);
+    const otras = mezcla(pool.filter((x) => x !== ok)).slice(0, nOps(nv) - 1);
+    return { voz: `¿Dónde está la letra ${nombreLetra(ok)}?`, ver: '🔊', ops: mezcla([ok, ...otras]), ok, clave: ok };
+  }
+  if (tipo === 'silabas') {
+    let ok = clave;
+    if (!ok) { const c = al(SIL_NIVEL[nv] || SIL_NIVEL[1]), v = al(['a', 'e', 'i', 'o', 'u']); ok = nv === 3 ? v + c : c + v; }
+    const inv = nv === 3 || /^[aeiou]/.test(ok), base = inv ? ok.slice(1) : ok.slice(0, -1), voc = inv ? ok[0] : ok.slice(-1);
+    const otras = mezcla(['a', 'e', 'i', 'o', 'u'].filter((v) => v !== voc)).slice(0, nOps(nv) - 1).map((v) => inv ? v + base : base + v);
+    return { voz: `¿Dónde pone ${ok}?`, ver: '🔊', ops: mezcla([ok, ...otras]), ok, clave: ok };
+  }
+  if (tipo === 'bd') {
+    const lista = nv === 1 ? PAL_BD : nv === 2 ? PAL_BD.concat(PAL_P) : PAL_BD3.concat(PAL_BD);
+    const it = (clave && lista.find((x) => x[0] === clave)) || al(lista), p = it[0], ops = nv === 1 ? ['b', 'd'] : ['b', 'd', 'p'];
+    return { voz: `${p}. ¿Con qué letra empieza?`, ver: `<span class="emoji">${it[1]}</span><span class="palabra">_${p.slice(1)}</span>`, ops, ok: p[0], clave: p };
+  }
+  if (tipo === 'leer') {
+    const lista = PAL_LEER[nv] || PAL_LEER[1], ok = (clave && lista.find((x) => x[0] === clave)) || al(lista);
+    const sel = [ok, ...mezcla(lista.filter((x) => x !== ok)).slice(0, nOps(nv) - 1)];
+    return { voz: 'Lee la palabra y toca su dibujo.', ver: `<span class="palabra grande">${ok[0]}</span>`, ops: mezcla(sel.map((x) => x[1])), ok: ok[1], clave: ok[0], ayuda: ok[0] };
+  }
+  if (tipo === 'contar') {
+    const r = [null, [1, 5], [1, 10], [5, 15], [10, 20]][nv] || [1, 5], n = clave ? Number(clave) : rnd(r[0], r[1]), e = al(COSAS);
+    const filas = []; for (let i = 0; i < n; i += 5) filas.push(e.repeat(Math.min(5, n - i)));
+    return { voz: '¿Cuántos hay? Cuenta despacito.', ver: `<span class="contar">${filas.join('<br>')}</span>`, ops: opcionesNum(n, 1, 25, nOps(nv)), ok: n, clave: String(n) };
+  }
+  if (tipo === 'sumar') {
+    let a, b, op;
+    if (clave) { const m = /^(\d+)([+-])(\d+)$/.exec(clave); a = +m[1]; op = m[2]; b = +m[3]; }
+    else {
+      const resta = (nv === 3 || nv === 5) && Math.random() < 0.6, tope = nv <= 1 ? 5 : nv <= 3 ? 10 : 20;
+      if (resta) { a = rnd(2, tope); b = rnd(1, a - 1); op = '-'; } else { a = rnd(1, Math.max(1, tope - 1)); b = rnd(1, Math.max(1, tope - a)); op = '+'; if (nv === 4 && a < 5) a += 5; }
+    }
+    const res = op === '+' ? a + b : a - b, dots = a <= 10 && b <= 10 && nv <= 3;
+    return { voz: `¿Cuánto es ${a} ${op === '+' ? 'más' : 'menos'} ${b}?`, ver: `<span class="palabra">${a} ${op} ${b} = ?</span>${dots ? `<span class="puntos-s">${'●'.repeat(a)} <b>${op}</b> ${'●'.repeat(b)}</span>` : ''}`, ops: opcionesNum(res, 0, 30, nOps(nv)), ok: res, clave: a + op + b };
+  }
+  if (tipo === 'mayor') {
+    let nums, menor = false;
+    if (clave) { const m = /^([\d,]+)([<>])$/.exec(clave); nums = m[1].split(',').map(Number); menor = m[2] === '<'; }
+    else {
+      const tope = [null, 10, 20, 50, 99][nv] || 10, cuantos = nv >= 4 ? 3 : 2, s = new Set(); while (s.size < cuantos) s.add(rnd(1, tope));
+      nums = [...s]; menor = nv >= 3 && Math.random() < 0.4;
+    }
+    const ok = menor ? Math.min(...nums) : Math.max(...nums);
+    return { voz: menor ? '¿Cuál es el número más pequeño?' : '¿Cuál es el número más grande?', ver: '🔊', ops: mezcla(nums), ok, clave: nums.join(',') + (menor ? '<' : '>') };
+  }
+  /* siguiente: después (d), antes (a) o serie (s) */
+  let modo, n, paso = 1;
+  if (clave) { const m = /^([das])(\d+)(?:x(\d+))?$/.exec(clave); modo = m[1]; n = +m[2]; paso = +(m[3] || 1); }
+  else if (nv === 1) { modo = 'd'; n = rnd(1, 9); }
+  else if (nv === 2) { modo = 'd'; n = rnd(1, 19); }
+  else if (nv === 3) { modo = al(['a', 'd']); n = rnd(2, 20); }
+  else if (nv === 4) { modo = al(['a', 'd']); n = rnd(2, 50); }
+  else { modo = 's'; paso = al([2, 5, 10]); n = paso * rnd(1, 5); }
+  if (modo === 's') {
+    const serie = [n, n + paso, n + 2 * paso];
+    return { voz: `Mira la serie: ${serie.join(', ')}. ¿Qué número va después?`, ver: `<span class="palabra">${serie.join(', ')}, ?</span>`, ops: mezcla([...new Set([n + 3 * paso, n + 3 * paso + 1, n + 2 * paso + 1, n + 4 * paso])].slice(0, 4)), ok: n + 3 * paso, clave: 's' + n + 'x' + paso };
+  }
+  const ok = modo === 'a' ? n - 1 : n + 1;
+  return { voz: `¿Qué número va ${modo === 'a' ? 'antes' : 'después'} del ${n}?`, ver: `<span class="palabra">${modo === 'a' ? '?, ' + n : n + ', ?'}</span>`, ops: opcionesNum(ok, 0, 60, nOps(nv)), ok, clave: modo + n };
+}
+function recientes(tipo) { try { return JSON.parse(localStorage.getItem('fm_rec_' + tipo) || '[]'); } catch (e) { return []; } }
+function guardarRecientes(tipo, claves) { try { localStorage.setItem('fm_rec_' + tipo, JSON.stringify(recientes(tipo).concat(claves).slice(-30))); } catch (e) {} }
+/* Elige la siguiente pregunta: primero repasa lo que falló otros días, y nunca repite dentro de la misma ficha */
+function preguntaNueva(f) {
+  const usadas = f.claves;
+  while (f.repaso.length) { const c = f.repaso.shift(); if (usadas.indexOf(c) < 0) { try { const q = genPregunta(f.tipo, f.nivel, c); q.repaso = true; return q; } catch (e) {} } }
+  const rec = recientes(f.tipo); let q, t = 0;
+  do { q = genPregunta(f.tipo, f.nivel); t++; } while (t < 30 && (usadas.indexOf(q.clave) >= 0 || (t < 15 && rec.indexOf(q.clave) >= 0)));
+  return q;
 }
 function abrirFichas() {
   sonido('burbuja');
   const div = document.createElement('div'); div.className = 'pizarra fichas';
   let h = `<div class="barra-p"><b style="font-size:24px;flex:1">Mis fichas</b><button class="pbtn" onclick="cerrarFichas()">Salir</button></div><div class="fichas-menu">`;
   [['lengua', 'Lengua', '#E85D9A'], ['mates', 'Mates', '#4D8DF7']].forEach(([k, n, col]) => {
-    h += `<h3 style="color:${col}">${n}</h3><div class="fgrid">` + FICHAS.filter((f) => f[0] === k).map((f) => `<button class="ficha-btn" style="background:${col}" data-t="${f[1]}" onclick="empezarFicha(this.dataset.t)">${f[2]}<small>${f[3]}</small></button>`).join('') + '</div>';
+    h += `<h3 style="color:${col}">${n}</h3><div class="fgrid">` + FICHAS.filter((f) => f[0] === k).map((f) => `<button class="ficha-btn" style="background:${col}" data-t="${f[1]}" onclick="empezarFicha(this.dataset.t)">${f[2]}<small>${f[3]}</small><small class="nivel-f">${'★'.repeat((S.d.fichasNivel || {})[f[1]] || 1)}</small></button>`).join('') + '</div>';
   });
   h += `<p class="nota" style="text-align:center">Cada ficha terminada te da 1 estrella (hasta 3 al día). Hoy llevas ${S.d.fichasHoy || 0}.</p></div>`;
   div.innerHTML = h; document.body.appendChild(div);
@@ -1044,7 +1160,8 @@ function abrirFichas() {
 }
 function cerrarFichas() { clearInterval(S.fTimer); pararVoz(); const p = document.querySelector('.fichas'); if (p) p.remove(); render(); }
 function empezarFicha(tipo) {
-  S.f = { tipo, n: 0, total: 5, aciertos: 0, fallos: [], inicio: Date.now(), intento: 0 };
+  const nivel = (S.d.fichasNivel || {})[tipo] || 1, rep = ((S.d.fichasRepaso || {})[tipo] || []).slice(0, 2);
+  S.f = { tipo, nivel, n: 0, total: 5, aciertos: 0, fallos: [], detalle: [], claves: [], repaso: mezcla(rep), inicio: Date.now(), intento: 0, malas: [] };
   clearInterval(S.fTimer);
   S.fTimer = setInterval(pintarReloj, 1000);
   siguientePregunta();
@@ -1056,7 +1173,7 @@ function pintarReloj() {
   if (seg === max) { hablar('¡Llevas un buen rato concentrada, Ava! Si quieres, terminamos esta y descansamos.'); }
 }
 function siguientePregunta() {
-  const f = S.f; f.q = genPregunta(f.tipo); f.intento = 0;
+  const f = S.f; f.q = preguntaNueva(f); f.claves.push(f.q.clave); f.intento = 0; f.malas = [];
   const div = document.querySelector('.fichas'), q = f.q;
   div.innerHTML = `<div class="barra-p"><b style="font-size:20px;flex:1">${esc(FICHAS.find((x) => x[1] === f.tipo)[2])} · ${f.n + 1} de ${f.total}</b><button class="pbtn" onclick="hablar(S.f.q.voz)">🔊 Repetir</button><button class="pbtn" onclick="cerrarFichas()">Salir</button></div>
   <div class="reloj-caja"><div id="reloj" class="reloj"></div></div>
@@ -1071,11 +1188,12 @@ function responder(b) {
   const f = S.f, ok = String(b.dataset.v) === String(f.q.ok);
   if (ok) {
     if (f.intento === 0) f.aciertos++;
+    f.detalle.push([f.q.clave, f.q.ok, f.malas.join('/'), f.intento === 0 ? 1 : 0].map((x) => String(x).replace(/[|;]/g, ' ')).join('|'));
     b.classList.add('bien'); sonido('coin'); hablar(al(['¡Muy bien, Ava!', '¡Eso es!', '¡Genial!', '¡Correcto, campeona!', '¡Bravo!']));
     f.n++;
     setTimeout(() => { if (f.n >= f.total) terminarFicha(); else siguientePregunta(); }, 1100);
   } else {
-    f.intento++; if (f.intento === 1) f.fallos.push(f.q.clave);
+    f.intento++; f.malas.push(b.dataset.v); if (f.intento === 1) f.fallos.push(f.q.clave);
     b.classList.add('mal'); b.disabled = true; sonido('burbuja');
     hablar(al(['¡Casi, Ava! Prueba otra vez.', 'Uy, esa no. ¡Tú puedes!', 'Mira bien, Ava. Otra vez.']));
   }
@@ -1088,7 +1206,8 @@ function terminarFicha() {
   sonido('premio'); confeti(60);
   avaAhora('Fichas', `terminó ${FICHAS.find((x) => x[1] === f.tipo)[2]}: ${f.aciertos} de ${f.total}`);
   hablar(f.aciertos >= 4 ? '¡Fenomenal, Ava! Lo has hecho genial. ¡Te has ganado una estrella!' : '¡Muy bien, Ava! Cuanto más practiques, más fácil será. ¡Toma tu estrella!');
-  call('fichaHecha', { tipo: f.tipo, aciertos: f.aciertos, total: f.total, segundos: seg, fallos: f.fallos.join(',') }, (r) => { S.d = r; }, true);
+  guardarRecientes(f.tipo, f.claves);
+  call('fichaHecha', { tipo: f.tipo, aciertos: f.aciertos, total: f.total, segundos: seg, fallos: f.fallos.join(','), detalle: f.detalle.join(';') }, (r) => { S.d = r; }, true);
 }
 
 /* ---------- pizarra ---------- */

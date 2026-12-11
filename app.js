@@ -34,7 +34,7 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.25';
+const SERVIDOR_ESPERADO = '3.26';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -109,7 +109,7 @@ function call(action, p, cb, silencioso) {
     .catch((e) => { barra(false); delete S.envios[firma]; if ($('guardando')) $('guardando').className = ''; if (!silencioso) toast('Sin conexión. Inténtalo otra vez.'); });
 }
 function act(a, p, msg, efecto) { call(a, p, (r) => { S.d = r; render(); if (msg) toast(msg); if (efecto) efecto(); }); }
-function refrescar(silencioso) { if (S.comoAva || REC) return; call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
+function refrescar(silencioso) { if (S.comoAva || REC || LL.vivo) return; call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
 
 function modal(h) { S.modalGen = (S.modalGen || 0) + 1; $('modal').innerHTML = '<div class="mbox">' + h + '</div>'; $('modal').className = 'show'; }
 /* Se oculta al momento, pero el contenido se borra un instante después: así los botones "Guardar" que cierran y luego leen lo escrito siempre envían bien los datos */
@@ -1122,6 +1122,7 @@ function ajustesSistema() {
   if (x.lumiActiva && x.lumiError && x.lumiError.msg) h += `<div class="aviso rojo"><b>Lumi no ha podido contestar (${esc(String(x.lumiError.ts || '').slice(5, 16).replace('T', ' '))})</b>${esc(x.lumiError.msg)}</div>`;
   if (x.lumiActiva) h += `<button class="btn sec" onclick="probarLumi()">🦋 Probar Lumi ahora</button>`;
   h += `<div class="fila2"><input class="campo" id="clave-ia" type="password" placeholder="${x.lumiActiva ? 'Clave guardada (escribe para cambiarla)' : 'Clave sk-ant-…'}"><button class="btn" style="margin-top:8px" onclick="guardaClave()">Guardar clave</button></div>`;
+  h += `<p class="nota" style="margin-top:12px"><b>📹 Videollamadas con Ava</b> ${x.videoActivo ? '· conectadas ✓' : '· sin conectar'}</p><div class="fila2"><input class="campo" id="clave-video" type="password" placeholder="${x.videoActivo ? 'Clave guardada (escribe para cambiarla)' : 'Clave de Daily (API key)'}"><button class="btn" style="margin-top:8px" onclick="if($('clave-video').value.trim())act('claveVideo',{clave:$('clave-video').value},'Videollamadas conectadas ✓')">Guardar</button></div>`;
   h += `<p class="nota" style="margin-top:12px"><b>Voz natural de Lumi</b> ${x.vozNatural ? '· activada ✓' : '· ahora usa la voz del dispositivo'}</p><div class="fila2"><input class="campo" id="clave-voz" type="password" placeholder="${x.vozNatural ? 'Clave de voz guardada' : 'Clave de Google AIza…'}"><button class="btn" style="margin-top:8px" onclick="act('claveVoz',{clave:$('clave-voz').value},'Voz natural activada')">Guardar voz</button></div><button class="btn sec" onclick="S.d.vozNatural=${x.vozNatural ? 'true' : 'false'};hablar('¡Hola, Ava! Soy Lumi. ¿Qué te apetece hacer hoy?')">🔊 Probar la voz de Lumi</button>`;
   if (x.vozNatural && x.voces) h += `<details class="aj-j"><summary>Elegir otra voz para Lumi (ahora: ${esc(x.vozActual)})</summary><p class="nota">Escúchalas con ▶ y elige la que más os guste.</p><div class="voces">${x.voces.map((v) => `<div class="voz${v === x.vozActual ? ' on' : ''}"><span>${esc(v)}</span><button class="mini gris" onclick="probarVoz('${v}')">▶</button><button class="mini ${v === x.vozActual ? '' : 'gris'}" onclick="act('vozElegir',{voz:'${v}'},'Voz de Lumi cambiada')">${v === x.vozActual ? '✓' : 'Elegir'}</button></div>`).join('')}</div></details>`;
   const ha = x.horasAva || {};
@@ -3042,53 +3043,180 @@ function vigilarDirecto() {
 }
 
 
-/* ===================== 3.25 · WALKIE FAMILIAR (audios y videollamada) E INVITACIONES ===================== */
+/* ===================== 3.26 · WALKIE FAMILIAR (audios rápidos) Y LLAMADAS DENTRO DE LA APP ===================== */
 let REC = null;
+const WKA = {}, LL = {};
+const yoId = () => (S.d && S.d.modo === 'ava' ? 'ava' : S.d && S.d.yo ? S.d.yo.id : S.user);
+const nomW = (id) => (id === 'enrique' ? 'Papá' : id === 'maria' ? 'Mamá' : id === 'ava' ? 'Ava' : id === 'familia' ? 'Todos' : id);
+function rapido(action, p, cb, err) {
+  if (!API || API === 'PENDIENTE' || S.comoAva) return;
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo(action, p) }).then((r) => r.json()).then((r) => { if (r && r.error) { if (err) err(r.error); else toast(r.error); return; } if (cb) cb(r); }).catch(() => { if (err) err('Sin conexión'); });
+}
+function renderSuave() { const a = document.activeElement; if (REC || LL.vivo || $('modal').classList.contains('show') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || document.querySelector('.pizarra')) return; render(); }
 async function grabar(btn, para) {
   if (REC) { REC.stop(); return; }
-  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Este móvil no deja grabar audio desde la app'); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Este aparato no deja grabar audio desde la app'); return; }
   try {
-    const st = await navigator.mediaDevices.getUserMedia({ audio: true }), tipo = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
-    const mr = new MediaRecorder(st, tipo ? { mimeType: tipo } : undefined), trozos = [], t0 = Date.now();
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }), tipo = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    const op = { audioBitsPerSecond: 20000 }; if (tipo) op.mimeType = tipo;
+    const mr = new MediaRecorder(st, op), trozos = [], t0 = Date.now();
     mr.ondataavailable = (e) => { if (e.data && e.data.size) trozos.push(e.data); };
     mr.onstop = () => {
       st.getTracks().forEach((t) => t.stop()); clearTimeout(mr._t); REC = null;
-      const dur = Math.round((Date.now() - t0) / 1000); if (dur < 1) { toast('Muy cortito. Mantén un poco más'); render(); return; }
-      const fr = new FileReader(); fr.onload = () => act('walkieEnviar', { para, data: fr.result, dur }, S.d.modo === 'ava' ? '¡Enviado! 📻' : '📻 Audio enviado'); fr.readAsDataURL(new Blob(trozos, { type: mr.mimeType || 'audio/webm' }));
+      const dur = Math.round((Date.now() - t0) / 1000); if (dur < 1) { toast('Muy cortito. Habla un poquito más'); render(); return; }
+      const blob = new Blob(trozos, { type: mr.mimeType || 'audio/webm' }), fr = new FileReader();
+      fr.onload = () => enviarW({ para, data: fr.result, dur }, { tipo: 'audio', dur });
+      fr.readAsDataURL(blob);
     };
     mr.start(); REC = mr; mr._t = setTimeout(() => { if (REC) REC.stop(); }, 60000);
-    btn.classList.add('grabando'); btn.innerHTML = '⏹ Toca para enviar'; if (S.d.modo === 'ava') sonido('pop');
+    btn.classList.add('grabando'); btn.innerHTML = S.d.modo === 'ava' ? '⏹' : '⏹ Toca para enviar'; if (navigator.vibrate) navigator.vibrate(60);
   } catch (e) { toast('No puedo usar el micrófono. Dale permiso en el navegador.'); }
 }
-function oirW(id) { toast('▶️ Cargando audio…'); call('walkieOir', { id }, (r) => { if (r && r.data) { const au = new Audio(r.data); au.play().catch(() => toast('Toca otra vez para escucharlo')); } }, true); }
-const nomW = (id) => (id === 'enrique' ? 'Papá' : id === 'maria' ? 'Mamá' : id === 'ava' ? 'Ava' : id === 'familia' ? 'Todos' : id);
-function burbujaW(w, yo) { return `<div class="wk ${w.de === yo ? 'mio' : ''}"><small>${esc(nomW(w.de))} → ${esc(nomW(w.para))} · ${esc(String(w.ts).slice(11, 16))}</small>${w.tipo === 'audio' ? `<button class="wk-play" onclick="oirW('${w.id}')">▶️ Audio · ${w.dur || 1} s${w.de !== yo && !w.escuchado ? ' · nuevo' : ''}</button>` : `<span>${esc(w.texto)}</span>`}${w.de === yo && w.escuchado ? '<small>✓✓ escuchado</small>' : ''}</div>`; }
-function panelWalkie(d) {
-  const l = (d.walkie || []).slice(-8), ll = d.llamada;
-  let h = `<div class="sec-t">📻 Walkie con Ava</div><div class="panel-j">`;
-  if (ll && ll.tipo === 'peticion' && ll.de === 'ava') h += `<div class="aviso rojo" style="margin:0 0 8px"><b>📞 Ava quiere hablar contigo</b>Pulsa «Videollamada» y le saldrá para contestar.</div>`;
-  h += `<div class="wk-lista">${l.map((w) => burbujaW(w, d.yo.id)).join('') || '<p class="nota" style="margin:0">Mandaos audios sin WhatsApp: Ava tiene el botón en su tablet.</p>'}</div>`;
-  h += `<div class="fila-b"><button class="btn wk-rec" onclick="grabar(this,'ava')">🎤 Mandar audio a Ava</button><button class="btn sec" onclick="videollamada()">📹 Videollamada</button></div><div class="fila2"><input class="campo" id="wk-t" placeholder="O escríbele (Lumi se lo lee)"><button class="btn" onclick="if($('wk-t').value.trim())act('walkieEnviar',{para:'ava',texto:$('wk-t').value},'Enviado')">Enviar</button></div>`;
-  return h + '<p class="nota" style="margin:6px 0 0">🔒 Va por vuestra propia app: Ava no puede escribir ni llamar a nadie más.</p></div>';
+function enviarW(p, prov) {
+  const tmp = Object.assign({ id: 'tmp' + Date.now(), ts: new Date().toTimeString().slice(0, 5), de: yoId(), para: p.para, texto: p.texto || '', enviando: true }, prov);
+  S.d.walkie = (S.d.walkie || []).concat([tmp]); if (p.data) WKA[tmp.id] = p.data; render();
+  if (S.d.modo === 'ava') { sonido('pop'); toast('¡Enviado! 📻'); }
+  rapido('wkEnviar', p, (r) => { S.d.walkie = r.walkie; S.wkN = r.wk; if (p.data) { const ult = r.walkie.filter((w) => w.de === yoId() && w.tipo === 'audio').slice(-1)[0]; if (ult) WKA[ult.id] = p.data; } renderSuave(); },
+    (e) => { S.d.walkie = S.d.walkie.filter((w) => w.id !== tmp.id); render(); toast('No se ha podido enviar: ' + e); });
 }
-function avisoLlamada(d) { const ll = d.llamada; if (!ll || ll.tipo !== 'peticion' || ll.de !== 'ava') return ''; return `<div class="aviso rojo"><b>📞 Ava quiere hablar contigo</b><button class="mini" style="margin-top:6px" onclick="videollamada()">📹 Llamar a Ava</button></div>`; }
-function videollamada() {
-  call('llamar', { para: 'ava' }, (r) => { S.d = r; render(); modal(`<h3>📹 Videollamada con Ava</h3><p class="nota">A Ava le sale un botón grande para contestar. La primera vez, la página de la llamada te puede pedir entrar con tu cuenta de Google para abrir la sala.</p><a class="btn" href="${esc(r.salaUrl)}" target="_blank" rel="noopener">Entrar en la llamada</a><button class="btn sec" onclick="cerrarModal();act('colgar',{},'Llamada terminada')">Terminar</button>`); });
+function oirW(id) {
+  const tocar = (d) => { const au = new Audio(d); au.play().catch(() => toast('Toca otra vez para escucharlo')); };
+  if (WKA[id]) { tocar(WKA[id]); const w = (S.d.walkie || []).find((x) => x.id === id); if (w && w.de !== yoId() && !w.escuchado) { w.escuchado = true; rapido('walkieOir', { id, marcar: true }, () => {}, () => {}); } return; }
+  toast('▶️ Cargando…'); rapido('walkieOir', { id }, (r) => { if (r.data) { WKA[id] = r.data; tocar(r.data); } });
+}
+function precargar(lista) { (lista || []).filter((w) => w.tipo === 'audio' && w.de !== yoId() && !WKA[w.id]).slice(-3).forEach((w) => rapido('walkieOir', { id: w.id, pre: true }, (r) => { if (r.data) WKA[w.id] = r.data; }, () => {})); }
+function burbujaW(w, yo) {
+  let c;
+  if (w.tipo === 'audio') c = `<button class="wk-play" onclick="oirW('${w.id}')">▶️ Audio · ${w.dur || 1} s${w.de !== yo && !w.escuchado ? ' · nuevo' : ''}</button>`;
+  else if (w.tipo === 'llamada') c = `<span>📞 ${w.de === yo ? 'Llamada sin contestar' : 'Llamada perdida'}</span>`;
+  else c = `<span>${esc(w.texto)}</span>`;
+  return `<div class="wk ${w.de === yo ? 'mio' : ''}"><small>${esc(nomW(w.de))} → ${esc(nomW(w.para))} · ${esc(String(w.ts).slice(-5))}</small>${c}${w.enviando ? '<small>⏳ enviando…</small>' : w.de === yo && w.escuchado ? '<small>✓✓ escuchado</small>' : ''}</div>`;
+}
+function panelWalkie(d) {
+  const l = (d.walkie || []).slice(-8);
+  let h = `<div class="sec-t">📻 Walkie con Ava</div><div class="panel-j"><div class="wk-lista">${l.map((w) => burbujaW(w, d.yo.id)).join('') || '<p class="nota" style="margin:0">Mandaos audios sin WhatsApp: Ava tiene el botón en su tablet.</p>'}</div>`;
+  h += `<div class="fila-b"><button class="btn wk-rec" onclick="grabar(this,'ava')">🎤 Mandar audio a Ava</button><button class="btn verde-b" onclick="iniciarLlamada('ava')">📹 Llamar a Ava</button></div><div class="fila2"><input class="campo" id="wk-t" placeholder="O escríbele (Lumi se lo lee)"><button class="btn" onclick="const t=$('wk-t').value.trim();if(t)enviarW({para:'ava',texto:t},{tipo:'texto'})">Enviar</button></div>`;
+  return h + '<p class="nota" style="margin:6px 0 0">🔒 Va por vuestra propia app: Ava no puede hablar ni llamar a nadie más.</p></div>';
+}
+function avisoLlamada(d) {
+  const yo = d.yo && d.yo.id, u = (d.walkie || []).filter((w) => w.de === 'ava' && w.para === yo).slice(-1)[0];
+  if (!u || u.tipo !== 'llamada' || String(u.ts).slice(0, 10) !== new Date().toISOString().slice(0, 10)) return '';
+  return `<div class="aviso rojo"><b>📞 Ava te ha llamado (${esc(String(u.ts).slice(-5))})</b><button class="mini" style="margin-top:6px" onclick="iniciarLlamada('ava')">📹 Devolver la llamada</button></div>`;
 }
 function walkieAva(d) {
-  const ll = d.llamada, nuevos = (d.walkie || []).filter((w) => w.de !== 'ava' && !w.escuchado && w.tipo === 'audio');
-  let h = '';
-  if (ll && ll.tipo === 'llamada') h += `<a class="llamada-ava" href="${esc(ll.url)}" target="_blank" rel="noopener" onclick="sonido('pop')">📹 ¡${esc(ll.deNombre)} te está llamando!<span>Toca para contestar</span></a>`;
-  h += `<div class="panel"><h3>📻 Hablar con papá y mamá</h3><div class="contactos">`;
+  let h = `<div class="panel"><h3>📻 Hablar con papá y mamá</h3><div class="contactos">`;
   (d.contactos || []).forEach((c) => {
-    const nom = c.id === 'enrique' ? 'Papá' : c.id === 'maria' ? 'Mamá' : c.nombre;
-    h += `<div class="contacto">${avatar(c, 56)}<b>${esc(nom)}</b><div class="cbots"><button class="cbot wk-rec" onclick="grabar(this,'${c.id}')" aria-label="Mandar audio a ${esc(nom)}">🎤</button><button class="cbot" onclick="act('llamar',{para:'${c.id}'},'¡Le hemos avisado! Te llamará enseguida 📞')" aria-label="Pedir llamada a ${esc(nom)}">📞</button></div></div>`;
+    const nom = nomW(c.id) === c.id ? c.nombre : nomW(c.id);
+    h += `<div class="contacto">${avatar(c, 56)}<b>${esc(nom)}</b><div class="cbots"><button class="cbot wk-rec" onclick="grabar(this,'${c.id}')" aria-label="Mandar audio a ${esc(nom)}">🎤</button><button class="cbot cverde" onclick="iniciarLlamada('${c.id}')" aria-label="Llamar a ${esc(nom)}">📞</button></div></div>`;
   });
-  h += '</div>';
-  const ult = (d.walkie || []).filter((w) => w.de !== 'ava').slice(-3).reverse();
+  h += '</div><p class="nota" style="margin:6px 0 0">🎤 Toca, habla y vuelve a tocar para enviar · 📞 llamar</p>';
+  const ult = (d.walkie || []).filter((w) => w.de !== 'ava' && w.tipo !== 'llamada').slice(-3).reverse();
   if (ult.length) h += `<div class="wk-ava">${ult.map((w) => w.tipo === 'audio' ? `<button class="wk-play grande${w.escuchado ? '' : ' nuevo'}" onclick="oirW('${w.id}')">▶️ Audio de ${esc(nomW(w.de))}${w.escuchado ? '' : ' ✨'}</button>` : `<button class="wk-play grande" data-t="${esc(w.texto)}" onclick="hablar(this.dataset.t)">💬 ${esc(nomW(w.de))}: ${esc(w.texto)}</button>`).join('')}</div>`;
-  if (nuevos.length && !S.wkAvisado) { S.wkAvisado = true; setTimeout(() => { try { hablar('¡Tienes un audio nuevo de ' + nomW(nuevos[nuevos.length - 1].de).toLowerCase() + '!'); } catch (e) {} }, 1200); }
+  const perd = (d.walkie || []).filter((w) => w.para === 'ava' && w.tipo === 'llamada').slice(-1)[0];
+  if (perd && (d.walkie || []).slice(-1)[0] === perd) h += `<button class="wk-play grande" style="background:#E0442B;margin-top:8px" onclick="iniciarLlamada('${perd.de}')">📞 ${esc(nomW(perd.de))} te ha llamado · Llamar</button>`;
   return h + '</div>';
+}
+/* --- Pulso: cada 3 s mira si hay llamada o audios nuevos (muy ligero) --- */
+let PULSO = false;
+function pulso() {
+  if (PULSO || !S.d || !S.token || S.comoAva || document.hidden || (S.d.modo !== 'adulto' && S.d.modo !== 'ava')) return;
+  if (S.wkN === undefined) S.wkN = S.d.wk;
+  PULSO = true;
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo('pulso', {}) }).then((r) => r.json()).then((r) => {
+    if (!r || r.error) return;
+    manejarLlamada(r.ll);
+    if (r.wk !== undefined && r.wk !== S.wkN) { S.wkN = r.wk; cargarWalkie(); }
+  }).catch(() => {}).finally(() => { PULSO = false; });
+}
+setInterval(pulso, 3000);
+function cargarWalkie() {
+  rapido('walkie', {}, (r) => {
+    const antes = {}; (S.d.walkie || []).forEach((w) => { antes[w.id] = 1; });
+    const yo = yoId(), nuevos = r.walkie.filter((w) => !antes[w.id] && w.de !== yo);
+    S.d.walkie = r.walkie; S.wkN = r.wk; precargar(r.walkie);
+    if (nuevos.length) {
+      const n = nuevos[nuevos.length - 1];
+      if (S.d.modo === 'ava') { sonido('ok'); setTimeout(() => hablar(n.tipo === 'audio' ? '¡Tienes un audio nuevo de ' + nomW(n.de).toLowerCase() + '!' : n.tipo === 'texto' ? nomW(n.de) + ' dice: ' + n.texto : ''), 500); }
+      else { sonido('pop'); toast('📻 ' + nomW(n.de) + (n.tipo === 'audio' ? ' te ha mandado un audio' : n.tipo === 'llamada' ? ': llamada perdida' : ': ' + n.texto)); }
+    }
+    renderSuave();
+  }, () => {});
+}
+/* --- Llamadas tipo teléfono: pantalla completa encima de la app, sin salir de ella --- */
+let TIMBRE = null;
+function timbre(tipo) {
+  clearInterval(TIMBRE); TIMBRE = null; if (navigator.vibrate) navigator.vibrate(0);
+  if (tipo === 'entrante') { const t = () => { tono(880, .3, 0, 'sine', .3); tono(698, .3, .35, 'sine', .3); tono(880, .3, .9, 'sine', .3); tono(698, .3, 1.25, 'sine', .3); if (navigator.vibrate) navigator.vibrate([500, 300, 500]); }; t(); TIMBRE = setInterval(t, 3000); }
+  if (tipo === 'saliente') { const t = () => tono(425, 1.2, 0, 'sine', .12); t(); TIMBRE = setInterval(t, 4000); }
+}
+function capaLlamada() { let c = $('llamada'); if (!c) { c = document.createElement('div'); c.id = 'llamada'; document.body.appendChild(c); } return c; }
+function caraLlamada(id) { const u = (S.d.contactos || []).concat(S.d.usuarios || []).find((x) => x.id === id) || { id, nombre: nomW(id) }; return avatar(u, 120); }
+function pantallaLlamada(txt, sub, botones, id) {
+  const c = capaLlamada(); c.className = 'll-capa';
+  c.innerHTML = `<div class="ll-tarj"><div class="ll-cara">${caraLlamada(id)}</div><h2>${esc(txt)}</h2><p>${esc(sub || '')}</p><div class="ll-bots">${botones || ''}</div></div>`;
+}
+const BOT_COLGAR = '<button class="ll-b rojo" onclick="colgarYo()" aria-label="Colgar">📞</button>';
+function nombreVer(id) { return S.d.modo === 'ava' ? nomW(id) : id === 'ava' ? 'Ava' : nomW(id); }
+function iniciarLlamada(para) {
+  if (LL.vivo) return;
+  if (!S.d.videoActivo) { if (S.d.modo === 'ava') toast('Las llamadas aún no están listas. Díselo a papá o mamá.'); else modal('<h3>📹 Falta conectar las videollamadas</h3><p class="nota">Es un momento: Ajustes › 📹 Videollamadas con Ava › pega la clave de Daily y Guardar.</p><button class="btn" onclick="cerrarModal()">Entendido</button>'); return; }
+  Object.keys(LL).forEach((k) => delete LL[k]); LL.vivo = true; LL.estado = 'saliente'; LL.con = para;
+  pantallaLlamada('Llamando a ' + nombreVer(para) + '…', 'Esperando a que conteste', BOT_COLGAR, para); timbre('saliente');
+  rapido('llamar', { para }, (r) => { if (!LL.vivo) { rapido('colgar', { id: r.llamada.id }, null, () => {}); return; } LL.id = r.llamada.id; unirse(r.llamada.url, r.token); },
+    (e) => { finLlamadaUI('No se ha podido llamar', e); });
+}
+function manejarLlamada(ll) {
+  if (!ll) return;
+  const yo = yoId();
+  if (ll.estado === 'sonando' && ll.para === yo && !LL.vivo && LL.ultima !== ll.id) {
+    Object.keys(LL).forEach((k) => delete LL[k]); LL.vivo = true; LL.id = ll.id; LL.estado = 'entrante'; LL.con = ll.de;
+    pantallaLlamada(nombreVer(ll.de) + (S.d.modo === 'ava' ? ' te está llamando' : ' te está llamando'), '📹 Videollamada', `<button class="ll-b rojo" onclick="colgarYo()" aria-label="No contestar">📞</button><button class="ll-b verde" onclick="contestar()" aria-label="Contestar">📞</button>`, ll.de);
+    timbre('entrante'); if (S.d.modo === 'ava') setTimeout(() => { if (LL.estado === 'entrante') hablar(nomW(ll.de) + ' te está llamando'); }, 400);
+    return;
+  }
+  if (!LL.vivo || LL.id !== ll.id) return;
+  if (ll.estado === 'curso' && LL.estado === 'saliente') conectado();
+  if (['fin', 'rechazada', 'cancelada', 'perdida'].indexOf(ll.estado) >= 0) {
+    const otro = nombreVer(LL.con);
+    finLlamadaUI({ fin: 'Llamada terminada', rechazada: otro + ' no puede ahora', cancelada: 'Llamada perdida', perdida: LL.estado === 'saliente' ? otro + ' no contesta' : 'Llamada perdida' }[ll.estado], '');
+  }
+}
+function contestar() {
+  timbre(); LL.estado = 'conectando';
+  pantallaLlamada('Conectando…', nombreVer(LL.con), BOT_COLGAR, LL.con);
+  rapido('contestar', { id: LL.id }, (r) => unirse(r.llamada.url, r.token), (e) => finLlamadaUI('Llamada perdida', e));
+}
+function cargarDaily() {
+  if (window.DailyIframe) return Promise.resolve();
+  return new Promise((ok, mal) => { const src = ['https://unpkg.com/@daily-co/daily-js', 'https://cdn.jsdelivr.net/npm/@daily-co/daily-js/dist/daily-iframe.js']; let i = 0; const prueba = () => { const sc = document.createElement('script'); sc.src = src[i]; sc.crossOrigin = 'anonymous'; sc.onload = () => (window.DailyIframe ? ok() : mal()); sc.onerror = () => { i++; if (i < src.length) prueba(); else mal(); }; document.head.appendChild(sc); }; prueba(); });
+}
+function unirse(url, token) {
+  cargarDaily().then(() => {
+    if (!LL.vivo) return;
+    let v = $('ll-video'); if (!v) { v = document.createElement('div'); v.id = 'll-video'; document.body.appendChild(v); }
+    v.innerHTML = '<button class="ll-b rojo ll-colgar" onclick="colgarYo()" aria-label="Colgar">📞</button>';
+    const f = window.DailyIframe.createFrame(v, { iframeStyle: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: '0' }, showLeaveButton: false, showFullscreenButton: false, lang: 'es' });
+    LL.frame = f;
+    f.on('joined-meeting', () => { if (Object.keys(f.participants()).length > 1) conectado(); });
+    f.on('participant-joined', () => conectado());
+    f.on('participant-left', () => { setTimeout(() => { if (LL.frame === f && Object.keys(f.participants()).length <= 1 && LL.estado === 'curso') colgarYo(); }, 800); });
+    f.on('left-meeting', () => { if (LL.frame === f) colgarYo(); });
+    f.on('error', () => finLlamadaUI('Se ha cortado la llamada', ''));
+    f.join({ url, token }).catch(() => finLlamadaUI('No se ha podido conectar', 'Revisa el permiso de cámara y micrófono'));
+  }).catch(() => finLlamadaUI('No se ha podido abrir la llamada', 'Sin conexión'));
+}
+function conectado() { if (!LL.vivo || LL.estado === 'curso') return; timbre(); LL.estado = 'curso'; const c = $('llamada'); if (c) c.className = 'll-capa oculta'; }
+function colgarYo() {
+  if (!LL.vivo) return;
+  const id = LL.id, era = LL.estado; if (id) rapido('colgar', { id }, null, () => {});
+  finLlamadaUI(era === 'entrante' ? 'Llamada rechazada' : era === 'saliente' ? 'Llamada cancelada' : 'Llamada terminada', '');
+}
+function finLlamadaUI(txt, sub) {
+  timbre(); const f = LL.frame; LL.frame = null; LL.vivo = false; LL.ultima = LL.id; LL.estado = 'fin';
+  if (f) { try { f.leave().catch(() => {}).finally(() => { try { f.destroy(); } catch (e) {} }); } catch (e) { try { f.destroy(); } catch (e2) {} } }
+  const v = $('ll-video'); if (v) v.remove();
+  pantallaLlamada(txt, sub, '', LL.con); sonido('pop');
+  setTimeout(() => { const c = $('llamada'); if (c && !LL.vivo) c.remove(); cargarWalkie(); }, 2000);
 }
 function invitar(id) {
   cerrarModal();

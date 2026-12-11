@@ -37,26 +37,50 @@ function guardarSesion() { try { localStorage.setItem('fm_user', S.user); localS
 function leerSesion() { try { S.user = localStorage.getItem('fm_user'); S.pin = localStorage.getItem('fm_pin') || ''; } catch (e) {} }
 function salir() { try { localStorage.removeItem('fm_user'); localStorage.removeItem('fm_pin'); } catch (e) {} S.user = null; S.pin = ''; S.d = null; cerrarModal(); pantallaQuien(); }
 
+/* Mientras escribes en una casilla, la app no se refresca sola (antes se borraba lo que escribías) */
+let ULT_TECLA = 0;
+document.addEventListener('input', () => { ULT_TECLA = Date.now(); }, true);
+document.addEventListener('focusin', (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) ULT_TECLA = Date.now(); }, true);
+document.addEventListener('focusout', () => { setTimeout(() => { if (S.renderPend && !editando()) { S.renderPend = false; if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) render(); } }, 9000); }, true);
+function editando() {
+  const a = document.activeElement;
+  return (a && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !/button|checkbox|radio|file/.test(a.type)))) || Date.now() - ULT_TECLA < 8000;
+}
+/* Aviso de guardado: "Guardando…" y luego "✓ Guardado" */
+function pildora(t, ok) {
+  let e = $('guardando'); if (!e) { e = document.createElement('div'); e.id = 'guardando'; document.body.appendChild(e); }
+  e.textContent = t; e.className = 'show' + (ok ? ' ok' : ''); clearTimeout(e._t);
+  if (ok) e._t = setTimeout(() => { e.className = ''; }, 1600);
+}
+const SIN_PILDORA = ['estado', 'usuarios', 'cal', 'voz', 'ahora', 'leerExtracto', 'asesor', 'lumi', 'avisosLeidos', 'novedadesVistas', 'probarIA', 'dinMes'];
+S.envios = {};
 function call(action, p, cb, silencioso) {
+  const firma = action + JSON.stringify(p || {});
+  if (!silencioso && SIN_PILDORA.indexOf(action) < 0) {
+    if (S.envios[firma] && Date.now() - S.envios[firma] < 2500) return; /* doble toque: no se envía dos veces */
+    S.envios[firma] = Date.now(); pildora('Guardando…');
+  }
   if (!API || API === 'PENDIENTE') { $('app').innerHTML = '<div class="logo">' + logoSvg(120) + tituloLogo() + '<p class="nota">Falta conectar el servidor.</p></div>'; return; }
   if (!silencioso) barra(true);
   fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, user: S.user, pin: S.pin, p: p || {} }) })
     .then((r) => r.json())
     .then((r) => {
-      barra(false);
+      barra(false); delete S.envios[firma];
       if (r && r.error) {
+        if ($('guardando')) $('guardando').className = '';
         const lento = /servicio|service|timed out|tiempo|spreadsheet|hojas de c|internal|interno|bloqueo|lock/i.test(r.error);
         toast(lento ? 'Google ha tardado un poco. Comprobando que se ha guardado…' : r.error);
         if (r.badPin) { salir(); return; }
         if (action !== 'estado' && action !== 'usuarios' && action !== 'cal') refrescar(true);
         return;
       }
+      if (!silencioso && SIN_PILDORA.indexOf(action) < 0) pildora('✓ Guardado', true);
       if (cb) cb(r);
     })
-    .catch((e) => { barra(false); if (!silencioso) toast('Sin conexión. Inténtalo otra vez.'); });
+    .catch((e) => { barra(false); delete S.envios[firma]; if ($('guardando')) $('guardando').className = ''; if (!silencioso) toast('Sin conexión. Inténtalo otra vez.'); });
 }
 function act(a, p, msg, efecto) { call(a, p, (r) => { S.d = r; render(); if (msg) toast(msg); if (efecto) efecto(); }); }
-function refrescar(silencioso) { call('estado', {}, (r) => { S.d = r; if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) render(); }, silencioso); }
+function refrescar(silencioso) { call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
 
 function modal(h) { $('modal').innerHTML = '<div class="mbox">' + h + '</div>'; $('modal').className = 'show'; }
 function cerrarModal() { $('modal').className = ''; $('modal').innerHTML = ''; S.pend = null; }
@@ -213,7 +237,13 @@ function teclaPin(k) {
   pantallaPin();
   if (S.buf.length === 4) { S.user = S.elegido; S.pin = S.buf; call('estado', {}, (r) => { guardarSesion(); S.d = r; render(); }); }
 }
-function render() { if (!S.d) return; if (S.d.modo === 'ava') renderAva(); else if (S.d.modo === 'apoyo') renderApoyo(); else renderAdulto(); }
+function render() {
+  if (!S.d) return;
+  /* Las secciones desplegables que tenías abiertas siguen abiertas */
+  const abiertos = [...document.querySelectorAll('#app details[open] > summary')].map((x) => x.textContent);
+  if (S.d.modo === 'ava') renderAva(); else if (S.d.modo === 'apoyo') renderApoyo(); else renderAdulto();
+  if (abiertos.length) document.querySelectorAll('#app details > summary').forEach((sm) => { if (abiertos.indexOf(sm.textContent) >= 0) sm.parentNode.open = true; });
+}
 
 /* ================= ADULTOS ================= */
 const TABS = [['hoy', 'Hoy', 'M4 12l5 5L20 6'], ['cal', 'Calendario', 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4'], ['cartas', 'Cartas', 'M4 6h11v14H4zM9 3h11v14'], ['ava', 'Ava', 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z'], ['dinero', 'Dinero', 'M3 7h18v12H3zM3 11h18M16 15h2'], ['nos', 'Nosotros', 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z']];
@@ -254,7 +284,7 @@ function filaMia(t, marcaAhora) {
   let h = `<div class="tarea${hecho ? ' ok' : ''}${espera ? ' espera' : ''}${marcaAhora ? ' ahora' : ''}${sem ? ' t-' + sem : ''}">`;
   const puede = (['pendiente', 'hecha'].includes(t.estado) && t.hechoPor !== 'juntos') || (espera && t.hechoPor === S.d.yo.id);
   h += `<button class="check" ${puede ? '' : 'disabled '}data-id="${t.id}" onclick="marcar(this.dataset.id)" aria-label="Marcar hecha">${hecho ? '✓' : espera ? '⏳' : ''}</button>`;
-  h += `<div class="tinfo"><div class="tnom">${esc(t.nombre)}${marcaAhora ? '<span class="etq ahora">AHORA</span>' : ''}${t.auto ? '<span class="etq gris">te tocó</span>' : ''}</div><div class="thora">${esc(t.hora || 'Durante el día')}${extra ? ' · ' + esc(extra) : ''}${sem === 'tarde' ? ' · <b>⚠ debería estar hecha</b>' : sem === 'cerca' ? ' · <b>se acerca la hora</b>' : ''}</div></div>`;
+  h += `<div class="tinfo"><div class="tnom">${esc(t.nombre)}${marcaAhora ? '<span class="etq ahora">AHORA</span>' : ''}${t.auto ? '<span class="etq gris">te tocó</span>' : ''}</div><div class="thora">${esc(t.hora || 'Durante el día')}${t.dur ? ' · ⏱ ' + t.dur + ' min' : ''}${extra ? ' · ' + esc(extra) : ''}${sem === 'tarde' ? ' · <b>⚠ debería estar hecha</b>' : sem === 'cerca' ? ' · <b>se acerca la hora</b>' : ''}</div></div>`;
   h += `<span class="coin">+${t.monedas}</span>`;
   if (t.estado === 'pendiente') h += `<button class="mas" data-id="${t.id}" onclick="opciones(this.dataset.id)" aria-label="Más opciones">⋯</button>`;
   return h + '</div>';
@@ -353,6 +383,8 @@ function tabHoy() {
   const ahoraM = horaAhoraMin();
   const sig = mias.find((t) => t.estado === 'pendiente' && (aMin(t.hora) < 0 || aMin(t.hora) >= ahoraM - 30));
   h += `<div class="sec-t">Tus tareas de hoy <span>${mias.filter((t) => t.estado !== 'pendiente').length}/${mias.length}</span></div>`;
+  const minDe = (q) => d.hoy.filter((t) => t.quien === q || t.quien === 'juntos').reduce((a, t) => a + (t.dur || 0), 0), mY = minDe(d.yo.id), mO = minDe(d.otro.id), hm = (m) => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min';
+  if (mY + mO) h += `<div class="carga"><div class="carga-b"><i style="width:${mY / (mY + mO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${mO / (mY + mO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(mY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(mO)}</b></span><button class="mini gris" onclick="preguntar('Recalcular el reparto','Vuelve a repartir lo que queda de hoy según cómo estáis ahora (horario, trabajo en casa, descanso). Lo que ya está hecho no cambia.','Recalcular',()=>act('replanificar',{},'Reparto recalculado'))">🔄 Recalcular</button></div><p class="nota" style="margin:4px 0 0">Cada tarea lleva su tiempo y 10 min de margen. Trabajando en casa solo te salen tareas de 5 min.</p></div>`;
   h += mias.length ? mias.map((t) => filaMia(t, sig && t.id === sig.id && aMin(t.hora) >= 0)).join('') : '<div class="vacio">Hoy no tienes nada asignado.</div>';
   h += '</div><div class="col">';
   const jt = d.hoy.concat(d.atrasadas).filter((t) => t.quien === 'juntos' && t.estado === 'pendiente');
@@ -572,6 +604,23 @@ function panelJuegosAdulto(j) {
   h += `<details class="aj-j"><summary>Cambiar precio y tiempo</summary><div class="fila3"><label>Estrellas<input class="campo" id="jj-p" type="number" min="0" value="${j.precio}"></label><label>Minutos<input class="campo" id="jj-m" type="number" min="1" value="${j.minutos}"></label><label>Ratos al día<input class="campo" id="jj-x" type="number" min="0" value="${j.max}"></label></div><button class="btn sec" onclick="ajJ({precio:$('jj-p').value,minutos:$('jj-m').value,max:$('jj-x').value},'Guardado')">Guardar</button></details></div>`;
   return h;
 }
+/* ----- música de Ava: listas de vuestro Spotify ----- */
+function panelMusicaAdulto(x) {
+  const l = x.musica || [], fi = x.fichasInfo;
+  let h = '';
+  if (fi) h += `<div class="sec-t">📝 Fichas de Ava</div><div class="panel-j"><p class="nota" style="margin:0">Hoy Lumi le recomienda: <b>${fi.recomendadas.map((t) => esc(nombreFichaA(t))).join(', ')}</b>. Abiertas: ${fi.abiertas.length} de ${Object.keys(x.fichasMax || {}).length}${fi.dominadas.length ? ` · Dominadas 👑: ${fi.dominadas.map((t) => esc(nombreFichaA(t))).join(', ')}` : ''}. Las nuevas se abren solas cuando sube de nivel y cambian cada día.</p></div>`;
+  h += `<div class="sec-t">🎵 Música de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Botones que abren vuestro Spotify en la tablet. Pega el enlace de una lista (Spotify › Compartir › Copiar enlace). Por la noche solo sale lo marcado como "para dormir".</p>`;
+  h += `<details class="aj-j"><summary>Cambiar las listas (${l.length})</summary><div id="mus-ed">${l.map((m, i) => filaMusica(m, i)).join('')}</div><button class="mini gris" onclick="masMusica()">+ Añadir lista</button><button class="btn sec" style="margin-top:8px" onclick="guardaMusica()">Guardar listas</button></details></div>`;
+  return h;
+}
+function nombreFichaA(t) { const f = FICHAS.find((x) => x[1] === t); return f ? f[2] : t; }
+function filaMusica(m, i) { return `<div class="mus-f"><input class="campo" style="max-width:60px" value="${esc(m.icono || '🎵')}" data-k="icono"><input class="campo" value="${esc(m.nombre || '')}" placeholder="Nombre" data-k="nombre"><input class="campo" value="${esc(m.url || '')}" placeholder="https://open.spotify.com/playlist/…" data-k="url"><label class="ext-emp"><input type="checkbox" data-k="noche" ${m.noche ? 'checked' : ''}> para dormir</label><button class="mini gris" onclick="this.parentNode.remove()">✕</button></div>`; }
+function masMusica() { const c = $('mus-ed'); c.insertAdjacentHTML('beforeend', filaMusica({ icono: '🎵' }, c.children.length)); }
+function guardaMusica() {
+  const lista = [...document.querySelectorAll('#mus-ed .mus-f')].map((f) => { const o = {}; f.querySelectorAll('[data-k]').forEach((i) => { o[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value.trim(); }); return o; }).filter((o) => o.nombre && o.url);
+  if (lista.some((o) => !/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(o.url))) { toast('Los enlaces tienen que ser de Spotify'); return; }
+  act('musica', { lista }, '✓ Listas guardadas');
+}
 function probarVoz(v) { S.vozPrueba = v; const ant = S.d.vozNatural; S.d.vozNatural = true; hablar('¡Hola, Ava! Soy Lumi. ¡Qué bien lo has hecho hoy! ¿Jugamos?', 'alegre'); S.d.vozNatural = ant; setTimeout(() => { S.vozPrueba = ''; }, 500); }
 function ajJ(p, msg) { act('juegosAjuste', p, msg); }
 
@@ -697,6 +746,7 @@ function tabAva() {
 
   h += panelEstrellasAdulto(x);
   h += panelJuegosAdulto(x.juegos);
+  h += panelMusicaAdulto(x);
   h += panelApoyoAdulto(x);
   h += `<div class="sec-t">Mensajes</div><button class="btn" onclick="formMensajeAva()">💌 Mensaje para Ava (Lumi se lo dice)</button>`;
   const msgs = (x.mensajes || []).slice(0, 8);
@@ -786,80 +836,192 @@ function tabMas() {
   <button class="btn sec" onclick="salir()">Cambiar de usuario</button>
   <p class="nota" style="text-align:center;margin-top:20px">Familia Mariposa · versión ${esc(d.version || '')}</p>`;
 }
-/* ================= DINERO (estilo más serio) ================= */
+/* ================= DINERO 3.13: cuentas reales, saldo que cuadra con el banco, autónomo aparte ================= */
 const COL_P = { enrique: '#8E2A4B', maria: '#3E9A5A', comun: '#3F5BD9' };
 function nomP(id) { return id === 'comun' ? 'Común' : (S.d.yo.id === id ? 'Tú' : nombreDe(id)); }
 function mesMas(m, n) { const [y, mm] = m.split('-').map(Number), d = new Date(y, mm - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
 function eur0(n) { return (Math.round(n || 0)).toLocaleString('es-ES') + ' €'; }
+function eur(n) { return n === null || n === undefined ? '—' : (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; }
+function numES(v) { let s = String(v ?? '').replace(/[€\s]/g, ''); if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(',', '.'); const n = parseFloat(s); return isNaN(n) ? 0 : n; }
+function misBancos(incluirComun) { const x = S.d.dinero; return (x.bancos || []).filter((b) => b.quien === S.d.yo.id || (incluirComun && b.tipo === 'comun')); }
+function bancoTxt(id) { const b = (S.d.dinero.bancos || []).find((x) => x.id === id); return b ? b.nombre : ''; }
 function tabDinero() {
   const d = S.d, x = d.dinero; S.din = S.din || 'resumen';
-  let h = `<div class="din"><div class="segm din-tabs">${[['resumen', 'Resumen'], ['movs', 'Movimientos'], ['ahorro', 'Ahorro'], ['caja', 'Caja del juego']].map((t) => `<button class="${S.din === t[0] ? 'on' : ''}" onclick="S.din='${t[0]}';render()">${t[1]}</button>`).join('')}</div>`;
+  let h = `<div class="din"><div class="segm din-tabs">${[['resumen', 'Resumen'], ['cuentas', 'Cuentas'], ['movs', 'Movimientos'], ['fijos', 'Fijos'], ['asesor', 'Asesor'], ['ahorro', 'Ahorro'], ['caja', 'Caja']].map((t) => `<button class="${S.din === t[0] ? 'on' : ''}" onclick="S.din='${t[0]}';render()">${t[1]}</button>`).join('')}</div>`;
   if (!x) return h + '<div class="vacio" style="margin-top:12px">Actualiza el servidor para usar las cuentas.</div></div>';
   if (S.din === 'caja') return h + tabCaja() + '</div>';
   const esAct = x.mes === x.mesActual;
   h += `<div class="din-top"><div class="din-mes"><button class="din-fl" onclick="act('dinMes',{mes:'${mesMas(x.mes, -1)}'})" aria-label="Mes anterior">‹</button><b>${esc(nombreMes(x.mes))}</b><button class="din-fl" ${esAct ? 'disabled' : ''} onclick="act('dinMes',{mes:'${mesMas(x.mes, 1) === x.mesActual ? '' : mesMas(x.mes, 1)}'})" aria-label="Mes siguiente">›</button></div>
-  <div class="din-acc"><button class="dbtn" onclick="formCuenta('gasto')">+ Gasto</button><button class="dbtn" onclick="formCuenta('ingreso')">+ Ingreso</button><button class="dbtn" onclick="formCuenta('aporte')">+ Al bote</button><button class="dbtn prim" onclick="subirExtracto()">📷 Leer captura del banco</button><button class="dbtn" onclick="abrirAsistente()">🎤 Dictar</button></div></div>`;
+  <div class="din-acc"><button class="dbtn" onclick="formCuenta('gasto')">+ Gasto</button><button class="dbtn" onclick="formCuenta('ingreso')">+ Ingreso</button><button class="dbtn" onclick="formCuenta('aporte')">+ Al bote</button><button class="dbtn" onclick="formCuenta('traspaso')">⇄ Traspaso</button><button class="dbtn prim" onclick="subirExtracto()">📷 Leer captura del banco</button></div></div>`;
   if (S.din === 'movs') return h + dinMovs(x) + '</div>';
   if (S.din === 'ahorro') return h + dinAhorro(x) + '</div>';
+  if (S.din === 'cuentas') return h + dinCuentas(x) + '</div>';
+  if (S.din === 'fijos') return h + dinFijos(x) + '</div>';
+  if (S.din === 'asesor') return h + dinAsesor(x) + '</div>';
   return h + dinResumen(x) + '</div>';
 }
+function filaN(t, v, cls, signo) { return `<div class="per-f${cls ? ' ' + cls : ''}"><span>${t}</span><b class="num">${signo || ''}${eur(v)}</b></div>`; }
 function dinResumen(x) {
-  const d = S.d;
+  const d = S.d, yo = d.yo.id;
   let h = '';
-  if (!x.revisadaSemana) h += `<div class="din-alert"><div><b>Revisión semanal pendiente</b><span>${x.diasSinGastos !== null && x.diasSinGastos >= 7 ? `Hace ${x.diasSinGastos} días que no apuntas gastos. ` : ''}Comprueba que tienes todo apuntado. Si lo llevas al día todo el mes: +${x.bono} monedas.</span></div><div class="din-alert-b"><button class="dbtn prim" onclick="act('revision',{respuesta:'al dia'},'Semana revisada')">Está todo</button><button class="dbtn" onclick="subirExtracto()">Leer captura</button></div></div>`;
-  const ing = x.personas.reduce((a, p) => a + p.ingresos, 0), gp = x.personas.reduce((a, p) => a + p.personal, 0), gc = x.bote.gastado, ah = x.personas.reduce((a, p) => a + p.ahorrado, 0), gas = gp + gc;
+  const sinConf = (x.bancos || []).filter((b) => !b.configurada && (b.quien === yo || b.tipo === 'comun'));
+  if (sinConf.length) h += `<div class="din-alert"><div><b>Pon el saldo de hoy de tus cuentas</b><span>Así la app sabe cuánto dinero tenéis de verdad y lo puede cuadrar con el banco: ${sinConf.map((b) => esc(b.nombre)).join(', ')}.</span></div><div class="din-alert-b"><button class="dbtn prim" onclick="S.din='cuentas';render()">Ponerlo ahora</button></div></div>`;
+  if (!x.revisadaSemana) h += `<div class="din-alert"><div><b>Revisión semanal pendiente</b><span>${x.diasSinGastos !== null && x.diasSinGastos >= 7 ? `Hace ${x.diasSinGastos} días que no apuntas gastos. ` : ''}Sube la captura del banco o confirma que está todo. Si lo llevas al día todo el mes: +${x.bono} monedas.</span></div><div class="din-alert-b"><button class="dbtn prim" onclick="act('revision',{respuesta:'al dia'},'Semana revisada')">Está todo</button><button class="dbtn" onclick="subirExtracto()">Leer captura</button></div></div>`;
+  const ing = x.personas.reduce((a, p) => a + p.ingresos, 0), gp = x.personas.reduce((a, p) => a + p.personal, 0), gc = x.bote.gastado, gas = gp + gc;
   const hist = x.historico || [], prev = hist.slice(0, -1).filter((m) => m.gastos > 0), media = prev.length ? prev.slice(-3).reduce((a, m) => a + m.gastos, 0) / Math.min(3, prev.length) : 0;
-  h += `<div class="kpis"><div class="kpi"><small>Ingresos</small><b>${euros(ing)}</b></div><div class="kpi"><small>Gastos</small><b>${euros(gas)}</b>${media ? `<em class="${gas > media ? 'mal' : 'bien'}">${gas > media ? '▲' : '▼'} media 3 meses ${eur0(media)}</em>` : ''}</div><div class="kpi"><small>Ahorrado</small><b>${euros(ah)}</b></div><div class="kpi"><small>Balance</small><b class="${ing - gas - ah < 0 ? 'neg' : 'pos'}">${euros(ing - gas - ah)}</b></div></div>`;
-  // reparto del gasto
-  const partes = [['comun', gc]].concat(x.personas.map((p) => [p.id, p.personal])).filter((p) => p[1] > 0);
-  h += `<div class="din-card"><div class="din-h">¿Quién gasta qué?</div>`;
-  if (gas > 0) {
-    h += `<div class="stack">${partes.map((p) => `<i style="width:${p[1] / gas * 100}%;background:${COL_P[p[0]] || '#888'}" title="${esc(nomP(p[0]))}"></i>`).join('')}</div><div class="leyenda">${partes.map((p) => `<span><i style="background:${COL_P[p[0]] || '#888'}"></i>${esc(nomP(p[0]))} <b>${euros(p[1])}</b> · ${Math.round(p[1] / gas * 100)}%</span>`).join('')}</div>`;
-  } else h += '<p class="nota">Todavía no hay gastos este mes.</p>';
-  h += `<div class="din-sub">Bote común: puesto <b>${euros(x.bote.aportado)}</b> · gastado <b>${euros(x.bote.gastado)}</b> · queda <b class="${x.bote.queda < 0 ? 'neg' : 'pos'}">${euros(x.bote.queda)}</b></div></div>`;
-  // por persona
+  const fam = x.familia || {};
+  h += `<div class="kpis"><div class="kpi"><small>Empezasteis el mes con</small><b class="num">${eur(fam.inicioMes)}</b></div><div class="kpi"><small>Ingresos del mes</small><b class="num pos">+${eur(ing)}</b></div><div class="kpi"><small>Gastos del mes</small><b class="num neg">−${eur(gas)}</b>${media ? `<em class="${gas > media ? 'mal' : 'bien'}">${gas > media ? '▲' : '▼'} media 3 meses ${eur0(media)}</em>` : ''}</div><div class="kpi"><small>${x.mes === x.mesActual ? 'Tenéis ahora' : 'Acabasteis con'}</small><b class="num">${eur(x.mes === x.mesActual ? fam.ahora : fam.finMes)}</b>${fam.inicioMes !== null && fam.finMes !== null ? `<em class="${fam.finMes - fam.inicioMes < 0 ? 'mal' : 'bien'}">${fam.finMes - fam.inicioMes < 0 ? '▼' : '▲'} ${eur(fam.finMes - fam.inicioMes)} este mes</em>` : ''}</div></div>`;
+  if (fam.inicioMes === null) h += '<p class="nota" style="margin:-4px 0 12px">El saldo real sale cuando pongáis el saldo de hoy de cada cuenta (pestaña Cuentas). El dinero de la empresa y lo de Hacienda no cuentan aquí.</p>';
+  // por persona: de lo que cobra a lo que le queda
   h += '<div class="din-grid">';
   x.personas.forEach((p) => {
-    h += `<div class="din-card per" style="--c:${COL_P[p.id] || '#555'}"><div class="din-h">${esc(p.id === d.yo.id ? 'Tú' : p.nombre)}</div><div class="per-f"><span>Ingresos</span><b>${euros(p.ingresos)}</b></div><div class="per-f"><span>Al bote común</span><b>${euros(p.aportado)}</b></div><div class="per-f"><span>Gastos comunes pagados</span><b>${euros(p.comunPagado)}</b></div><div class="per-f"><span>Gastos personales</span><b>${euros(p.personal)}</b></div><div class="per-f"><span>Ahorro</span><b>${euros(p.ahorrado)}</b></div><div class="per-f tot"><span>Le queda</span><b class="${p.disponible < 0 ? 'neg' : 'pos'}">${euros(p.disponible)}</b></div></div>`;
+    h += `<div class="din-card per" style="--c:${COL_P[p.id] || '#555'}"><div class="din-h">${esc(p.id === yo ? 'Tú' : p.nombre)}</div>
+    ${filaN('Cobrado este mes', p.ingresos, '', '+')}${filaN('Al bote común', p.aportado, '', '−')}${p.juego ? filaN('Caja del juego', p.juego, '', '−') : ''}${filaN('Gastos personales', p.personal, '', '−')}${p.ahorrado ? filaN('Ahorro', p.ahorrado, '', '−') : ''}
+    <div class="per-f tot"><span>Le queda este mes</span><b class="num ${p.disponible < 0 ? 'neg' : 'pos'}">${eur(p.disponible)}</b></div>
+    ${p.comunPagado ? `<div class="per-f peq"><span>Gastos comunes que ha pagado de su cuenta</span><b class="num">${eur(p.comunPagado)}</b></div>` : ''}
+    <div class="per-f real"><span>Dinero real ahora${p.id === 'enrique' && x.empresa && x.empresa.saldo ? ' (sin lo de la empresa)' : ''}</span><b class="num">${p.dineroReal === null ? '<small>pon el saldo</small>' : eur(p.dineroReal)}</b></div></div>`;
   });
   h += '</div>';
+  // empresa (solo si hay cuenta mixta)
+  const e = x.empresa;
+  if (e && (x.bancos || []).some((b) => b.tipo === 'mixta')) {
+    const t = e.trimestre, q = Math.floor((+t.desde.slice(5, 7) - 1) / 3) + 1;
+    h += `<div class="din-card emp"><div class="din-h">💼 Efecto Mariposa (autónomo)</div><div class="din-grid3">
+      <div><small>Dinero de la empresa en tu cuenta</small><b class="num">${eur(e.saldo)}</b></div>
+      <div><small>Para Hacienda del ${q}º trimestre (aprox.)</small><b class="num neg">${eur(t.reserva - t.pagado)}</b></div>
+      <div><small>Libre de la empresa</small><b class="num ${e.libre < 0 ? 'neg' : 'pos'}">${eur(e.libre)}</b></div></div>
+      <div class="din-sub">Este mes: cobros <b class="num">${eur(e.mes.ingresos)}</b> · gastos <b class="num">${eur(e.mes.gastos)}</b> · te has pasado a lo personal <b class="num">${eur(e.mes.sueldo)}</b>. Trimestre: IVA ${eur(t.iva)} + IRPF ${eur(t.irpf)}${t.pagado ? ' − ya pagado ' + eur(t.pagado) : ''}.</div>
+      <div class="din-alert-b" style="margin-top:10px"><button class="dbtn prim" onclick="formCuenta('sueldo')">Pasarme dinero a lo personal</button></div>
+      <p class="nota" style="margin:8px 0 0">Es una estimación con IVA ${t.pctIva}% e IRPF ${t.pctIrpf}%. Confírmalo con tu gestor.</p></div>`;
+  }
+  // reparto del gasto + bote
+  const partes = [['comun', gc]].concat(x.personas.map((p) => [p.id, p.personal])).filter((p) => p[1] > 0);
+  h += `<div class="din-card"><div class="din-h">¿Quién gasta qué?</div>`;
+  h += gas > 0 ? `<div class="stack">${partes.map((p) => `<i style="width:${p[1] / gas * 100}%;background:${COL_P[p[0]] || '#888'}" title="${esc(nomP(p[0]))}"></i>`).join('')}</div><div class="leyenda">${partes.map((p) => `<span><i style="background:${COL_P[p[0]] || '#888'}"></i>${esc(nomP(p[0]))} <b class="num">${eur(p[1])}</b> · ${Math.round(p[1] / gas * 100)}%</span>`).join('')}</div>` : '<p class="nota">Todavía no hay gastos este mes.</p>';
+  h += `<div class="din-sub">Bote común este mes: puesto <b class="num">${eur(x.bote.aportado)}</b> · gastado <b class="num">${eur(x.bote.gastado)}</b> · sobra <b class="num ${x.bote.queda < 0 ? 'neg' : 'pos'}">${eur(x.bote.queda)}</b>${x.bote.saldo !== null && x.bote.saldo !== undefined ? ` · en la cuenta común hay <b class="num">${eur(x.bote.saldo)}</b>` : ''}</div></div>`;
   // categorías
   const pc = x.porCategoria || [], maxC = Math.max(1, ...pc.map((c) => c.total));
   h += `<div class="din-card"><div class="din-h">¿En qué se va el dinero?</div>`;
-  h += pc.length ? pc.map((c) => { const pres = (x.presupuestos || []).find((p) => p.categoria === c.categoria) || {}; return `<button class="catb" data-c="${esc(c.categoria)}" data-m="${pres.mensual || ''}" onclick="formPresupuesto(this.dataset.c,this.dataset.m)"><span class="catb-n">${esc(c.categoria)}</span><span class="catb-bar"><span class="stack fino" style="width:${c.total / maxC * 100}%">${Object.keys(c.partes).map((k) => `<i style="width:${c.partes[k] / c.total * 100}%;background:${COL_P[k] || '#888'}"></i>`).join('')}</span></span><span class="catb-v">${euros(c.total)}${pres.mensual ? `<small class="${c.total > pres.mensual ? 'neg' : ''}"> / ${eur0(pres.mensual)}</small>` : ''}</span></button>`; }).join('') : '<p class="nota">Sin gastos todavía.</p>';
+  h += pc.length ? pc.map((c) => { const pres = (x.presupuestos || []).find((p) => p.categoria === c.categoria) || {}; return `<button class="catb" data-c="${esc(c.categoria)}" data-m="${pres.mensual || ''}" onclick="formPresupuesto(this.dataset.c,this.dataset.m)"><span class="catb-n">${esc(c.categoria)}</span><span class="catb-bar"><span class="stack fino" style="width:${c.total / maxC * 100}%">${Object.keys(c.partes).map((k) => `<i style="width:${c.partes[k] / c.total * 100}%;background:${COL_P[k] || '#888'}"></i>`).join('')}</span></span><span class="catb-v num">${eur(c.total)}${pres.mensual ? `<small class="${c.total > pres.mensual ? 'neg' : ''}"> / ${eur0(pres.mensual)}</small>` : ''}</span></button>`; }).join('') : '<p class="nota">Sin gastos todavía.</p>';
   h += '<p class="nota" style="margin:8px 0 0">Toca una categoría para ponerle un presupuesto al mes.</p></div>';
-  // histórico
-  const maxH = Math.max(1, ...hist.map((m) => Math.max(m.ingresos, m.gastos)));
-  h += `<div class="din-card"><div class="din-h">Últimos 6 meses</div><div class="hist">${hist.map((m) => `<div class="hist-c"><div class="hist-b"><i class="ing" style="height:${m.ingresos / maxH * 100}%" title="Ingresos ${euros(m.ingresos)}"></i><i class="gas" style="height:${m.gastos / maxH * 100}%" title="Gastos ${euros(m.gastos)}"></i></div><small>${MESES[+m.mes.slice(5) - 1].slice(0, 3)}</small></div>`).join('')}</div><div class="leyenda"><span><i style="background:#2F7A3E"></i>Ingresos</span><span><i style="background:#C0563A"></i>Gastos</span></div></div>`;
+  h += dinHistorico(hist);
   return h;
+}
+/* Gráfica de 6 meses con el valor encima de cada barra y la línea del máximo */
+function dinHistorico(hist) {
+  const maxH = Math.max(1, ...hist.map((m) => Math.max(m.ingresos, m.gastos)));
+  const tope = (() => { const p = Math.pow(10, Math.floor(Math.log10(maxH))), k = [1, 2, 2.5, 5, 10].find((z) => z * p >= maxH); return k * p; })();
+  const k = (v) => `${Math.max(0, v / tope * 100)}%`, corto = (v) => v >= 1000 ? (v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + 'k' : Math.round(v) + '';
+  let h = `<div class="din-card"><div class="din-h">Últimos 6 meses</div><div class="hist2"><div class="hist2-ej"><span>${eur0(tope)}</span><span>${eur0(tope / 2)}</span><span>0 €</span></div><div class="hist2-z"><i class="lin" style="bottom:calc(18px + (100% - 18px))"></i><i class="lin" style="bottom:calc(18px + (100% - 18px) * .5)"></i>`;
+  h += hist.map((m) => `<div class="hist-c"><div class="hist-b"><i class="ing" style="height:${k(m.ingresos)}"><em>${m.ingresos ? corto(m.ingresos) : ''}</em></i><i class="gas" style="height:${k(m.gastos)}"><em>${m.gastos ? corto(m.gastos) : ''}</em></i></div><small>${MESES[+m.mes.slice(5) - 1].slice(0, 3)}</small></div>`).join('');
+  h += `</div></div><div class="leyenda"><span><i style="background:#2F7A3E"></i>Ingresos</span><span><i style="background:#C0563A"></i>Gastos</span></div>`;
+  const conSaldo = hist.filter((m) => m.saldo !== null && m.saldo !== undefined);
+  if (conSaldo.length) h += `<table class="tnum"><thead><tr><th>Mes</th><th>Ingresos</th><th>Gastos</th><th>Saldo final</th></tr></thead><tbody>${hist.filter((m) => m.ingresos || m.gastos).map((m) => `<tr><td>${esc(nombreMes(m.mes))}</td><td class="pos">${eur(m.ingresos)}</td><td class="neg">${eur(m.gastos)}</td><td>${m.saldo === null ? '—' : eur(m.saldo)}</td></tr>`).join('')}</tbody></table>`;
+  return h + '</div>';
+}
+function dinCuentas(x) {
+  const yo = S.d.yo.id;
+  let h = `<p class="nota">Pon el saldo que ves hoy en la app de cada banco. Desde ahí la app suma y resta lo que apuntéis. Cada semana, con <b>Cuadrar</b>, compruebas que coincide con el banco.</p>`;
+  ['enrique', 'maria', 'comun'].forEach((q) => {
+    const l = (x.bancos || []).filter((b) => b.quien === q); if (!l.length) return;
+    h += `<div class="din-h" style="margin:14px 0 6px">${q === 'comun' ? 'Común' : esc(q === yo ? 'Tus cuentas' : nombreDe(q))}</div>`;
+    l.forEach((b) => {
+      const mia = b.quien === yo || b.tipo === 'comun';
+      h += `<div class="din-card banco" style="border-left:4px solid ${COL_P[b.quien] || '#888'}"><div class="banco-l1"><div><b>${esc(b.nombre)}</b><small>${esc(b.tipoTxt)}${b.configurada && b.diasCuadre !== null ? ` · ${b.diasCuadre === 0 ? 'cuadrada hoy' : 'cuadrada hace ' + b.diasCuadre + ' días'}` : ''}</small></div><b class="num grande">${b.configurada ? eur(b.saldo) : '<small>sin saldo</small>'}</b></div>`;
+      if (b.tipo === 'mixta' && b.configurada) h += `<div class="banco-split"><span>Tuyo: <b class="num">${eur(b.personal)}</b></span><span>Empresa: <b class="num">${eur(b.empresa)}</b></span></div>`;
+      if (mia) h += `<div class="din-alert-b" style="margin-top:8px">${b.configurada ? `<button class="dbtn prim" data-id="${b.id}" onclick="formCuadrar(this.dataset.id)">Cuadrar con el banco</button>` : `<button class="dbtn prim" data-id="${b.id}" onclick="formBanco(this.dataset.id)">Poner saldo de hoy</button>`}<button class="dbtn" data-id="${b.id}" onclick="formBanco(this.dataset.id)">Editar</button></div>`;
+      h += '</div>';
+    });
+  });
+  h += `<button class="dbtn" style="margin-top:6px" onclick="formBanco('')">+ Añadir otra cuenta</button>`;
+  h += `<div class="din-card" style="margin-top:14px"><div class="din-h">Cómo llevarlo ordenado</div><ul class="lista-n"><li>Cada uno, su cuenta personal. Lo de casa y Ava, desde el bote común (cuando abráis la cuenta común, añadidla aquí).</li><li>Enrique: la cuenta del paro y el autónomo se separa sola. Marca como <b>Empresa</b> lo de clientes y gastos del negocio. Con "Pasarme dinero a lo personal" te pagas tu sueldo.</li><li>Una vez a la semana: captura del banco, revisar dudas y Cuadrar.</li></ul></div>`;
+  return h;
+}
+function formBanco(id) {
+  const b = id ? S.d.dinero.bancos.find((x) => x.id === id) : { quien: S.d.yo.id, tipo: 'personal', nombre: '' }, tipos = S.d.dinero.tiposBanco;
+  modal(`<h3>${id ? esc(b.nombre) : 'Nueva cuenta'}</h3><label class="lab">Nombre</label><input class="campo" id="bk-n" value="${esc(b.nombre || '')}" placeholder="Ej. ING, Trade Republic…">
+  <label class="lab">De quién</label><select class="campo" id="bk-q">${[[S.d.yo.id, 'Mía'], ['comun', 'Común']].map((o) => `<option value="${o[0]}" ${b.quien === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
+  <label class="lab">Tipo</label><select class="campo" id="bk-t" onchange="$('bk-emp').style.display=this.value==='mixta'?'':'none'">${Object.keys(tipos).map((k) => `<option value="${k}" ${b.tipo === k ? 'selected' : ''}>${tipos[k]}</option>`).join('')}</select>
+  <label class="lab">Saldo que ves hoy en el banco (€)</label><input class="campo num" id="bk-s" inputmode="decimal" placeholder="${b.configurada ? 'Déjalo vacío para no cambiarlo' : 'Ej. 2.712,40'}">
+  <div id="bk-emp" style="${b.tipo === 'mixta' ? '' : 'display:none'}"><label class="lab">De ese saldo, ¿cuánto es de la empresa? (€)</label><input class="campo num" id="bk-e" inputmode="decimal" value="${b.empresaInicial !== undefined && b.empresaInicial !== '' ? esc(String(b.empresaInicial).replace('.', ',')) : ''}" placeholder="Ej. 1.500 (cobros de clientes que aún no son tuyos)"><p class="nota">Lo de la empresa no cuenta como dinero tuyo hasta que te lo pasas.</p></div>
+  <label class="lab">Saldo a fecha de</label><input class="campo" id="bk-f" type="date" value="${S.d.fecha}">
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaBanco(this.dataset.id)">Guardar</button>${id ? `<button class="btn sec" data-id="${esc(id)}" onclick="preguntar('Quitar cuenta','La cuenta deja de salir (los movimientos no se borran).','Quitar',()=>act('banco',{id:'${esc(id)}',activa:false},'Cuenta quitada'))">Quitar esta cuenta</button>` : ''}<button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaBanco(id) {
+  const p = { id, nombre: $('bk-n').value.trim(), quien: $('bk-q').value, tipo: $('bk-t').value, fecha: $('bk-f').value };
+  if (!p.nombre) { toast('Pon el nombre'); return; }
+  if ($('bk-s').value.trim()) p.saldoInicial = numES($('bk-s').value);
+  if (p.tipo === 'mixta') p.empresaInicial = $('bk-e').value.trim() === '' ? '' : numES($('bk-e').value);
+  cerrarModal(); act('banco', p, 'Cuenta guardada');
+}
+function formCuadrar(id) {
+  const b = S.d.dinero.bancos.find((x) => x.id === id);
+  modal(`<h3>Cuadrar ${esc(b.nombre)}</h3><p class="nota">La app calcula <b class="num">${eur(b.saldo)}</b>. Abre tu banco y pon el saldo que ves ahora.</p><input class="campo num" id="cq-s" inputmode="decimal" placeholder="Saldo en el banco"><p class="nota">Si no coincide, la app apunta un ajuste con la diferencia. Mejor antes sube la captura por si falta algún movimiento.</p><button class="btn" data-id="${id}" onclick="cuadra(this.dataset.id)">Cuadrar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function cuadra(id) {
+  const v = $('cq-s').value.trim(); if (!v) { toast('Pon el saldo'); return; }
+  cerrarModal(); call('cuadrar', { id, saldo: numES(v) }, (r) => { S.d = r; render(); const df = r.cuadre ? r.cuadre.diferencia : 0; toast(Math.abs(df) < 0.01 ? '✓ Cuadra perfecto con el banco' : `Ajustado: faltaban ${eur(df)} por apuntar`); });
 }
 function dinMovs(x) {
   S.dinF = S.dinF || 'todos';
-  const f = S.dinF, lista = x.movimientos.filter((m) => f === 'todos' || (f === 'comun' ? m.comun : f === 'ingresos' ? m.tipo === 'ingreso' : m.quien === f && !m.comun));
-  let h = `<div class="chips">${[['todos', 'Todos'], ['comun', 'Común'], [S.d.yo.id, 'Míos'], [S.d.otro.id, S.d.otro.nombre], ['ingresos', 'Ingresos']].map((c) => `<button class="chip${f === c[0] ? ' on' : ''}" onclick="S.dinF='${c[0]}';render()">${esc(c[1])}</button>`).join('')}</div>`;
-  const tg = lista.filter((m) => m.tipo === 'gasto').reduce((a, m) => a + m.importe, 0), ti = lista.filter((m) => m.tipo === 'ingreso').reduce((a, m) => a + m.importe, 0);
-  h += `<div class="din-sub" style="margin:6px 0 10px">${lista.length} movimientos · gastos <b>${euros(tg)}</b> · ingresos <b>${euros(ti)}</b></div><div class="din-card movs">`;
+  const f = S.dinF, lista = x.movimientos.filter((m) => f === 'todos' || (f === 'comun' ? m.comun : f === 'ingresos' ? (m.tipo === 'ingreso' || m.tipo === 'sueldo') : f === 'empresa' ? m.ambito === 'empresa' : m.quien === f && !m.comun && m.ambito !== 'empresa'));
+  const hayEmp = x.movimientos.some((m) => m.ambito === 'empresa');
+  let h = `<div class="chips">${[['todos', 'Todos'], ['comun', 'Común'], [S.d.yo.id, 'Míos'], [S.d.otro.id, S.d.otro.nombre], ['ingresos', 'Ingresos']].concat(hayEmp ? [['empresa', 'Empresa']] : []).map((c) => `<button class="chip${f === c[0] ? ' on' : ''}" onclick="S.dinF='${c[0]}';render()">${esc(c[1])}</button>`).join('')}</div>`;
+  const tg = lista.filter((m) => m.tipo === 'gasto').reduce((a, m) => a + m.importe, 0), ti = lista.filter((m) => m.tipo === 'ingreso' || m.tipo === 'sueldo').reduce((a, m) => a + m.importe, 0);
+  h += `<div class="din-sub" style="margin:6px 0 10px">${lista.length} movimientos · gastos <b class="num">${eur(tg)}</b> · ingresos <b class="num">${eur(ti)}</b></div><div class="din-card movs">`;
   let dia = '';
   lista.forEach((m) => {
     if (m.fecha !== dia) { dia = m.fecha; h += `<div class="mov-dia">${esc(fechaLarga(m.fecha))}</div>`; }
-    const k = m.comun ? 'comun' : m.quien, neg = m.tipo === 'gasto' || m.tipo === 'aporte' || m.tipo === 'ahorro';
-    h += `<div class="mov"><span class="mov-dot" style="background:${COL_P[k] || '#888'}"></span><span class="mov-t"><b>${esc(m.concepto || m.categoria || TIPO_CUENTA[m.tipo])}</b><small>${esc(nomP(m.quien))} · ${esc(TIPO_CUENTA[m.tipo])}${m.tipo === 'gasto' ? ' · ' + (m.comun ? 'común' : 'personal') + ' · ' + esc(m.categoria) : ''}</small></span><b class="mov-i ${m.tipo === 'ingreso' ? 'pos' : ''}">${neg ? '−' : '+'}${euros(m.importe)}</b><button class="mas" data-id="${m.id}" onclick="menuCuenta(this.dataset.id)" aria-label="Editar o borrar">⋯</button></div>`;
+    const k = m.comun ? 'comun' : m.quien, mas = m.tipo === 'ingreso' || m.tipo === 'sueldo' || (m.tipo === 'ajuste' && m.importe > 0);
+    const det = [esc(nomP(m.quien)), esc(TIPO_CUENTA[m.tipo] || m.tipo)];
+    if (m.tipo === 'gasto') det.push(m.ambito === 'empresa' ? 'empresa' : (m.comun ? 'común' : 'personal'), esc(m.categoria));
+    if (m.bancoNombre) det.push(esc(m.bancoNombre) + (m.destino ? ' → ' + esc(bancoTxt(m.destino)) : ''));
+    h += `<div class="mov${m.ambito === 'empresa' ? ' emp' : ''}"><span class="mov-dot" style="background:${m.ambito === 'empresa' ? '#B07A00' : COL_P[k] || '#888'}"></span><span class="mov-t"><b>${esc(m.concepto || m.categoria || TIPO_CUENTA[m.tipo])}${m.ambito === 'empresa' ? ' <span class="etq oro">empresa</span>' : ''}</b><small>${det.join(' · ')}</small></span><b class="mov-i num ${mas ? 'pos' : ''}">${mas ? '+' : '−'}${eur(Math.abs(m.importe))}</b><button class="mas" data-id="${m.id}" onclick="menuCuenta(this.dataset.id)" aria-label="Editar o borrar">⋯</button></div>`;
   });
   if (!lista.length) h += '<p class="nota" style="padding:10px">No hay movimientos con este filtro.</p>';
   return h + '</div>';
+}
+function dinFijos(x) {
+  const r = x.recurrentes || { lista: [], meses: 0, totalMes: 0 };
+  let h = `<div class="din-card"><div class="din-h">Gastos que se repiten cada mes</div>`;
+  if (r.meses < 3) h += `<p class="nota">Llevamos ${r.meses || 0} ${r.meses === 1 ? 'mes' : 'meses'} con datos. A partir de 3 meses se ve claro qué se paga siempre. Mientras, salen las suscripciones que ya se reconocen.</p>`;
+  if (r.lista.length) {
+    h += `<table class="tnum"><thead><tr><th>Concepto</th><th>Meses</th><th>Al mes</th></tr></thead><tbody>${r.lista.map((g) => `<tr><td>${g.suscripcion ? '🔁 ' : ''}${esc(g.concepto)}<small>${esc(g.categoria || '')}${g.comun ? ' · común' : ''}</small></td><td>${g.meses}</td><td>${eur(g.alMes)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total fijo al mes</td><td></td><td>${eur(r.totalMes)}</td></tr></tfoot></table>`;
+    h += `<p class="nota" style="margin-top:8px">¿Alguna suscripción que no usáis? Es el ahorro más fácil. Pregúntale al <a href="#" onclick="S.din='asesor';render();return false">asesor</a>.</p>`;
+  } else h += '<p class="nota">Todavía no hay gastos repetidos.</p>';
+  return h + '</div>';
+}
+function dinAsesor(x) {
+  const a = S.asesorResp || x.asesor;
+  let h = `<div class="din-card asesor"><div class="din-h">🧑‍💼 Vuestro asesor económico</div><p class="nota">Mira vuestros números reales (sin lo de la empresa ni lo de Hacienda) y os da ideas realistas para llegar a fin de mes y ahorrar. No es un asesor titulado: para impuestos, confirmadlo con el gestor.</p>`;
+  if (a) h += `<div class="ases-t">${a.pregunta ? `<p class="ases-q">“${esc(a.pregunta)}”</p>` : ''}${esc(a.texto).replace(/\n/g, '<br>')}<small>${esc(fechaLarga(a.fecha))} · ${esc(a.hora || '')}</small></div>`;
+  h += `<button class="dbtn prim" onclick="pedirAsesor('')">${a ? 'Hacer otro repaso' : 'Hacer un repaso de nuestras cuentas'}</button>
+  <label class="lab" style="margin-top:12px">O pregúntale algo</label><textarea class="campo" id="as-q" rows="2" placeholder="¿Cuánto podemos gastar en regalos de Navidad? ¿Qué gastos fijos podemos quitar?"></textarea><button class="dbtn" onclick="pedirAsesor($('as-q').value)">Preguntar</button></div>`;
+  return h;
+}
+function pedirAsesor(q) {
+  q = String(q || '').trim();
+  modal(`<div style="text-align:center">${lumiImg(90, 'piensa')}<h3>Mirando vuestros números…</h3><p class="nota">Unos segundos.</p></div>`);
+  call('asesor', { pregunta: q }, (r) => { cerrarModal(); S.d = r; S.asesorResp = r.asesorResp; render(); }, true);
 }
 function fechaLarga(f) { const dt = new Date(f + 'T12:00:00'); return ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][dt.getDay()] + ' ' + dt.getDate() + ' de ' + MESES[dt.getMonth()].toLowerCase(); }
 function dinAhorro(x) {
   let h = `<div class="din-h" style="margin:4px 0 8px;display:flex;justify-content:space-between;align-items:center">Objetivos de ahorro <button class="dbtn" onclick="formObjetivo()">+ Objetivo</button></div><p class="nota">El ahorro es aparte de la caja del juego: es para vuestros planes (vacaciones, imprevistos…). Sin cuota obligatoria: cada uno mete lo que puede.</p>`;
   x.objetivos.forEach((o) => {
     const pct = o.meta ? Math.min(100, Math.round(o.llevado / o.meta * 100)) : 0;
-    h += `<div class="din-card"><div class="din-h" style="display:flex;justify-content:space-between">${esc(o.nombre)}<button class="mas" data-id="${o.id}" onclick="formObjetivo(this.dataset.id)" aria-label="Editar">⋯</button></div><div class="obj-n"><b>${euros(o.llevado)}</b><span>de ${euros(o.meta)} · ${pct}%</span></div><div class="stack"><i style="width:${pct}%;background:#3F5BD9"></i></div><div class="nota" style="margin-top:6px">${o.fecha ? 'Para el ' + esc(fechaCumple(o.fecha)) : ''}${o.alMes ? ' · a este ritmo, unos ' + euros(o.alMes) + ' al mes' : ''}${o.nota ? ' · ' + esc(o.nota) : ''}</div><button class="dbtn prim" style="margin-top:8px" data-id="${o.id}" onclick="formCuenta('ahorro',this.dataset.id)">+ Meter en el sobre</button></div>`;
+    h += `<div class="din-card"><div class="din-h" style="display:flex;justify-content:space-between">${esc(o.nombre)}<button class="mas" data-id="${o.id}" onclick="formObjetivo(this.dataset.id)" aria-label="Editar">⋯</button></div><div class="obj-n"><b class="num">${eur(o.llevado)}</b><span>de ${eur(o.meta)} · ${pct}%</span></div><div class="stack"><i style="width:${pct}%;background:#3F5BD9"></i></div><div class="nota" style="margin-top:6px">${o.fecha ? 'Para el ' + esc(fechaCumple(o.fecha)) : ''}${o.alMes ? ' · a este ritmo, unos ' + eur(o.alMes) + ' al mes' : ''}${o.nota ? ' · ' + esc(o.nota) : ''}</div><button class="dbtn prim" style="margin-top:8px" data-id="${o.id}" onclick="formCuenta('ahorro',this.dataset.id)">+ Meter en el sobre</button></div>`;
   });
   if (!x.objetivos.length) h += '<div class="vacio">Crea un objetivo, por ejemplo las vacaciones de agosto.</div>';
   return h;
 }
-/* ----- leer capturas del banco ----- */
+/* ----- leer capturas del banco: primero eliges la cuenta ----- */
 function subirExtracto() {
+  const l = misBancos(true);
+  if (l.length <= 1) { elegirCaptura(l[0] ? l[0].id : ''); return; }
+  modal(`<h3>¿De qué cuenta es la captura?</h3>${l.map((b) => `<button class="btn${b.tipo === 'comun' ? ' sec' : ''}" data-id="${b.id}" onclick="cerrarModal();elegirCaptura(this.dataset.id)">${esc(b.nombre)}</button>`).join('')}<button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function elegirCaptura(banco) {
+  S.extBanco = banco;
   const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true;
   i.onchange = () => { const fs = [...i.files].slice(0, 6); if (fs.length) leerCapturas(fs); };
   i.click();
@@ -867,81 +1029,126 @@ function subirExtracto() {
 function comprimir(file) {
   return new Promise((ok, ko) => {
     const r = new FileReader();
-    r.onload = () => { const im = new Image(); im.onload = () => { const max = 1600, k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.85)); }; im.onerror = ko; im.src = r.result; };
+    r.onload = () => { const im = new Image(); im.onload = () => { const max = 1800, k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.88)); }; im.onerror = ko; im.src = r.result; };
     r.onerror = ko; r.readAsDataURL(file);
   });
 }
 async function leerCapturas(files) {
   modal(`<div style="text-align:center">${lumiImg(90, 'piensa')}<h3>Leyendo ${files.length === 1 ? 'la captura' : files.length + ' capturas'}…</h3><p class="nota">Claude está sacando los movimientos. Tarda unos segundos por imagen.</p></div>`);
-  let todos = [];
+  let todos = [], saldo = null;
   for (const f of files) {
     try {
       const img = await comprimir(f);
-      const r = await new Promise((ok) => call('leerExtracto', { imagen: img }, ok, true));
-      if (r && r.lectura) todos = todos.concat(r.lectura);
+      const r = await new Promise((ok) => call('leerExtracto', { imagen: img, banco: S.extBanco }, ok, true));
+      if (r && r.lectura) { todos = todos.concat(r.lectura); if (r.saldoLeido !== null && r.saldoLeido !== undefined && saldo === null) saldo = r.saldoLeido; }
       else if (r && r.error) toast(r.error);
     } catch (e) { toast('No he podido abrir una de las imágenes'); }
   }
-  S.extracto = todos.map((m, i) => Object.assign({ i, descartar: m.repetido }, m));
+  const vistos = {};
+  S.extracto = todos.map((m, i) => { const k = m.fecha + '|' + m.importe + '|' + m.concepto, dup = vistos[k]; vistos[k] = 1; return Object.assign({ i, descartar: m.repetido || dup }, m); });
+  S.extSaldo = saldo; S.extCuadrar = saldo !== null;
+  revisarExtracto();
+}
+function resolverDuda(i, que) {
+  const m = S.extracto[i]; if (!m) return;
+  if (que === 'comun') { m.comun = true; m.empresa = false; m.tipo = m.tipo === 'aporte' ? 'gasto' : m.tipo; }
+  if (que === 'personal') { m.comun = false; m.empresa = false; }
+  if (que === 'empresa') { m.empresa = true; m.comun = false; m.categoria = m.tipo === 'ingreso' ? 'Clientes (cobros)' : 'Otros de empresa'; }
+  if (que === 'bote') { m.tipo = 'aporte'; m.comun = true; m.empresa = false; }
+  if (que === 'fuera') m.descartar = true;
+  m.duda = ''; m.resuelta = true;
   revisarExtracto();
 }
 function revisarExtracto() {
-  const L = S.extracto || [], cats = S.d.dinero.categorias;
+  const L = S.extracto || [], x = S.d.dinero, cats = x.categorias, catsE = x.categEmpresa || [], b = (x.bancos || []).find((k) => k.id === S.extBanco) || {}, mixta = b.tipo === 'mixta';
   if (!L.length) { modal('<h3>No he encontrado movimientos</h3><p class="nota">Prueba con una captura más nítida donde se vean fecha, concepto e importe.</p><button class="btn" onclick="cerrarModal()">Cerrar</button>'); return; }
-  const dudas = L.filter((m) => m.duda && !m.descartar && !m.empresa).length;
-  let h = `<h3>Revisa antes de guardar</h3><p class="nota">${L.length} movimientos leídos${dudas ? ` · <b>${dudas} con dudas</b> (en naranja)` : ''}. Los repetidos y los de empresa no se guardan.</p><div class="ext">`;
+  const dudas = L.filter((m) => m.duda && !m.descartar).length;
+  let h = `<h3>Revisa antes de guardar</h3><p class="nota">${esc(b.nombre || '')} · ${L.length} movimientos${dudas ? ` · <b class="neg">${dudas} con dudas</b>: resuélvelas con un toque` : ' · sin dudas'}. Los repetidos salen desmarcados.</p><div class="ext">`;
   L.forEach((m) => {
+    const lc = m.empresa ? catsE : cats;
     h += `<div class="ext-f${m.descartar ? ' off' : ''}${m.empresa ? ' emp' : ''}${m.duda && !m.descartar ? ' duda' : ''}">
       <label class="ext-ok"><input type="checkbox" ${m.descartar ? '' : 'checked'} onchange="S.extracto[${m.i}].descartar=!this.checked;revisarExtracto()"></label>
-      <div class="ext-c"><div class="ext-l1"><b>${esc(m.concepto)}</b><b class="${m.tipo === 'ingreso' ? 'pos' : ''}">${m.tipo === 'ingreso' ? '+' : '−'}${euros(m.importe)}</b></div>
-      <div class="ext-l2"><small>${esc(m.fecha)}</small>
-      <select onchange="S.extracto[${m.i}].tipo=this.value"><option value="gasto" ${m.tipo === 'gasto' ? 'selected' : ''}>Gasto</option><option value="ingreso" ${m.tipo === 'ingreso' ? 'selected' : ''}>Ingreso</option></select>
-      ${m.tipo === 'gasto' ? `<select onchange="S.extracto[${m.i}].categoria=this.value">${cats.map((c) => `<option ${c === m.categoria ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select><select onchange="S.extracto[${m.i}].comun=this.value==='si'"><option value="si" ${m.comun ? 'selected' : ''}>Común</option><option value="no" ${m.comun ? '' : 'selected'}>Personal</option></select>` : ''}
-      <label class="ext-emp"><input type="checkbox" ${m.empresa ? 'checked' : ''} onchange="S.extracto[${m.i}].empresa=this.checked;revisarExtracto()"> Empresa</label></div>
-      ${m.repetido ? '<small class="ext-d">Parece que ya estaba apuntado</small>' : ''}${m.duda && !m.descartar ? `<small class="ext-d">❓ ${esc(m.duda)}</small>` : ''}</div></div>`;
+      <div class="ext-c"><div class="ext-l1"><input class="ext-con" value="${esc(m.concepto)}" onchange="S.extracto[${m.i}].concepto=this.value"><span class="ext-imp"><b class="${m.tipo === 'ingreso' ? 'pos' : ''}">${m.tipo === 'ingreso' ? '+' : '−'}</b><input class="campo num ${!m.importe ? 'vacio-i' : ''}" inputmode="decimal" value="${m.importe ? String(m.importe).replace('.', ',') : ''}" placeholder="0,00" onchange="S.extracto[${m.i}].importe=numES(this.value);revisarExtracto()"> €</span></div>
+      <div class="ext-l2"><input type="date" value="${esc(m.fecha)}" onchange="S.extracto[${m.i}].fecha=this.value">
+      <select onchange="S.extracto[${m.i}].tipo=this.value;revisarExtracto()">${[['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['aporte', 'Al bote']].map((o) => `<option value="${o[0]}" ${m.tipo === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
+      ${m.tipo === 'gasto' || (m.empresa && m.tipo !== 'aporte') ? `<select onchange="S.extracto[${m.i}].categoria=this.value">${lc.map((c) => `<option ${c === m.categoria ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}
+      ${m.tipo === 'gasto' && !m.empresa ? `<select onchange="S.extracto[${m.i}].comun=this.value==='si'"><option value="si" ${m.comun ? 'selected' : ''}>Común</option><option value="no" ${m.comun ? '' : 'selected'}>Personal</option></select>` : ''}
+      ${mixta ? `<label class="ext-emp"><input type="checkbox" ${m.empresa ? 'checked' : ''} onchange="S.extracto[${m.i}].empresa=this.checked;S.extracto[${m.i}].categoria=this.checked?'${esc(catsE[catsE.length - 1] || '')}':'Otros';revisarExtracto()"> Empresa</label>` : ''}</div>
+      ${m.repetido ? '<small class="ext-d">Parece que ya estaba apuntado</small>' : ''}
+      ${m.duda && !m.descartar ? `<div class="ext-duda"><small>❓ ${esc(m.duda)}</small><div class="ext-rb">${m.importe ? `<button onclick="resolverDuda(${m.i},'comun')">Común</button><button onclick="resolverDuda(${m.i},'personal')">Personal</button>${mixta ? `<button onclick="resolverDuda(${m.i},'empresa')">Empresa</button>` : ''}<button onclick="resolverDuda(${m.i},'bote')">Al bote</button>` : ''}<button onclick="resolverDuda(${m.i},'fuera')">No guardar</button></div></div>` : ''}</div></div>`;
   });
-  const n = L.filter((m) => !m.descartar && !m.empresa).length;
-  h += `</div><button class="btn" onclick="guardarExtracto()">Guardar ${n} movimientos</button><button class="btn sec" onclick="S.extracto=null;cerrarModal()">Cancelar</button>`;
+  const sel = L.filter((m) => !m.descartar), sinImp = sel.filter((m) => !m.importe).length;
+  h += '</div>';
+  if (S.extSaldo !== null && S.extSaldo !== undefined) h += `<label class="ext-cuadre"><input type="checkbox" ${S.extCuadrar ? 'checked' : ''} onchange="S.extCuadrar=this.checked"> ${b.configurada ? 'Cuadrar la cuenta' : 'Usar como saldo de hoy'} con el saldo de la captura: <b class="num">${eur(S.extSaldo)}</b></label>`;
+  h += `<button class="btn" ${sinImp ? 'disabled' : ''} onclick="guardarExtracto()">${sinImp ? `Falta el importe de ${sinImp}` : `Guardar ${sel.length} movimientos`}</button><button class="btn sec" onclick="S.extracto=null;cerrarModal()">Cancelar</button>`;
   modal(h);
 }
 function guardarExtracto() {
-  const lista = (S.extracto || []).filter((m) => !m.descartar && !m.empresa);
+  const lista = (S.extracto || []).filter((m) => !m.descartar), p = { lista, banco: S.extBanco };
+  if (S.extCuadrar && S.extSaldo !== null && S.extSaldo !== undefined) p.saldo = S.extSaldo;
   cerrarModal(); S.extracto = null;
-  call('guardarCuentas', { lista }, (r) => { S.d = r; S.din = 'movs'; render(); toast(`Guardados ${r.importados || lista.length} movimientos`); sonido('coin'); });
+  call('guardarCuentas', p, (r) => { S.d = r; S.din = 'movs'; render(); toast(`✓ Guardados ${r.importados || lista.length} movimientos${p.saldo !== undefined ? ' y cuenta cuadrada' : ''}`); sonido('coin'); });
 }
 
-const TIPO_CUENTA = { gasto: 'Gasto', ingreso: 'Ingreso', aporte: 'Al bote común', ahorro: 'Ahorro' };
+const TIPO_CUENTA = { gasto: 'Gasto', ingreso: 'Ingreso', aporte: 'Al bote común', ahorro: 'Ahorro', traspaso: 'Traspaso', sueldo: 'De la empresa a lo personal', ajuste: 'Ajuste' };
 function nombreMes(m) { const [y, mm] = m.split('-'); return MESES[+mm - 1] + ' ' + y; }
+function opcBancos(sel, incluirComun, soloMixta) { return misBancos(incluirComun).filter((b) => !soloMixta || b.tipo === 'mixta').map((b) => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${esc(b.nombre)}</option>`).join(''); }
 function formCuenta(tipo, objetivo) {
-  const x = S.d.dinero, t = { gasto: 'Nuevo gasto', ingreso: 'Nuevo ingreso', aporte: 'Dinero al bote común', ahorro: 'Meter en el sobre de ahorro' }[tipo];
-  modal(`<h3>${t}</h3><label class="lab">Importe (€)</label><input class="campo" id="cu-i" type="number" inputmode="decimal" step="0.01" placeholder="0,00">
-  <label class="lab">${tipo === 'ingreso' ? 'De dónde (nómina, paro, Efecto Mariposa…)' : 'Concepto'}</label><input class="campo" id="cu-c" placeholder="${tipo === 'gasto' ? 'Ej. Compra en el súper' : ''}">
-  ${tipo === 'gasto' ? `<label class="lab">¿Es común o solo tuyo?</label><div class="segm" id="cu-com"><button data-v="si" class="on" onclick="segm(this)">Común (casa, Ava…)</button><button data-v="no" onclick="segm(this)">Personal</button></div>
+  const x = S.d.dinero, t = { gasto: 'Nuevo gasto', ingreso: 'Nuevo ingreso', aporte: 'Dinero al bote común', ahorro: 'Meter en el sobre de ahorro', traspaso: 'Pasar dinero entre cuentas', sueldo: 'Pasarme dinero de la empresa' }[tipo];
+  const mias = misBancos(tipo === 'gasto'), def = (mias.find((b) => b.tipo === 'mixta' || b.tipo === 'personal') || mias[0] || {}).id || '', mixta = mias.some((b) => b.tipo === 'mixta');
+  modal(`<h3>${t}</h3><label class="lab">Importe (€)</label><input class="campo num" id="cu-i" inputmode="decimal" placeholder="0,00">
+  ${tipo === 'sueldo' ? '<p class="nota">Pasa dinero de la parte de empresa a tu parte personal (tu sueldo). No cambia el saldo del banco.</p>' : `<label class="lab">${tipo === 'ingreso' ? 'De dónde (nómina, paro, cliente…)' : 'Concepto'}</label><input class="campo" id="cu-c" placeholder="${tipo === 'gasto' ? 'Ej. Compra en el súper' : ''}">`}
+  ${mias.length ? `<label class="lab">${tipo === 'traspaso' || tipo === 'aporte' ? 'Desde la cuenta' : 'Cuenta'}</label><select class="campo" id="cu-b" onchange="cuEmp()">${opcBancos(def, tipo === 'gasto', tipo === 'sueldo')}</select>` : ''}
+  ${tipo === 'traspaso' ? `<label class="lab">A la cuenta</label><select class="campo" id="cu-d">${(x.bancos || []).map((b) => `<option value="${b.id}">${esc(b.nombre)} (${esc(nomP(b.quien))})</option>`).join('')}</select>` : ''}
+  ${(tipo === 'gasto' || tipo === 'ingreso') && mixta ? `<div id="cu-amb"><label class="lab">¿Es de la empresa?</label><div class="segm" id="cu-e"><button data-v="no" class="on" onclick="segm(this);cuEmp()">Personal o casa</button><button data-v="si" onclick="segm(this);cuEmp()">Empresa</button></div></div>` : ''}
+  ${tipo === 'gasto' ? `<div id="cu-com-w"><label class="lab">¿Es común o solo tuyo?</label><div class="segm" id="cu-com"><button data-v="si" class="on" onclick="segm(this)">Común (casa, Ava…)</button><button data-v="no" onclick="segm(this)">Personal</button></div></div>
   <label class="lab">Categoría</label><select class="campo" id="cu-cat">${x.categorias.map((c) => `<option>${esc(c)}</option>`).join('')}</select>` : ''}
   ${tipo === 'ahorro' ? `<label class="lab">Objetivo</label><select class="campo" id="cu-o">${x.objetivos.map((o) => `<option value="${o.id}" ${o.id === objetivo ? 'selected' : ''}>${esc(o.nombre)}</option>`).join('')}</select>` : ''}
   <label class="lab">Día</label><input class="campo" id="cu-f" type="date" value="${S.d.fecha}">
   <button class="btn" onclick="guardaCuenta('${tipo}')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  cuEmp();
+}
+function cuEmp() {
+  const b = (S.d.dinero.bancos || []).find((k) => k.id === ($('cu-b') || {}).value) || {}, amb = $('cu-amb');
+  if (amb) amb.style.display = b.tipo === 'mixta' ? '' : 'none';
+  const emp = b.tipo === 'mixta' && $('cu-e') && valSegm('cu-e') === 'si', cat = $('cu-cat'), w = $('cu-com-w');
+  if (cat) { const l = emp ? S.d.dinero.categEmpresa : S.d.dinero.categorias; if (cat.dataset.e !== String(emp)) { cat.innerHTML = l.map((c) => `<option>${esc(c)}</option>`).join(''); cat.dataset.e = String(emp); } }
+  if (w) w.style.display = emp ? 'none' : '';
 }
 function guardaCuenta(tipo) {
-  const i = parseFloat(String($('cu-i').value).replace(',', '.')); if (!i) { toast('Pon el importe'); return; }
-  const p = { tipo, importe: i, concepto: $('cu-c').value, fecha: $('cu-f').value };
+  const i = numES($('cu-i').value); if (!i) { toast('Pon el importe'); return; }
+  const p = { tipo, importe: i, concepto: $('cu-c') ? $('cu-c').value : '', fecha: $('cu-f').value };
+  if ($('cu-b')) p.banco = $('cu-b').value;
+  if ($('cu-d')) p.destino = $('cu-d').value;
+  const b = (S.d.dinero.bancos || []).find((k) => k.id === p.banco) || {};
+  if ($('cu-e') && b.tipo === 'mixta') p.ambito = valSegm('cu-e') === 'si' ? 'empresa' : 'personal';
   if (tipo === 'gasto') { p.comun = valSegm('cu-com') === 'si'; p.categoria = $('cu-cat').value; }
   if (tipo === 'ahorro') p.objetivo = $('cu-o').value;
-  cerrarModal(); act('cuenta', p, 'Apuntado', () => sonido('coin'));
+  cerrarModal(); act('cuenta', p, '✓ Apuntado', () => sonido('coin'));
 }
 function menuCuenta(id) {
   const m = S.d.dinero.movimientos.find((x) => x.id === id); if (!m) return;
-  modal(`<h3>${esc(m.concepto || TIPO_CUENTA[m.tipo])}</h3><p class="nota">${esc(m.fecha)} · ${euros(m.importe)}</p><button class="btn" onclick="editaCuenta('${id}')">✏️ Editar</button><button class="btn sec" onclick="cerrarModal();borraCuenta('${id}')">🗑 Borrar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  modal(`<h3>${esc(m.concepto || TIPO_CUENTA[m.tipo])}</h3><p class="nota">${esc(fechaLarga(m.fecha))} · <b class="num">${eur(m.importe)}</b>${m.bancoNombre ? ' · ' + esc(m.bancoNombre) : ''}</p><button class="btn" onclick="editaCuenta('${id}')">✏️ Editar</button><button class="btn sec" onclick="cerrarModal();borraCuenta('${id}')">🗑 Borrar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function editaCuenta(id) {
-  const m = S.d.dinero.movimientos.find((x) => x.id === id), cats = S.d.dinero.categorias; if (!m) return;
+  const m = S.d.dinero.movimientos.find((x) => x.id === id), x = S.d.dinero; if (!m) return;
+  const b = (x.bancos || []).find((k) => k.id === m.banco) || {}, cats = m.ambito === 'empresa' ? x.categEmpresa : x.categorias;
   modal(`<h3>Editar movimiento</h3><label class="lab">Tipo</label><select class="campo" id="ec-t">${Object.keys(TIPO_CUENTA).map((k) => `<option value="${k}" ${k === m.tipo ? 'selected' : ''}>${TIPO_CUENTA[k]}</option>`).join('')}</select>
-  <label class="lab">Importe (€)</label><input class="campo" id="ec-i" type="number" step="0.01" inputmode="decimal" value="${m.importe}">
+  <label class="lab">Importe (€)</label><input class="campo num" id="ec-i" inputmode="decimal" value="${String(m.importe).replace('.', ',')}">
   <label class="lab">Concepto</label><input class="campo" id="ec-c" value="${esc(m.concepto || '')}">
+  ${(x.bancos || []).length ? `<label class="lab">Cuenta</label><select class="campo" id="ec-b">${(x.bancos || []).map((k) => `<option value="${k.id}" ${k.id === m.banco ? 'selected' : ''}>${esc(k.nombre)}</option>`).join('')}</select>` : ''}
+  ${b.tipo === 'mixta' ? `<label class="lab">¿De la empresa?</label><div class="segm" id="ec-e"><button data-v="no" class="${m.ambito === 'empresa' ? '' : 'on'}" onclick="segm(this)">Personal o casa</button><button data-v="si" class="${m.ambito === 'empresa' ? 'on' : ''}" onclick="segm(this)">Empresa</button></div>` : ''}
   <label class="lab">Categoría</label><select class="campo" id="ec-cat">${cats.map((c) => `<option ${c === m.categoria ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
   <label class="lab">¿Común o personal?</label><div class="segm" id="ec-com"><button data-v="si" class="${m.comun ? 'on' : ''}" onclick="segm(this)">Común</button><button data-v="no" class="${m.comun ? '' : 'on'}" onclick="segm(this)">Personal</button></div>
   <label class="lab">Día</label><input class="campo" id="ec-f" type="date" value="${esc(m.fecha)}">
-  <button class="btn" onclick="cerrarModal();act('editarCuenta',{id:'${id}',tipo:$('ec-t').value,importe:$('ec-i').value,concepto:$('ec-c').value,categoria:$('ec-cat').value,comun:valSegm('ec-com')==='si',fecha:$('ec-f').value},'Movimiento actualizado')">Guardar cambios</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  <button class="btn" onclick="guardaEdicion('${id}')">Guardar cambios</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaEdicion(id) {
+  const p = { id, tipo: $('ec-t').value, importe: numES($('ec-i').value), concepto: $('ec-c').value, categoria: $('ec-cat').value, comun: valSegm('ec-com') === 'si', fecha: $('ec-f').value };
+  if ($('ec-b')) p.banco = $('ec-b').value;
+  if ($('ec-e')) p.ambito = valSegm('ec-e') === 'si' ? 'empresa' : 'personal';
+  if (!p.importe) { toast('Pon el importe'); return; }
+  cerrarModal(); act('editarCuenta', p, '✓ Movimiento actualizado');
 }
 function borraCuenta(id) { preguntar('Borrar movimiento', '¿Seguro que quieres borrar este movimiento?', 'Borrar', () => act('borrarCuenta', { id }, 'Borrado')); }
 function formObjetivo(id) {
@@ -1245,7 +1452,7 @@ function renderAva() {
   if (!d.tareas.length) h += '<div class="panel">¡Hoy no hay misiones!</div>';
   h += '</div>';
   const cerrado = !d.deberesOk;
-  h += `<div class="botones3 b4"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()"><span class="bemo">📝</span>Fichas</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#E85D9A" onclick="${cerrado ? "primeroDeberes('pizarra')" : 'abrirPizarra()'}"><span class="bemo">${cerrado ? '🔒' : '🎨'}</span>Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()"><span class="bemo">💬</span>Lumi</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#FF8A3D" onclick="${cerrado ? "primeroDeberes('juegos')" : 'abrirJuegos()'}"><span class="bemo">${cerrado ? '🔒' : '🎮'}</span>Juegos</button></div>`;
+  h += `<div class="botones3 b4 b5"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()"><span class="bemo">📝</span>Fichas</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#E85D9A" onclick="${cerrado ? "primeroDeberes('pizarra')" : 'abrirPizarra()'}"><span class="bemo">${cerrado ? '🔒' : '🎨'}</span>Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()"><span class="bemo">💬</span>Lumi</button><button class="botonazo" style="background:#3F5BD9" onclick="abrirMusica()"><span class="bemo">🎵</span>Música</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#FF8A3D" onclick="${cerrado ? "primeroDeberes('juegos')" : 'abrirJuegos()'}"><span class="bemo">${cerrado ? '🔒' : '🎮'}</span>Juegos</button></div>`;
   h += '<div class="panel"><h3>Papá y mamá</h3><div class="contactos">';
   (d.contactos || []).forEach((c) => {
     const tel = String(c.telefono || '').replace(/[^0-9]/g, ''), num = tel.length === 9 ? '34' + tel : tel;
@@ -1427,6 +1634,12 @@ function pregTexto(tipo, c) {
   if (tipo === 'bd') return '«' + c + '» empieza por…';
   if (tipo === 'leer') return 'Leer «' + c + '»';
   if (tipo === 'ordenar') return 'Ordenar «' + c + '»';
+  if (tipo === 'formas') return c[0] === 'L' ? 'Lados del ' + (FORMAS[c.slice(1)] || [c])[0] : 'Forma: ' + (FORMAS[c] || [c])[0];
+  if (tipo === 'rimas') return 'Rima con «' + c + '»';
+  if (tipo === 'reloj') { const m = c.split(':'); return 'Reloj: ' + txtHora(+m[0], +m[1]).toLowerCase(); }
+  if (tipo === 'decenas') return 'Número ' + c;
+  if (tipo === 'patrones') return 'Serie ' + (c.split(':')[1] || '');
+  if (tipo === 'frases') { const k = c.split('|'); return 'Frase: ' + ((SUJ[+k[0]] || [''])[0]) + (k[2] ? ' y ' + SUJ[+k[2]][0] : '') + (k[1] !== '' && VERB[+k[1]] ? ' ' + VERB[+k[1]][k[2] ? 1 : 0] : ''); }
   if (tipo === 'mayor') { const m = /^([\d,]+)([<>])$/.exec(c); return m ? (m[2] === '<' ? 'El menor de ' : 'El mayor de ') + m[1].replace(/,/g, ', ') : c; }
   if (tipo === 'siguiente') { const m = /^([das])(\d+)(?:x(\d+))?$/.exec(c); if (!m) return c; return m[1] === 'd' ? 'Después del ' + m[2] : m[1] === 'a' ? 'Antes del ' + m[2] : `Serie de ${m[3]} en ${m[3]} desde ${m[2]}`; }
   return c;
@@ -1476,7 +1689,9 @@ const PAL_SIL = [null,
 const COSAS = ['🍎', '⭐', '🐞', '🎈', '🌸', '🐟', '🍓', '🦋'];
 const FICHAS = [
   ['lengua', 'letras', 'Letras', 'Escucha y toca la letra'], ['lengua', 'silabas', 'Sílabas', 'Escucha y toca la sílaba'], ['lengua', 'bd', 'b, d o p', '¿Con qué letra empieza?'], ['lengua', 'leer', 'Leer', 'Lee y toca el dibujo'], ['lengua', 'ordenar', 'Ordena', 'Forma la palabra'],
-  ['mates', 'contar', 'Contar', '¿Cuántos hay?'], ['mates', 'sumar', 'Sumas y restas', 'Calcula y toca el número'], ['mates', 'mayor', 'Mayor y menor', '¿Cuál es más grande?'], ['mates', 'siguiente', 'Qué número va', 'Antes, después y series']
+  ['lengua', 'rimas', 'Rimas', '¿Qué suena igual?'], ['lengua', 'frases', 'Leer frases', 'Lee y toca el dibujo'],
+  ['mates', 'contar', 'Contar', '¿Cuántos hay?'], ['mates', 'sumar', 'Sumas y restas', 'Calcula y toca el número'], ['mates', 'mayor', 'Mayor y menor', '¿Cuál es más grande?'], ['mates', 'siguiente', 'Qué número va', 'Antes, después y series'],
+  ['mates', 'formas', 'Formas', 'Círculos, triángulos…'], ['mates', 'patrones', 'Series de dibujos', '¿Qué va ahora?'], ['mates', 'reloj', 'El reloj', '¿Qué hora es?'], ['mates', 'decenas', 'Decenas', 'Barras de diez']
 ];
 const mezcla = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -1486,6 +1701,7 @@ function nombreLetra(l) { return LETRAS[l] || l; }
 /* Cada pregunta tiene una "clave": sirve para no repetir, para repasar lo que falló y para que papá y mamá vean qué le cuesta */
 function genPregunta(tipo, nv, clave) {
   nv = nv || 1;
+  if (['formas', 'patrones', 'rimas', 'frases', 'reloj', 'decenas'].indexOf(tipo) >= 0) return genNueva(tipo, nv, clave);
   if (tipo === 'letras') {
     const pool = LET_NIVEL[nv] || LET_NIVEL[1], ok = clave || al(pool);
     const otras = mezcla(pool.filter((x) => x !== ok)).slice(0, nOps(nv) - 1);
@@ -1570,14 +1786,19 @@ function abrirFichas() {
   if (siNoche()) return;
   sonido('burbuja');
   const div = document.createElement('div'); div.className = 'pizarra fichas';
+  const fi = S.d.fichasInfo || { abiertas: FICHAS.map((f) => f[1]).slice(0, 9), dominadas: [], recomendadas: [] }, abre = (t) => fi.abiertas.indexOf(t) >= 0;
   let h = `<div class="barra-p"><b style="font-size:24px;flex:1">Mis fichas</b><button class="pbtn" onclick="cerrarFichas()">Salir</button></div><div class="fichas-menu">`;
+  const rec = (fi.recomendadas || []).map((t) => FICHAS.find((f) => f[1] === t)).filter(Boolean);
+  if (rec.length) h += `<h3 style="color:#FF8A3D">⭐ Lumi te recomienda hoy</h3><div class="fgrid rec">` + rec.map((f) => `<button class="ficha-btn" style="background:linear-gradient(135deg,#FF8A3D,#FFC23D)" data-t="${f[1]}" onclick="empezarFicha(this.dataset.t)">${f[2]}<small>${f[3]}</small><small class="nivel-f">${'★'.repeat((S.d.fichasNivel || {})[f[1]] || 1)}</small></button>`).join('') + '</div>';
   [['lengua', 'Lengua', '#E85D9A'], ['mates', 'Mates', '#4D8DF7']].forEach(([k, n, col]) => {
-    h += `<h3 style="color:${col}">${n}</h3><div class="fgrid">` + FICHAS.filter((f) => f[0] === k).map((f) => `<button class="ficha-btn" style="background:${col}" data-t="${f[1]}" onclick="empezarFicha(this.dataset.t)">${f[2]}<small>${f[3]}</small><small class="nivel-f">${'★'.repeat((S.d.fichasNivel || {})[f[1]] || 1)}</small></button>`).join('') + '</div>';
+    h += `<h3 style="color:${col}">${n}</h3><div class="fgrid">` + FICHAS.filter((f) => f[0] === k && abre(f[1])).map((f) => `<button class="ficha-btn" style="background:${col}" data-t="${f[1]}" onclick="empezarFicha(this.dataset.t)">${f[2]}<small>${f[3]}</small><small class="nivel-f">${fi.dominadas.indexOf(f[1]) >= 0 ? '👑' : '★'.repeat((S.d.fichasNivel || {})[f[1]] || 1)}</small></button>`).join('') + '</div>';
   });
+  const cerr = FICHAS.filter((f) => !abre(f[1]));
+  if (cerr.length) h += `<p class="nota" style="text-align:center">🔒 Hay ${cerr.length} fichas nuevas esperando. ¡Se abren solas cuando vayas subiendo de nivel!</p>`;
   h += `<p class="nota" style="text-align:center">Cada ficha terminada te da 1 estrella (hasta 3 al día). Hoy llevas ${S.d.fichasHoy || 0}.</p></div>`;
   div.innerHTML = h; document.body.appendChild(div);
   avaAhora('Fichas', 'eligiendo ficha');
-  hablar('¿Qué ficha te apetece hoy, Ava?');
+  hablar(rec.length ? 'Hoy te recomiendo ' + rec.map((f) => f[2]).join(', ') + '. ¿Cuál te apetece?' : '¿Qué ficha te apetece hoy, Ava?');
 }
 function cerrarFichas() { clearInterval(S.fTimer); pararVoz(); const p = document.querySelector('.fichas'); if (p) p.remove(); render(); }
 function empezarFicha(tipo) {
@@ -1599,7 +1820,7 @@ function siguientePregunta() {
   div.innerHTML = `<div class="barra-p"><b style="font-size:20px;flex:1">${esc(FICHAS.find((x) => x[1] === f.tipo)[2])} · ${f.n + 1} de ${f.total}</b><button class="pbtn" onclick="hablar(S.f.q.voz)">🔊 Repetir</button><button class="pbtn" onclick="cerrarFichas()">Salir</button></div>
   <div class="reloj-caja"><div id="reloj" class="reloj"></div></div>
   <div class="pregunta">${q.esp === 'ordenar' ? `<span class="emoji">${q.emoji}</span><button class="pbtn" onclick="hablar(S.f.q.ok)">🔊 Escuchar la palabra</button>` : ''}${q.esp ? '' : q.ver === '🔊' ? `<button class="escuchar" onclick="hablar(S.f.q.voz)">🔊</button>` : q.ver}${q.ayuda ? `<button class="pbtn" onclick="hablar('${esc(q.ayuda)}')">Ayuda: escuchar la palabra</button>` : ''}</div>
-  ${q.esp === 'ordenar' ? `<div class="ord-huecos">${q.sil.map((x, i) => `<span class="hueco" id="hu${i}"></span>`).join('')}</div><div class="opciones">${q.ops.map((o) => `<button class="opcion larga" data-v="${esc(o)}" onclick="responderSil(this)">${esc(o)}</button>`).join('')}</div>` : `<div class="opciones">${q.ops.map((o) => `<button class="opcion${String(o).length > 3 ? ' larga' : ''}" data-v="${esc(o)}" onclick="responder(this)">${esc(o)}</button>`).join('')}</div>`}
+  ${q.esp === 'ordenar' ? `<div class="ord-huecos">${q.sil.map((x, i) => `<span class="hueco" id="hu${i}"></span>`).join('')}</div><div class="opciones">${q.ops.map((o) => `<button class="opcion larga" data-v="${esc(o)}" onclick="responderSil(this)">${esc(o)}</button>`).join('')}</div>` : `<div class="opciones${q.largas ? ' largas' : ''}">${q.ops.map((o) => `<button class="opcion${q.lab ? ' forma' : String(o).length > 3 ? ' larga' : ''}" data-v="${esc(o)}" onclick="responder(this)">${q.lab ? q.lab[o] : esc(o)}</button>`).join('')}</div>`}
   <div class="camino">${Array.from({ length: f.total }, (_, i) => `<span class="paso${i < f.n ? ' hecho' : i === f.n ? ' aqui' : ''}">${i < f.n ? '⭐' : i === f.n ? '🦋' : ''}</span>`).join('')}<span class="paso meta">🏁</span></div>`;
   pintarReloj();
   avaAhora('Fichas', `${FICHAS.find((x) => x[1] === f.tipo)[2]}: pregunta ${f.n + 1} de ${f.total}, ${f.aciertos} bien`);
@@ -1650,8 +1871,191 @@ function terminarFicha() {
 }
 
 
+/* ===== 3.13 · Fichas nuevas que se abren solas: formas, series, rimas, frases, reloj y decenas ===== */
+const FORMAS = {
+  circulo: ['círculo', '<circle cx="50" cy="50" r="38"/>'], cuadrado: ['cuadrado', '<rect x="14" y="14" width="72" height="72" rx="3"/>'], triangulo: ['triángulo', '<polygon points="50,10 90,86 10,86"/>'],
+  rectangulo: ['rectángulo', '<rect x="6" y="28" width="88" height="44" rx="3"/>'], estrella: ['estrella', '<polygon points="50,6 61,38 95,38 67,58 78,92 50,72 22,92 33,58 5,38 39,38"/>'], corazon: ['corazón', '<path d="M50 88 C10 60 6 34 26 22 C38 15 48 22 50 30 C52 22 62 15 74 22 C94 34 90 60 50 88Z"/>'],
+  rombo: ['rombo', '<polygon points="50,6 90,50 50,94 10,50"/>'], ovalo: ['óvalo', '<ellipse cx="50" cy="50" rx="42" ry="28"/>'], hexagono: ['hexágono', '<polygon points="28,12 72,12 94,50 72,88 28,88 6,50"/>']
+};
+const LADOS = { triangulo: 3, cuadrado: 4, rectangulo: 4, rombo: 4, hexagono: 6, circulo: 0 };
+const COL_F = ['#FF5D73', '#4D8DF7', '#FFC23D', '#3FA556', '#7C5CFF', '#FF8A3D'];
+function svgForma(k, col) { return `<svg viewBox="0 0 100 100" class="forma-svg"><g fill="${col || al(COL_F)}" stroke="#2A2150" stroke-width="3">${FORMAS[k][1]}</g></svg>`; }
+const RIMAS = { ato: [['gato', '🐱'], ['pato', '🦆'], ['zapato', '👞']], una: [['luna', '🌙'], ['cuna', '🛏️']], on: [['ratón', '🐭'], ['melón', '🍈'], ['camión', '🚚'], ['avión', '✈️'], ['balón', '⚽'], ['león', '🦁'], ['corazón', '❤️']], esa: [['mesa', '🪑'], ['fresa', '🍓']], ol: [['sol', '☀️'], ['col', '🥬'], ['caracol', '🐌']], ella: [['estrella', '⭐'], ['botella', '🍾']], ana: [['rana', '🐸'], ['manzana', '🍎'], ['ventana', '🪟']], era: [['pera', '🍐'], ['bandera', '🚩']], ano: [['gusano', '🐛'], ['mano', '✋']], or: [['flor', '🌸'], ['tambor', '🥁'], ['tractor', '🚜']] };
+const SUJ = [['el gato', '🐱'], ['el perro', '🐶'], ['el pato', '🦆'], ['el oso', '🐻'], ['el mono', '🐒'], ['la vaca', '🐄'], ['la rana', '🐸'], ['el pez', '🐟']];
+const VERB = [['come', 'comen', '🍽️'], ['duerme', 'duermen', '💤'], ['nada', 'nadan', '🌊'], ['canta', 'cantan', '🎵'], ['salta', 'saltan', '⬆️'], ['corre', 'corren', '💨']];
+const PATRON_EM = [['🔴', '🔵', '🟡', '🟢'], ['🍎', '🍌', '🍇', '🍓'], ['🐶', '🐱', '🐭', '🐰'], ['⭐', '🌙', '☀️', '☁️'], ['🚗', '🚲', '🚀', '⛵']];
+const HORAS_N = ['doce', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce'];
+function svgReloj(h, m) {
+  const am = m * 6, ah = (h % 12) * 30 + m * 0.5, p = (a, l) => [50 + l * Math.sin(a * Math.PI / 180), 50 - l * Math.cos(a * Math.PI / 180)];
+  const [xm, ym] = p(am, 34), [xh, yh] = p(ah, 22);
+  let n = ''; for (let i = 1; i <= 12; i++) { const [x, y] = p(i * 30, 40); n += `<text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="9" font-weight="700" fill="#2A2150">${i}</text>`; }
+  return `<svg viewBox="0 0 100 100" class="reloj-svg"><circle cx="50" cy="50" r="47" fill="#fff" stroke="#7C5CFF" stroke-width="4"/>${n}<line x1="50" y1="50" x2="${xh}" y2="${yh}" stroke="#2A2150" stroke-width="5" stroke-linecap="round"/><line x1="50" y1="50" x2="${xm}" y2="${ym}" stroke="#E85D9A" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="50" r="3.5" fill="#2A2150"/></svg>`;
+}
+function txtHora(h, m) { const hh = h % 12 === 0 ? 12 : h % 12, sig = (hh % 12) + 1; if (m === 0) return (hh === 1 ? 'La una' : 'Las ' + HORAS_N[hh]) + ' en punto'; if (m === 30) return (hh === 1 ? 'La una' : 'Las ' + HORAS_N[hh]) + ' y media'; if (m === 15) return (hh === 1 ? 'La una' : 'Las ' + HORAS_N[hh]) + ' y cuarto'; return (sig === 1 ? 'La una' : 'Las ' + HORAS_N[sig]) + ' menos cuarto'; }
+function genNueva(tipo, nv, clave) {
+  if (tipo === 'formas') {
+    const pool = nv === 1 ? ['circulo', 'cuadrado', 'triangulo'] : nv === 2 ? ['circulo', 'cuadrado', 'triangulo', 'rectangulo', 'estrella', 'corazon'] : Object.keys(FORMAS);
+    if (nv === 3 && (clave ? clave.indexOf('L') === 0 : Math.random() < 0.4)) {
+      const k = clave ? clave.slice(1) : al(['triangulo', 'cuadrado', 'hexagono', 'rectangulo']), ok = LADOS[k];
+      return { voz: '¿Cuántos lados tiene esta forma?', ver: svgForma(k), ops: mezcla([...new Set([ok, 3, 4, 6, 5])].slice(0, 4)), ok, clave: 'L' + k };
+    }
+    const ok = clave || al(pool), ops = mezcla([ok, ...mezcla(pool.filter((x) => x !== ok)).slice(0, nOps(nv) - 1)]), lab = {};
+    ops.forEach((k) => { lab[k] = svgForma(k); });
+    return { voz: `¿Dónde está el ${FORMAS[ok][0]}?`, ver: '🔊', ops, lab, ok, clave: ok };
+  }
+  if (tipo === 'patrones') {
+    let em, pat;
+    if (clave) { const c = clave.split(':'); em = PATRON_EM[+c[0]]; pat = c[1]; } else { const i = rnd(0, PATRON_EM.length - 1); em = PATRON_EM[i]; pat = al(nv === 1 ? ['AB'] : nv === 2 ? ['AAB', 'ABC', 'ABB'] : ['ABCD', 'AABB', 'ABAC']); clave = i + ':' + pat; }
+    const ser = []; for (let i = 0; i < pat.length * 2 + 1; i++) ser.push(em['ABCD'.indexOf(pat[i % pat.length])]);
+    const ok = ser.pop(), ops = mezcla([...new Set([ok].concat(em.slice(0, Math.max(3, new Set(pat).size + 1))))].slice(0, nOps(nv)));
+    return { voz: '¿Qué dibujo va ahora? Mira la serie.', ver: `<span class="serie">${ser.join(' ')} <b>?</b></span>`, ops, ok, clave };
+  }
+  if (tipo === 'rimas') {
+    const grupos = Object.keys(RIMAS), g = clave ? grupos.find((k) => RIMAS[k].some((x) => x[0] === clave)) : al(grupos);
+    const lista = RIMAS[g], base = clave ? lista.find((x) => x[0] === clave) : al(lista), par = al(lista.filter((x) => x !== base));
+    const otras = mezcla(grupos.filter((k) => k !== g).map((k) => al(RIMAS[k]))).slice(0, nOps(nv) - 1);
+    return { voz: `¿Qué rima con ${base[0]}?`, ver: nv >= 3 ? '🔊' : `<span class="emoji">${base[1]}</span>`, ops: mezcla([par[1], ...otras.map((x) => x[1])]), ok: par[1], clave: base[0], ayuda: nv >= 3 ? '' : base[0] };
+  }
+  if (tipo === 'frases') {
+    let s1, v, s2;
+    if (clave) { const c = clave.split('|'); s1 = SUJ[+c[0]]; v = c[1] === '' ? null : VERB[+c[1]]; s2 = c[2] ? SUJ[+c[2]] : null; }
+    else { s1 = al(SUJ); v = nv >= 2 ? al(VERB) : null; s2 = nv >= 3 ? al(SUJ.filter((x) => x !== s1)) : null; clave = SUJ.indexOf(s1) + '|' + (v ? VERB.indexOf(v) : '') + '|' + (s2 ? SUJ.indexOf(s2) : ''); }
+    const frase = s2 ? `${s1[0]} y ${s2[0]} ${v[1]}` : v ? `${s1[0]} ${v[0]}` : s1[0], dib = (a, b, c) => a[1] + (c ? c[1] : '') + (b ? b[2] : ''), ok = dib(s1, v, s2), set = new Set([ok]);
+    let t = 0; while (set.size < nOps(nv) && t++ < 40) { const a = Math.random() < 0.5 ? s1 : al(SUJ), b = v ? (Math.random() < 0.5 ? v : al(VERB)) : null, c = s2 ? (Math.random() < 0.5 ? s2 : al(SUJ)) : null; set.add(dib(a, b, c)); }
+    return { voz: 'Lee la frase y toca su dibujo.', ver: `<span class="palabra frase">${frase}</span>`, ops: mezcla([...set]), ok, clave, ayuda: frase };
+  }
+  if (tipo === 'reloj') {
+    let h, m;
+    if (clave) { const c = clave.split(':'); h = +c[0]; m = +c[1]; } else { h = rnd(1, 12); m = nv === 1 ? 0 : nv === 2 ? al([0, 30]) : al([0, 15, 30, 45]); }
+    const ok = txtHora(h, m), set = new Set([ok]); let t = 0;
+    while (set.size < nOps(nv) && t++ < 40) set.add(txtHora(Math.random() < 0.5 ? h : rnd(1, 12), nv === 1 ? 0 : Math.random() < 0.5 ? m : al(nv === 2 ? [0, 30] : [0, 15, 30, 45])));
+    return { voz: '¿Qué hora marca el reloj?', ver: svgReloj(h, m), ops: mezcla([...set]), ok, clave: h + ':' + m, largas: true };
+  }
+  /* decenas */
+  const n = clave ? +clave : rnd(nv === 1 ? 11 : nv === 2 ? 20 : 40, nv === 1 ? 20 : nv === 2 ? 50 : 99), dec = Math.floor(n / 10), uni = n % 10;
+  return { voz: '¿Qué número es? Cada barra vale diez.', ver: `<span class="decenas">${'<i class="dbarra"></i>'.repeat(dec)}<span class="duni">${'<i></i>'.repeat(uni)}</span></span>`, ops: mezcla([...new Set([n, n + 10 > 99 ? n - 10 : n + 10, dec + uni * 10 !== n && uni ? uni * 10 + dec : n + 1, n - 1])].slice(0, nOps(nv))), ok: n, clave: String(n) };
+}
+
+/* ===== 3.13 · Juegos nuevos: reflejos, oído, deporte y estatuas ===== */
+function tono(f, dur, cuando, tipo, vol) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + (cuando || 0); o.type = tipo || 'sine'; o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol || .25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.start(t); o.stop(t + dur + .05); } catch (e) {}
+}
+/* Semáforo: toca cuando se ponga verde (reflejos) */
+function jSemaforo() {
+  S.juego = { tipo: 'semaforo', ronda: 0, mejor: 0, estado: 'rojo' };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('Semáforo', '<span id="sf-m">¡Rápida!</span>') + `<div class="sf-zona"><button class="sf-luz rojo" id="sf" onclick="sfToca()"></button><p class="sf-txt" id="sf-t">Espera al verde… y ¡toca!</p></div>`;
+  hablar('Cuando la luz se ponga verde, ¡tócala muy rápido! Si está roja, espera.');
+  setTimeout(sfRonda, 2600);
+}
+function sfRonda() {
+  const j = S.juego; if (!j || j.tipo !== 'semaforo') return;
+  j.estado = 'rojo'; const b = $('sf'); if (!b) return; b.className = 'sf-luz rojo'; $('sf-t').textContent = 'Espera…';
+  j.t = setTimeout(() => { if (!S.juego || S.juego.tipo !== 'semaforo') return; j.estado = 'verde'; j.ini = Date.now(); b.className = 'sf-luz verde'; $('sf-t').textContent = '¡YA!'; tono(880, .15); }, 1200 + Math.random() * 2800);
+}
+function sfToca() {
+  const j = S.juego; if (!j || j.tipo !== 'semaforo') return;
+  if (j.estado === 'rojo') { clearTimeout(j.t); sonido('burbuja'); $('sf-t').textContent = '¡Uy! Había que esperar al verde'; hablar('¡Espera al verde!'); setTimeout(sfRonda, 1500); return; }
+  if (j.estado !== 'verde') return;
+  const ms = Date.now() - j.ini; j.estado = 'fin'; j.ronda++; if (!j.mejor || ms < j.mejor) j.mejor = ms;
+  sonido('coin'); $('sf').className = 'sf-luz azul'; $('sf-t').textContent = (ms / 1000).toFixed(2).replace('.', ',') + ' segundos' + (ms === j.mejor ? ' · ¡tu récord!' : '');
+  $('sf-m').textContent = 'récord ' + (j.mejor / 1000).toFixed(2).replace('.', ',') + ' s';
+  hablar(ms < 450 ? al(['¡Como un rayo!', '¡Rapidísima!']) : ms < 800 ? al(['¡Muy bien!', '¡Buenos reflejos!']) : '¡Bien! Prueba más rápido.');
+  if (j.ronda % 5 === 0) confeti(30);
+  setTimeout(sfRonda, 1700);
+}
+/* Oído: agudo o grave, rápido o lento, cuántas veces suena */
+function jOido() { S.juego = { tipo: 'oido', puntos: 0 }; oRonda(); }
+function oRonda() {
+  const j = S.juego; if (!j || j.tipo !== 'oido') return;
+  const modo = al(['agudo', 'rapido', 'cuantos']), div = document.querySelector('.juegos'); j.modo = modo;
+  let ops, voz;
+  if (modo === 'agudo') { j.ok = al(['🐦', '🐘']); ops = ['🐦', '🐘']; voz = '¿Suena fino como un pajarito o gordo como un elefante?'; j.suena = () => { const f = j.ok === '🐦' ? 1100 : 180; [0, .45].forEach((d) => tono(f, .35, d, 'triangle')); }; }
+  else if (modo === 'rapido') { j.ok = al(['🐇', '🐢']); ops = ['🐇', '🐢']; voz = '¿Va rápido como un conejo o lento como una tortuga?'; j.suena = () => { const p = j.ok === '🐇' ? .16 : .6; for (let i = 0; i < 5; i++) tono(660, .1, i * p, 'square', .12); }; }
+  else { const n = rnd(1, 4); j.ok = String(n); ops = ['1', '2', '3', '4']; voz = '¿Cuántas veces suena? Escucha bien.'; j.suena = () => { for (let i = 0; i < n; i++) tono(784, .18, i * .5, 'sine'); }; }
+  div.innerHTML = cabeceraJuego('Oído fino', '<span id="o-p">' + j.puntos + '</span> ⭐') + `<div class="pregunta"><button class="escuchar" onclick="S.juego.suena()">🔊</button></div><div class="opciones">${ops.map((o) => `<button class="opcion" data-v="${o}" onclick="oResp(this)">${modo === 'cuantos' ? '●'.repeat(+o) + '<small>' + o + '</small>' : o}</button>`).join('')}</div>`;
+  hablar(voz); setTimeout(() => j.suena(), 2600);
+}
+function oResp(b) {
+  const j = S.juego; if (!j || j.tipo !== 'oido') return;
+  if (b.dataset.v === j.ok) { b.classList.add('bien'); j.puntos++; sonido('coin'); hablar(al(['¡Qué oído!', '¡Muy bien!', '¡Eso es!'])); setTimeout(oRonda, 1400); }
+  else { b.classList.add('mal'); sonido('burbuja'); hablar('Escucha otra vez.'); setTimeout(() => { b.classList.remove('mal'); j.suena(); }, 900); }
+}
+/* Deporte con Lumi: Ava elige el deporte y hace los movimientos */
+const DEPORTES = [
+  ['Fútbol', '⚽', [['Chuta con la pierna derecha', '🦵'], ['Ahora con la izquierda', '🦶'], ['Corre en el sitio', '🏃‍♀️'], ['¡Salta y celebra el gol!', '🙌']]],
+  ['Baile', '💃', [['Mueve las caderas', '💃'], ['Brazos arriba y abajo', '🙆‍♀️'], ['Da una vuelta', '🌀'], ['Aplaude al ritmo', '👏']]],
+  ['Animales', '🐸', [['Salta como una rana', '🐸'], ['Estírate como una jirafa', '🦒'], ['Anda como un pingüino', '🐧'], ['A la pata coja como un flamenco', '🦩']]],
+  ['Gimnasia', '🤸‍♀️', [['Saltos de estrella', '⭐'], ['Toca la punta de los pies', '🙇‍♀️'], ['Brazos de avión', '✈️'], ['Sentadillas de rana', '🐸']]],
+  ['Natación', '🏊‍♀️', [['Nada a crol con los brazos', '🏊‍♀️'], ['Ahora a braza', '🤽‍♀️'], ['Patalea de pie', '🦵'], ['¡Sacude el agua!', '💦']]],
+  ['Kárate', '🥋', [['Puñetazo al aire, despacito', '👊'], ['Patada hacia delante', '🦵'], ['Postura de grulla', '🦩'], ['Saludo de kárate', '🙇‍♀️']]]
+];
+function jDeporte() {
+  S.juego = { tipo: 'deporte' };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('¡A moverse!') + `<div class="fichas-menu"><h3 style="text-align:center">¿Qué deporte hacemos?</h3><div class="fgrid">${DEPORTES.map((d, i) => `<button class="ficha-btn" style="background:${COL_F[i % COL_F.length]}" onclick="dEmpezar(${i})"><span style="font-size:52px">${d[1]}</span>${d[0]}</button>`).join('')}</div></div>`;
+  hablar('¿Qué deporte hacemos hoy, Ava? ¡Elige!');
+}
+function dEmpezar(i) { S.juego = { tipo: 'deporte', d: DEPORTES[i], paso: 0 }; dPaso(); }
+function dPaso() {
+  const j = S.juego; if (!j || j.tipo !== 'deporte') return;
+  clearInterval(S.jLoop);
+  const div = document.querySelector('.juegos');
+  if (j.paso >= j.d[2].length) { div.innerHTML = cabeceraJuego(j.d[0]) + `<div class="fin-ficha">${lumiImg(150, 'celebra')}<h2>¡Campeona de ${esc(j.d[0].toLowerCase())}!</h2><button class="botonazo" style="background:#FF8A3D;max-width:340px" onclick="jDeporte()">Otro deporte</button></div>`; confeti(60); sonido('premio'); hablar('¡Lo has hecho genial! ¡Eres una campeona!'); return; }
+  const m = j.d[2][j.paso]; let s = 12;
+  div.innerHTML = cabeceraJuego(j.d[0], (j.paso + 1) + ' de ' + j.d[2].length) + `<div class="dep-zona"><div class="dep-em">${m[1]}</div><h2>${esc(m[0])}</h2><div class="dep-cuenta" id="dep-c">${s}</div><div class="dep-lumi">${lumiImg(110, 'canta')}</div><button class="botonazo" style="background:#3FA556;max-width:340px" onclick="S.juego.paso++;dPaso()">¡Hecho! 💪</button></div>`;
+  hablar(m[0] + '. ¡Vamos!');
+  S.jLoop = setInterval(() => { s--; const c = $('dep-c'); if (c) c.textContent = Math.max(0, s); if (s > 0) tono(s <= 3 ? 880 : 520, .08, 0, 'square', .08); if (s === 0) { clearInterval(S.jLoop); sonido('ok'); hablar('¡Muy bien!'); setTimeout(() => { if (S.juego === j) { j.paso++; dPaso(); } }, 1200); } }, 1000);
+}
+/* Estatuas: suena la música, Ava baila; cuando para, ¡estatua! */
+const MELODIA = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587];
+function jEstatuas() {
+  S.juego = { tipo: 'estatuas', n: 0, rondas: 0 };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('Estatuas', '<span id="es-r">0</span> 🗿') + `<div class="dep-zona"><div class="es-lumi baila" id="es-l">${lumiImg(170, 'canta')}</div><h2 id="es-t">¡A bailar!</h2></div>`;
+  hablar('Cuando suene la música, ¡baila! Cuando pare, te quedas quieta como una estatua.');
+  setTimeout(esBaila, 3500);
+}
+function esBaila() {
+  const j = S.juego; if (!j || j.tipo !== 'estatuas') return;
+  const t = $('es-t'), l = $('es-l'); if (!t) return;
+  t.textContent = '¡A bailar! 💃'; l.className = 'es-lumi baila';
+  let k = 0; const fin = 8 + rnd(0, 10);
+  clearInterval(S.jLoop);
+  S.jLoop = setInterval(() => { tono(MELODIA[j.n++ % MELODIA.length], .22, 0, 'triangle', .18); if (j.n % 2 === 0) tono(130, .12, 0, 'sine', .25); if (++k >= fin) { clearInterval(S.jLoop); esPara(); } }, 260);
+}
+function esPara() {
+  const j = S.juego; if (!j || j.tipo !== 'estatuas') return;
+  $('es-t').textContent = '¡ESTATUA! 🗿'; $('es-l').className = 'es-lumi quieta'; hablar('¡Estatua!');
+  j.rondas++; $('es-r').textContent = j.rondas;
+  setTimeout(() => { sonido('ok'); if (j.rondas % 4 === 0) confeti(25); esBaila(); }, 3000);
+}
+
+/* ===== 3.13 · Música con Lumi: abre vuestro Spotify y Lumi baila ===== */
+function abrirMusica() {
+  const noche = esNoche(), lista = (S.d.musica || []).filter((m) => !noche || m.noche);
+  sonido('burbuja');
+  const div = document.createElement('div'); div.className = 'pizarra musica';
+  div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">🎵 Música con Lumi</b><button class="pbtn" onclick="cerrarMusica()">Salir</button></div><div class="mus-zona"><div class="es-lumi baila">${lumiImg(150, 'canta')}</div>
+  <div class="mus-grid">${lista.map((m, i) => `<button class="mus-btn" style="background:${COL_F[i % COL_F.length]}" data-u="${esc(m.url)}" data-n="${esc(m.nombre)}" onclick="ponerMusica(this.dataset.u,this.dataset.n)"><span>${esc(m.icono || '🎵')}</span>${esc(m.nombre)}</button>`).join('')}
+  ${noche ? '' : `<button class="mus-btn" style="background:#2A2150" onclick="cerrarMusica();bailarConLumi()"><span>🗿</span>Estatuas con Lumi</button>`}</div>
+  <p class="nota" style="text-align:center">Se abre Spotify. Cuando termines, vuelve aquí.</p></div>`;
+  document.body.appendChild(div);
+  avaAhora('Música', 'eligiendo música');
+  hablar(noche ? 'Es tarde, Ava. Pongo música tranquila para dormir.' : '¿Qué música ponemos, Ava? ¡Vamos a bailar!');
+}
+function ponerMusica(url, nombre) { avaAhora('Música', 'escuchando ' + nombre); hablar('¡Allá va! ' + nombre + '.'); setTimeout(() => { window.open(url, '_blank'); }, 900); }
+function cerrarMusica() { pararVoz(); const p = document.querySelector('.musica'); if (p) p.remove(); render(); }
+/* Las estatuas también se pueden jugar desde Música, gratis y sin contar como rato de juegos */
+function bailarConLumi() {
+  if (siNoche()) return;
+  const div = document.createElement('div'); div.className = 'pizarra juegos'; document.body.appendChild(div);
+  S.juegoLibre = true; jEstatuas();
+  const sal = document.querySelector('.juegos .barra-p .pbtn'); if (sal) { sal.textContent = 'Salir'; sal.setAttribute('onclick', 'S.juegoLibre=false;cerrarJuegos()'); }
+}
+
 /* ---------- juegos de Ava (cuestan estrellas, duran un rato y tienen un máximo al día) ---------- */
-const JUEGOS = [['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#2EA3A3'], ['topos', 'Topitos', '🐹', '#3FA556'], ['estrellas', 'Atrapa estrellas', '🌟', '#4D8DF7'], ['sombras', 'Sombras', '👤', '#8E2A4B']];
+const JUEGOS = [['deporte', '¡A moverse!', '🤸‍♀️', '#FF8A3D'], ['estatuas', 'Estatuas', '🗿', '#2A2150'], ['semaforo', 'Semáforo', '🚦', '#E0442B'], ['oido', 'Oído fino', '👂', '#2EA3A3'], ['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#3F5BD9'], ['topos', 'Topitos', '🐹', '#3FA556'], ['estrellas', 'Atrapa estrellas', '🌟', '#4D8DF7'], ['sombras', 'Sombras', '👤', '#8E2A4B']];
 function abrirJuegos() {
   if (siNoche()) return;
   sonido('burbuja');
@@ -1705,7 +2109,7 @@ function cabeceraJuego(nombre, extra) { return `<div class="barra-p"><b style="f
 function empezarJuego(id) {
   clearInterval(S.jLoop);
   const g = JUEGOS.find((x) => x[0] === id); avaAhora('Juegos', 'jugando a ' + g[1]);
-  ({ parejas: jParejas, globos: jGlobos, simon: jSimon, topos: jTopos, estrellas: jEstrellas, sombras: jSombras })[id]();
+  ({ parejas: jParejas, globos: jGlobos, simon: jSimon, topos: jTopos, estrellas: jEstrellas, sombras: jSombras, semaforo: jSemaforo, oido: jOido, deporte: jDeporte, estatuas: jEstatuas })[id]();
   relojJuegos();
 }
 /* Parejas: memoria con dibujitos */

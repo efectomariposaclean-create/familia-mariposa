@@ -643,3 +643,4 @@ table.hor-c{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}ta
 .wrap.apoyo .btn,.wrap.apoyo .mini.verde,.wrap.apoyo .inf-b.on{background:var(--acc,#5B4BB5);border-color:var(--acc,#5B4BB5)}.wrap.apoyo .sec-t{color:var(--acc,#5B4BB5)}
 .wrap.apoyo.osc{background:#151A21;color:#E7EDF3;min-height:100vh}.wrap.apoyo.osc .panel-j,.wrap.apoyo.osc .tarea,.wrap.apoyo.osc .ap-ahora{background:#1E2630;color:#E7EDF3;border-color:#2B3542}.wrap.apoyo.osc .nota,.wrap.apoyo.osc small{color:#A9B6C4}.wrap.apoyo.osc .campo{background:#151A21;color:#E7EDF3;border-color:#2B3542}
 body.letra-g .wrap.apoyo{font-size:118%}
+.invita{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#EEF4FF;border-radius:12px;padding:10px 12px;margin-bottom:10px}.invita small{display:block;font-size:12px;color:#5B6478}.invita b{font-size:24px;letter-spacing:3px;font-variant-numeric:tabular-nums}

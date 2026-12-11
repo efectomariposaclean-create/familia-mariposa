@@ -246,15 +246,15 @@ function render() {
 }
 
 /* ================= ADULTOS ================= */
-const TABS = [['hoy', 'Hoy', 'M4 12l5 5L20 6'], ['cal', 'Calendario', 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4'], ['cartas', 'Cartas', 'M4 6h11v14H4zM9 3h11v14'], ['ava', 'Ava', 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z'], ['dinero', 'Dinero', 'M3 7h18v12H3zM3 11h18M16 15h2'], ['nos', 'Nosotros', 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z']];
+const TABS = [['hoy', 'Hoy', 'M4 12l5 5L20 6'], ['listas', 'Listas', 'M3 4h2.5l2.3 11h10.4l2.1-8H6.4M9 20.5h.01M17.5 20.5h.01'], ['cal', 'Calendario', 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4'], ['cartas', 'Cartas', 'M4 6h11v14H4zM9 3h11v14'], ['ava', 'Ava', 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z'], ['dinero', 'Dinero', 'M3 7h18v12H3zM3 11h18M16 15h2'], ['nos', 'Nosotros', 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z']];
 function renderAdulto() {
   const d = S.d, yo = d.yo, ot = d.otro;
   let h = `<div class="adulto" style="--c:${esc(yo.color)};--cd:${oscuro(yo.color)}">`;
   h += `<header class="top"><div><div class="sub">${esc(d.diaTxt)}</div><div class="hola">Hola, ${esc(yo.nombre)}</div></div><div class="top-der">${(() => { const n = (d.avisos || []).filter((a) => !a.leido).length; return `<button class="campana" onclick="verAvisos()" aria-label="Avisos">🔔${n ? `<span class="punto">${n}</span>` : ''}</button>`; })()}<button class="avbtn" onclick="perfil()" aria-label="Mi perfil">${avatar(yo, 50)}</button></div></header>${d.prueba ? '<div class="aviso azul prueba-b"><b>🧪 Modo prueba</b>Podéis mandaros cartas los dos el mismo día y no se bloquea nada. Cuando queráis empezar de verdad: tu foto › Empezar de verdad.</div>' : ''}`;
   h += `<div class="saldos"><div class="saldo" style="background:${claro(yo.color)}"><b style="color:${oscuro(yo.color)}">TÚ</b><span style="color:${oscuro(yo.color)}">${yo.saldo} <small>monedas</small></span></div>`;
   h += `<div class="saldo" style="background:${claro(ot.color)}"><b style="color:${oscuro(ot.color)}">${esc(String(ot.nombre).toUpperCase())}</b><span style="color:${oscuro(ot.color)}">${ot.saldo} <small>monedas</small></span></div></div>`;
-  if (!({ hoy: 1, cal: 1, cartas: 1, ava: 1, dinero: 1, nos: 1 })[S.tab]) S.tab = 'hoy';
-  h += '<main>' + ({ hoy: tabHoy, cal: tabCal, cartas: tabCartas, ava: tabAva, dinero: tabDinero, nos: tabNosotros })[S.tab]() + '</main>';
+  if (!({ hoy: 1, listas: 1, cal: 1, cartas: 1, ava: 1, dinero: 1, nos: 1 })[S.tab]) S.tab = 'hoy';
+  h += '<main>' + ({ hoy: tabHoy, listas: tabListas, cal: tabCal, cartas: tabCartas, ava: tabAva, dinero: tabDinero, nos: tabNosotros })[S.tab]() + '</main>';
   if (S.tab === 'hoy') h += '<button class="fab" onclick="nuevoMenu()" aria-label="Añadir">+</button>';
   h += '<nav class="abajo"><div>';
   TABS.forEach((t) => {
@@ -262,6 +262,7 @@ function renderAdulto() {
     if (t[0] === 'hoy') n = (d.porValidar || []).length;
     if (t[0] === 'ava') n = d.avaHoy.filter((x) => x.estado === 'esperando').length;
     if (t[0] === 'cartas') n = d.cartasRecibidas.length;
+    if (t[0] === 'listas' && d.listas) n = d.listas.items.filter((x) => x.estado === 'falta' && x.importante && (x.lista === 'compra' || x.lista === 'ava')).length;
     if (t[0] === 'nos') n = sinLeerPareja();
     h += `<button class="${S.tab === t[0] ? 'on' : ''}" data-t="${t[0]}" onclick="irTab(this.dataset.t)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t[2]}"/></svg>${t[1]}${n ? `<span class="punto">${n}</span>` : ''}</button>`;
   });
@@ -423,7 +424,7 @@ function noLaHice(id) {
   modal(`<h3>¿Por qué no se ha hecho?</h3><p class="nota">Se resta 1 moneda y queda el motivo, para que lo veáis los dos.</p><input class="campo" id="nh-m" placeholder="Me fui a pádel, no me apetecía…"><div class="chips">${['me fui a pádel', 'no me apetecía', 'se me olvidó', 'preferí descansar'].map((m) => `<button class="chip" onclick="$('nh-m').value=this.textContent">${m}</button>`).join('')}</div><button class="btn" data-id="${id}" onclick="if(!$('nh-m').value.trim()){toast('Pon el motivo');return;}cerrarModal();act('noHecha',{id:this.dataset.id,motivo:$('nh-m').value},'Anotado: −1 moneda')">Anotar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function nuevoMenu() {
-  modal(`<h3>Añadir</h3><button class="btn" onclick="formTarea()">Una tarea</button><button class="btn sec" onclick="formEvento()">Algo en el calendario</button><button class="btn sec" onclick="formNota()">Una nota</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  modal(`<h3>Añadir</h3><button class="btn" onclick="formTarea()">Una tarea</button><button class="btn sec" onclick="formEvento()">Algo en el calendario</button><button class="btn sec" onclick="formNota()">Una nota</button><button class="btn sec" onclick="cerrarModal();S.tab='listas';S.lis='compra';render()">Algo que falta comprar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function formTarea() {
   const d = S.d;
@@ -836,6 +837,124 @@ function tabMas() {
   <button class="btn sec" onclick="salir()">Cambiar de usuario</button>
   <p class="nota" style="text-align:center;margin-top:20px">Familia Mariposa · versión ${esc(d.version || '')}</p>`;
 }
+/* ================= LISTAS 3.14: compra, Ava, lo de cada uno y notas ================= */
+const SEC_EMO = { 'Fruta y verdura': '🥦', 'Carne y pescado': '🍗', 'Lácteos y huevos': '🥛', 'Panadería': '🥖', 'Despensa': '🥫', 'Congelados': '🧊', 'Bebidas': '🧃', 'Limpieza y hogar': '🧽', 'Higiene': '🧴', 'Para Ava': '🧒', 'Otros': '📦', 'Ropa': '👕', 'Calzado': '👟', 'Cole': '🎒', 'Juguetes y deseos': '🧸', 'Me falta': '📌', 'Me gustaría': '✨' };
+function tabListas() {
+  const d = S.d, L = d.listas; S.lis = S.lis || 'compra';
+  if (!L) return '<div class="vacio">Actualiza el servidor para usar las listas.</div>';
+  const cuenta = (l) => L.items.filter((x) => x.lista === l && x.estado === 'falta').length;
+  const pest = [['compra', '🛒 Compra', cuenta('compra')], ['ava', '👧 Ava', cuenta('ava')], [d.yo.id, '🙋 Lo mío', cuenta(d.yo.id)], [d.otro.id, '🎁 ' + d.otro.nombre, cuenta(d.otro.id)], ['notas', '📝 Notas', L.notas.length]];
+  let h = `<div class="lis"><div class="lis-tabs">${pest.map((p) => `<button class="${S.lis === p[0] ? 'on' : ''}" data-l="${esc(p[0])}" onclick="S.lis=this.dataset.l;render()">${esc(p[1])}${p[2] ? `<span>${p[2]}</span>` : ''}</button>`).join('')}</div>`;
+  if (S.lis === 'notas') return h + lisNotas(L) + '</div>';
+  const esOtro = S.lis === d.otro.id;
+  if (!esOtro) h += `<div class="lis-add"><input class="campo" id="li-t" placeholder="${S.lis === 'compra' ? '¿Qué falta? Ej. leche' : S.lis === 'ava' ? '¿Qué le falta a Ava? Ej. leotardos' : '¿Qué te falta o te gustaría?'}" onkeydown="if(event.key==='Enter')anadeItem()"><button class="lis-imp${S.liImp ? ' on' : ''}" onclick="S.liImp=!S.liImp;this.classList.toggle('on')" aria-label="Importante">❗</button><button class="lis-mic mic" onclick="vozLista()" aria-label="Dictar">🎤</button><button class="dbtn prim" onclick="anadeItem()">Añadir</button></div>`;
+  if (S.lis === 'compra') {
+    const c = L.comprando;
+    h += c ? `<div class="lis-compr"><b>🛒 ${c.quien === d.yo.id ? 'Estás comprando' : esc(c.nombre) + ' está comprando'}${c.donde ? ' en ' + esc(c.donde) : ''}</b><span>desde las ${esc(c.hora)}</span>${c.quien === d.yo.id ? '<button class="dbtn prim" onclick="formFinCompra()">He terminado</button>' : ''}</div>`
+      : `<button class="lis-voy" onclick="formVoyCompra()">🛒 Voy a comprar<small>Le avisa a ${esc(d.otro.nombre)} para que apunte lo que falte</small></button>`;
+  }
+  if (S.lis === 'ava') h += tarjetaTallas('ava', 'Tallas de Ava');
+  if (S.lis === d.yo.id) h += tarjetaTallas(d.yo.id, 'Tus tallas');
+  if (esOtro) h += `<p class="nota">Lo que ${esc(d.otro.nombre)} necesita o le gustaría. Si le vas a regalar algo, toca 🎁: ${esc(d.otro.nombre)} no lo verá.</p>` + tarjetaTallas(d.otro.id, 'Tallas de ' + d.otro.nombre, true);
+  const falta = L.items.filter((x) => x.lista === S.lis && x.estado === 'falta'), secs = L.secciones[S.lis === 'compra' || S.lis === 'ava' ? S.lis : 'persona'];
+  if (!falta.length) h += `<div class="vacio">${S.lis === 'compra' ? '¡No falta nada! 🎉' : 'Nada apuntado todavía.'}</div>`;
+  const imp = falta.filter((x) => x.importante);
+  if (imp.length && S.lis !== d.otro.id) h += `<div class="lis-sec imp">❗ Importante</div>` + imp.map((x) => filaItem(x, esOtro)).join('');
+  secs.concat(['Otros']).filter((v, i, a) => a.indexOf(v) === i).forEach((sec) => {
+    const l = falta.filter((x) => (x.seccion || 'Otros') === sec && !(x.importante && S.lis !== d.otro.id)); if (!l.length) return;
+    h += `<div class="lis-sec">${SEC_EMO[sec] || '•'} ${esc(sec)}</div>` + l.map((x) => filaItem(x, esOtro)).join('');
+  });
+  const raros = falta.filter((x) => secs.indexOf(x.seccion) < 0 && x.seccion !== 'Otros' && !(x.importante && S.lis !== d.otro.id));
+  if (raros.length) h += `<div class="lis-sec">📦 Otros</div>` + raros.map((x) => filaItem(x, esOtro)).join('');
+  if (S.lis === 'compra' && L.habituales.length) {
+    const ya = falta.map((x) => x.id);
+    const hab = L.habituales.filter((x) => ya.indexOf(x.id) < 0);
+    if (hab.length) h += `<div class="lis-sec">⭐ Lo de siempre <small>toca para volver a añadir</small></div><div class="lis-hab">${hab.map((x) => `<button data-t="${esc(x.texto)}" onclick="act('item',{lista:'compra',texto:this.dataset.t},'Añadido')">${x.fotoMini ? `<img src="${esc(x.fotoMini)}" alt="">` : ''}${esc(x.texto)}</button>`).join('')}</div>`;
+  }
+  const hechos = L.items.filter((x) => x.lista === S.lis && x.estado === 'comprado').sort((a, b) => (a.fechaHecho < b.fechaHecho ? 1 : -1));
+  if (hechos.length && !esOtro) h += `<details class="lis-hechos"><summary>${S.lis === 'compra' ? 'Comprado' : 'Ya lo tenemos'} estos días (${hechos.length})</summary>${hechos.map((x) => `<div class="li hecho"><button class="li-ck on" data-id="${x.id}" onclick="act('marcarItem',{id:this.dataset.id,hecho:false},'Vuelve a la lista')">✓</button><span class="li-t"><b>${esc(x.texto)}</b><small>${esc(quienTxt(x.por))} · ${esc(String(x.fechaHecho).slice(5, 16))}</small></span></div>`).join('')}</details>`;
+  return h + '</div>';
+}
+function filaItem(x, esOtro) {
+  const d = S.d, det = [x.cantidad, x.talla ? 'talla ' + x.talla : '', x.precio ? x.precio + ' €' : '', x.nota].filter(Boolean).map(esc);
+  if (!esOtro && x.autor && x.autor !== d.yo.id && (x.lista === 'compra' || x.lista === 'ava')) det.push('apuntó ' + esc(quienTxt(x.autor)));
+  if (x.privado) det.push('🔒 solo tú');
+  const res = esOtro && x.reservado ? (x.reservado === d.yo.id ? '<span class="etq verde">🎁 se lo regalas tú</span>' : '') : '';
+  return `<div class="li${x.importante ? ' imp' : ''}">${esOtro ? `<button class="li-ck regalo${x.reservado === d.yo.id ? ' on' : ''}" data-id="${x.id}" onclick="act('reservarItem',{id:this.dataset.id},'Hecho: no lo verá')" aria-label="Se lo regalo yo">🎁</button>` : `<button class="li-ck" data-id="${x.id}" onclick="marcaItem(this)" aria-label="Ya está"></button>`}
+  ${x.fotoMini ? `<button class="li-foto" data-id="${x.id}" onclick="verItem(this.dataset.id)"><img src="${esc(x.fotoMini)}" alt=""></button>` : ''}
+  <button class="li-t" data-id="${x.id}" onclick="verItem(this.dataset.id)"><b>${esc(x.texto)}${x.importante ? ' <span class="etq rojo">importante</span>' : ''}</b>${det.length || res ? `<small>${det.join(' · ')}${res}</small>` : ''}</button>
+  ${x.enlace ? `<a class="li-link" href="${esc(x.enlace)}" target="_blank" rel="noopener" aria-label="Ver enlace">🔗</a>` : ''}
+  ${esOtro ? '' : `<button class="mas" data-id="${x.id}" onclick="formItem(this.dataset.id)" aria-label="Editar">⋯</button>`}</div>`;
+}
+function marcaItem(b) { b.classList.add('on'); b.textContent = '✓'; sonido('pop'); const id = b.dataset.id; setTimeout(() => act('marcarItem', { id, hecho: true }, S.lis === 'compra' ? '✓ Comprado' : '✓ Hecho'), 250); }
+function anadeItem() {
+  const t = $('li-t').value.trim(); if (!t) { toast('Escribe qué falta'); return; }
+  const p = { lista: S.lis, texto: t, importante: !!S.liImp }; S.liImp = false;
+  act('item', p, p.importante ? '❗ Añadido como importante' : 'Añadido', () => { const i = $('li-t'); if (i) i.focus(); });
+}
+function vozLista() {
+  dictar('li-t', (t) => { $('li-t').value = ''; call('listaVoz', { texto: t, lista: S.lis }, (r) => { const hv = r.hechoVoz || []; delete r.hechoVoz; S.d = r; render(); toast(hv.length ? '✓ ' + hv.join(', ') : 'No he entendido qué apuntar'); }); });
+}
+function verItem(id) {
+  const x = S.d.listas.items.find((i) => i.id === id); if (!x) return;
+  modal(`<h3>${esc(x.texto)}</h3>${x.foto ? `<img class="li-grande" src="${esc(x.foto)}" alt="">` : ''}<p class="nota">${[x.cantidad, x.talla ? 'Talla ' + x.talla : '', x.precio ? x.precio + ' €' : ''].filter(Boolean).map(esc).join(' · ')}</p>${x.nota ? `<p>${esc(x.nota)}</p>` : ''}
+  ${x.enlace ? `<a class="btn" href="${esc(x.enlace)}" target="_blank" rel="noopener">🔗 Ver enlace</a>` : ''}${x.lista === S.d.otro.id ? '' : `<button class="btn sec" data-id="${x.id}" onclick="formItem(this.dataset.id)">✏️ Editar o poner foto</button>`}<button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
+}
+function formItem(id) {
+  const x = S.d.listas.items.find((i) => i.id === id); if (!x) return;
+  const secs = S.d.listas.secciones[x.lista === 'compra' || x.lista === 'ava' ? x.lista : 'persona'], pers = x.lista !== 'compra' && x.lista !== 'ava';
+  modal(`<h3>Editar</h3><label class="lab">Qué es</label><input class="campo" id="it-t" value="${esc(x.texto)}">
+  <div class="fila2"><div><label class="lab">Cantidad</label><input class="campo" id="it-c" value="${esc(x.cantidad || '')}" placeholder="2 bricks, 1 kg…"></div><div><label class="lab">${x.lista === 'compra' ? 'Precio aprox. (€)' : 'Talla'}</label><input class="campo" id="it-x" value="${esc(x.lista === 'compra' ? x.precio || '' : x.talla || '')}"></div></div>
+  <label class="lab">Sección</label><select class="campo" id="it-s">${secs.map((s) => `<option ${s === x.seccion ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+  <label class="lab">Marca, cuál exactamente, dónde…</label><input class="campo" id="it-n" value="${esc(x.nota || '')}" placeholder="Ej. la Central Lechera semidesnatada">
+  <label class="lab">Enlace (tienda, web…)</label><input class="campo" id="it-e" value="${esc(x.enlace || '')}" placeholder="https://…" inputmode="url">
+  <label class="lab">Foto</label><div class="fila2">${x.fotoMini ? `<img src="${esc(x.fotoMini)}" class="li-mini" alt="">` : ''}<label class="btn sec" style="margin:0">📷 ${x.foto ? 'Cambiar foto' : 'Hacer o elegir foto'}<input type="file" accept="image/*" style="display:none" data-id="${x.id}" onchange="subeFotoItem(this)"></label></div>
+  <label class="chk"><input type="checkbox" id="it-i" ${x.importante ? 'checked' : ''}> ❗ Importante</label>${pers ? `<label class="chk"><input type="checkbox" id="it-p" ${x.privado ? 'checked' : ''}> 🔒 Solo para mí (${esc(S.d.otro.nombre)} no lo ve)</label>` : ''}
+  <button class="btn" data-id="${x.id}" onclick="guardaItem(this.dataset.id)">Guardar</button><button class="btn peligro" data-id="${x.id}" onclick="cerrarModal();act('borrarItem',{id:this.dataset.id},'Borrado')">Borrar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaItem(id) {
+  const x = S.d.listas.items.find((i) => i.id === id), p = { id, texto: $('it-t').value.trim(), cantidad: $('it-c').value, seccion: $('it-s').value, nota: $('it-n').value, enlace: $('it-e').value.trim(), importante: $('it-i').checked };
+  if (x.lista === 'compra') p.precio = $('it-x').value; else p.talla = $('it-x').value;
+  if ($('it-p')) p.privado = $('it-p').checked;
+  cerrarModal(); act('item', p, '✓ Guardado');
+}
+async function subeFotoItem(inp) {
+  const f = inp.files[0], id = inp.dataset.id; if (!f) return;
+  cerrarModal(); toast('Subiendo la foto…');
+  try { const img = await comprimirA(f, 1000); act('fotoItem', { id, data: img }, '📷 Foto guardada'); } catch (e) { toast('No he podido abrir la foto'); }
+}
+function comprimirA(file, max) {
+  return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.82)); }; im.onerror = ko; im.src = r.result; }; r.onerror = ko; r.readAsDataURL(file); });
+}
+function tarjetaTallas(quien, titulo, soloVer) {
+  const t = (S.d.listas.tallas || {})[quien] || {}, txt = [t.ropa ? 'Ropa ' + t.ropa : '', t.pantalon ? 'Pantalón ' + t.pantalon : '', t.pie ? 'Pie ' + t.pie : '', t.nota].filter(Boolean).map(esc).join(' · ');
+  if (soloVer && !txt) return '';
+  return `<div class="lis-tallas"><span>📏 <b>${esc(titulo)}:</b> ${txt || '<i>sin poner</i>'}</span>${soloVer ? '' : `<button class="mini gris" data-q="${esc(quien)}" onclick="formTallas(this.dataset.q)">Cambiar</button>`}</div>`;
+}
+function formTallas(q) {
+  const t = (S.d.listas.tallas || {})[q] || {};
+  modal(`<h3>Tallas${q === 'ava' ? ' de Ava' : ''}</h3><div class="fila2"><div><label class="lab">Ropa / camiseta</label><input class="campo" id="ta-r" value="${esc(t.ropa || '')}" placeholder="${q === 'ava' ? '6-7 años' : 'M'}"></div><div><label class="lab">Pantalón</label><input class="campo" id="ta-p" value="${esc(t.pantalon || '')}"></div></div><label class="lab">Pie</label><input class="campo" id="ta-z" value="${esc(t.pie || '')}" placeholder="${q === 'ava' ? '29' : '42'}"><label class="lab">Nota</label><input class="campo" id="ta-n" value="${esc(t.nota || '')}" placeholder="Ej. le está quedando pequeño el abrigo"><button class="btn" data-q="${esc(q)}" onclick="cerrarModal();act('tallas',{quien:this.dataset.q,tallas:{ropa:$('ta-r').value,pantalon:$('ta-p').value,pie:$('ta-z').value,nota:$('ta-n').value}},'✓ Tallas guardadas')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function formVoyCompra() {
+  modal(`<h3>🛒 Voy a comprar</h3><p class="nota">Le llega un aviso a ${esc(S.d.otro.nombre)} para que apunte lo que falte.</p><label class="lab">¿Dónde? (opcional)</label><input class="campo" id="vc-d" placeholder="Mercadona, Lidl…"><button class="btn" onclick="cerrarModal();act('voyCompra',{donde:$('vc-d').value},'Aviso enviado. ¡Buena compra!')">Avisar y abrir la lista</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function formFinCompra() {
+  const c = S.d.listas.comprando || {}, mias = (S.d.dinero && S.d.dinero.bancos || []).filter((b) => b.quien === S.d.yo.id || b.tipo === 'comun');
+  modal(`<h3>¿Cuánto ha costado?</h3><p class="nota">Se apunta en Dinero como gasto común de Súper y comida. Si no lo sabes, déjalo vacío.</p><input class="campo num" id="fc-i" inputmode="decimal" placeholder="0,00 €">${mias.length ? `<label class="lab">Pagado desde</label><select class="campo" id="fc-b">${mias.map((b) => `<option value="${b.id}">${esc(b.nombre)}</option>`).join('')}</select>` : ''}<button class="btn" data-d="${esc(c.donde || '')}" onclick="cerrarModal();act('finCompra',{importe:numES($('fc-i').value),donde:this.dataset.d,banco:$('fc-b')?$('fc-b').value:''},'✓ Compra terminada')">Terminar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function lisNotas(L) {
+  const d = S.d;
+  let h = `<div class="lis-add"><input class="campo" id="no-t" placeholder="Escribe una nota…" onkeydown="if(event.key==='Enter')anadeNota()"><button class="lis-mic mic" onclick="dictar('no-t')" aria-label="Dictar">🎤</button><button class="dbtn prim" onclick="anadeNota()">Guardar</button></div>
+  <div class="segm" id="no-p" style="margin-bottom:10px"><button data-v="comun" class="${S.notaPriv ? '' : 'on'}" onclick="segm(this);S.notaPriv=false">👨‍👩‍👧 Para los dos</button><button data-v="yo" class="${S.notaPriv ? 'on' : ''}" onclick="segm(this);S.notaPriv=true">🔒 Solo para mí</button></div>`;
+  [['Comunes', L.notas.filter((n) => !n.privada)], ['Solo mías', L.notas.filter((n) => n.privada)]].forEach(([t, l]) => {
+    if (!l.length) return;
+    h += `<div class="lis-sec">${t === 'Comunes' ? '👨‍👩‍👧' : '🔒'} ${t}</div>` + l.map((n) => `<div class="li"><button class="li-ck" data-id="${n.id}" onclick="act('notaHecha',{id:this.dataset.id},'Hecho')" aria-label="Hecho"></button><span class="li-t"><b>${esc(n.texto)}</b><small>${esc(quienTxt(n.autor))} · ${esc(String(n.ts).slice(5))}</small></span></div>`).join('');
+  });
+  if (!L.notas.length) h += '<div class="vacio">No hay notas.</div>';
+  return h;
+}
+function anadeNota() { const t = $('no-t').value.trim(); if (!t) return; act('nota', { texto: t, para: S.notaPriv ? 'yo' : 'comun' }, 'Nota guardada'); }
+
 /* ================= DINERO 3.13: cuentas reales, saldo que cuadra con el banco, autónomo aparte ================= */
 const COL_P = { enrique: '#8E2A4B', maria: '#3E9A5A', comun: '#3F5BD9' };
 function nomP(id) { return id === 'comun' ? 'Común' : (S.d.yo.id === id ? 'Tú' : nombreDe(id)); }

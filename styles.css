@@ -613,7 +613,7 @@ nav .tabs button,nav button{min-width:0}
 .lis-tallas{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#F6F4FF;border-radius:12px;padding:8px 12px;font-size:13.5px;margin-bottom:8px}
 .chk{display:flex;gap:8px;align-items:center;margin:10px 0;font-weight:600}
 .etq.verde{background:#EAF7EC;color:#2F7A3E}
-nav.abajo div{grid-template-columns:repeat(7,1fr)}nav.abajo button{font-size:10.5px;padding:0}@media(max-width:380px){nav.abajo button{font-size:9.5px}}
+@media(max-width:999px){nav.abajo div{grid-template-columns:repeat(7,1fr)}nav.abajo button{font-size:10.5px;padding:0}}@media(max-width:380px){nav.abajo button{font-size:9.5px}}
 /* ===== 3.15 familia de apoyo ===== */
 .ap-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:10px}
 .ap-p{border:1px solid #E1DEEC;background:#fff;border-radius:14px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;cursor:pointer}.ap-p.off{opacity:.5}.ap-p .ap-e{font-size:30px}.ap-p b{font-size:13.5px;text-align:center}.ap-p small{font-size:11px;color:#7A7391}.ap-p.mas-p{border-style:dashed}

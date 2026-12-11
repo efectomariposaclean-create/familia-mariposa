@@ -34,7 +34,7 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.24';
+const SERVIDOR_ESPERADO = '3.25';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -109,7 +109,7 @@ function call(action, p, cb, silencioso) {
     .catch((e) => { barra(false); delete S.envios[firma]; if ($('guardando')) $('guardando').className = ''; if (!silencioso) toast('Sin conexión. Inténtalo otra vez.'); });
 }
 function act(a, p, msg, efecto) { call(a, p, (r) => { S.d = r; render(); if (msg) toast(msg); if (efecto) efecto(); }); }
-function refrescar(silencioso) { if (S.comoAva) return; call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
+function refrescar(silencioso) { if (S.comoAva || REC) return; call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
 
 function modal(h) { S.modalGen = (S.modalGen || 0) + 1; $('modal').innerHTML = '<div class="mbox">' + h + '</div>'; $('modal').className = 'show'; }
 /* Se oculta al momento, pero el contenido se borra un instante después: así los botones "Guardar" que cierran y luego leen lo escrito siempre envían bien los datos */
@@ -237,6 +237,7 @@ function sticker(c, size) {
 
 /* ---------- entrada ---------- */
 function inicio() {
+  const inv = new URLSearchParams(location.search).get('inv'); if (inv) { pantallaInvitacion(inv); return; }
   leerSesion();
   call('usuarios', {}, (r) => { S.users = r.usuarios; if (S.user) refrescar(); else pantallaQuien(); });
 }
@@ -423,7 +424,7 @@ function tabHoy() {
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
 
   if (versionMenor(d.version, SERVIDOR_ESPERADO)) h += `<div class="aviso rojo"><b>Falta actualizar el servidor</b>El servidor está en la versión ${esc(d.version || '?')} y la app espera la ${SERVIDOR_ESPERADO}. Pega el código nuevo en Apps Script y publica una Nueva versión: si no, partes nuevas (como el código de la profe) no funcionan.</div>`;
-  h += tarjetaApoyoHoy() + tarjetaQuienAva() + tarjetaRopaHoy();
+  h += avisoLlamada(d) + tarjetaApoyoHoy() + tarjetaQuienAva() + tarjetaRopaHoy();
   if (d.horarioFalta) h += `<div class="aviso oro"><b>🗓️ Pon tu horario de la semana que viene</b>Te faltan ${d.horarioFalta} ${d.horarioFalta === 1 ? 'día' : 'días'}. Así la app reparte bien las tareas.<button class="mini verde" style="margin-top:8px" onclick="S.tab='cal';S.calVista='horario';render()">Ponerlo ahora</button></div>`;
   (d.proximosCumples || []).forEach((p) => { h += `<div class="aviso oro"><b>🎂 ${p.faltan === 0 ? '¡Hoy es el cumple de ' + esc(p.nombre) + '!' : 'Cumple de ' + esc(p.nombre) + ' en ' + p.faltan + (p.faltan === 1 ? ' día' : ' días')}</b>${p.faltan === 0 ? 'No os olvidéis de felicitarle.' : '¿Regalo o plan pensado?'}</div>`; });
   if (d.planRopa && d.planRopa.hechas < d.planRopa.total && d.planRopa.total) { const pr = d.planRopa; h += `<div class="aviso azul plan-r"><b>🧺 Objetivo: ropa al día · ${pr.hechas}/${pr.total} pasos</b><span class="pbar"><i style="width:${Math.round(pr.hechas / pr.total * 100)}%"></i></span>5 lavadoras extra, una al día (lavadora → secadora → doblar y colocar). Cuando esté al día, la rutina queda en 4 lavadoras por semana.</div>`; }
@@ -763,12 +764,12 @@ function formApoyo(id) {
   const x = S.d.avaExtra || {}, a = id ? (x.apoyos || []).find((p) => p.id === id) : { nombre: '', relacion: '', permisos: ['misiones', 'juegos'], activo: true }, P = x.permisosApoyo || {};
   modal(`<h3>${id ? emoRel(a.relacion) + ' ' + esc(a.nombre) : 'Nueva persona de apoyo'}</h3><label class="lab">Nombre (así la llama Ava)</label><input class="campo" id="fa-n" value="${esc(a.nombre)}" placeholder="Abuela Pilar">
   <label class="lab">Quién es</label><select class="campo" id="fa-r">${[['abuela', 'Abuela'], ['abuelo', 'Abuelo'], ['cuidadora', 'Cuidadora'], ['tia', 'Tía'], ['tio', 'Tío'], ['familia', 'Otra familia']].map((o) => `<option value="${o[0]}" ${a.relacion === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
-  <label class="lab">PIN para entrar</label><input class="campo" id="fa-p" inputmode="numeric" maxlength="6" placeholder="${a.tienePin ? 'Déjalo vacío para no cambiarlo' : '6 números'}">
+  <label class="lab">PIN para entrar (opcional)</label><input class="campo" id="fa-p" inputmode="numeric" maxlength="6" placeholder="${a.tienePin ? 'Déjalo vacío para no cambiarlo' : 'Vacío = lo crea esa persona con la invitación'}">
   <label class="lab">Teléfono (opcional)</label><input class="campo" id="fa-t" inputmode="tel" value="${esc(a.telefono || '')}">
   <label class="lab">Qué puede hacer</label>${Object.keys(P).map((k) => `<label class="chk"><input type="checkbox" class="fa-perm" value="${k}" ${a.permisos.indexOf(k) >= 0 ? 'checked' : ''}> ${esc(P[k])}</label>`).join('')}
   <p class="nota">Siempre puede: ver qué toca con Ava, ideas, dejar mensajes a Ava (los dice Lumi), contaros qué tal el día y escribiros notas. Quitar estrellas, dinero y vuestras cosas: solo vosotros.</p>
   <div class="segm" id="fa-a"><button data-v="si" class="${a.activo ? 'on' : ''}" onclick="segm(this)">Activada</button><button data-v="no" class="${a.activo ? '' : 'on'}" onclick="segm(this)">Desactivada</button></div>
-  <button class="btn" data-id="${esc(id || '')}" onclick="guardaApoyo(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${id ? `<button class="btn mal-b" data-id="${esc(id)}" onclick="eliminarApoyo(this.dataset.id)">🗑 Eliminar a ${esc(a.nombre)}</button>` : ''}`);
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaApoyo(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${id ? `<button class="btn sec" data-id="${esc(id)}" onclick="invitar(this.dataset.id)">📤 Invitar con enlace y QR</button><button class="btn mal-b" data-id="${esc(id)}" onclick="eliminarApoyo(this.dataset.id)">🗑 Eliminar a ${esc(a.nombre)}</button>` : ''}`);
 }
 function guardaApoyo(id) {
   const p = { id, nombre: $('fa-n').value.trim(), relacion: $('fa-r').value, pin: $('fa-p').value.trim(), telefono: $('fa-t').value, activo: valSegm('fa-a') === 'si', permisos: [...document.querySelectorAll('.fa-perm:checked')].map((i) => i.value) };
@@ -1055,7 +1056,7 @@ function tabAva() {
   const pendCole = ((x.profe || {}).mensajes || []).filter((m) => m.de === 'profe' && !m.leidoFamilia).length + nuevosCole(x);
   let h = `<div class="ava-secs">${secs.map((s) => `<button class="${S.avaSec === s[0] ? 'on' : ''}" onclick="S.avaSec='${s[0]}';render();window.scrollTo(0,0)">${s[1]}${s[0] === 'cole' && pendCole ? ` <span class="punto-r">${pendCole}</span>` : ''}</button>`).join('')}</div>`;
   if (S.avaSec === 'hoy') {
-    h += '<div class="cols"><div class="col">';
+    h += '<div class="cols"><div class="col">' + panelWalkie(d);
   const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
   h += `<div class="ahora-card ${activa ? 'on' : ''}"><span class="pulso"></span><div><b>${activa ? 'Ahora mismo: ' + esc(ah.pantalla) : 'Ava no está usando la tablet'}</b><small>${activa ? esc(ah.detalle || '') : (ah ? 'Última vez a las ' + esc(ah.hora) + (ah.pantalla ? ' · ' + esc(ah.pantalla) : '') : 'Todavía sin datos')}</small></div></div>`;
   h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${(() => { const c = (e) => e ? ((CARAS.find((x) => x[0] === e) || [])[2] || '') + ' ' + e : 'sin decir'; return ` Al levantarse: <b>${c(d.ava.animoManana)}</b> · Por la tarde: <b>${c(d.ava.animoTarde)}</b>.${d.ava.primeraHora ? ` Encendió la tablet a las <b>${esc(d.ava.primeraHora)}</b>.` : ''}${d.ava.sinCole ? ' Hoy no tiene cole.' : ''}`; })()} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).</p>`;
@@ -1074,7 +1075,7 @@ function tabAva() {
   h += '</ul></details>';
     return h + '</div></div>';
   }
-  if (S.avaSec === 'cole') return h + tarjetaColeAhora(x) + '<div class="cols"><div class="col">' + panelComunicados(x) + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + panelAccesoProfes(x) + panelHorarioCole(x) + panelMenu(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
+  if (S.avaSec === 'cole') return h + tarjetaColeAhora(x) + '<div class="cols"><div class="col">' + panelComunicados(x) + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + (x.profe && x.profe.activo ? panelAccesoProfes(x) : '') + panelHorarioCole(x) + panelMenu(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
   if (S.avaSec === 'aprende') {
     h += `<div id="en-directo" class="en-directo">${txtDirecto(x.actividadAva && x.actividadAva.ahora)}</div>`; vigilarDirecto();
     h += `<div class="prueba-ava"><div><b>👀 Ver la pantalla de Ava</b><small>Pruébalo todo como ella: fichas, juegos, Lumi… En modo prueba no cuenta nada ni se guarda.</small></div><button class="btn" onclick="entrarComoAva()">Abrir</button></div>`;
@@ -1086,7 +1087,7 @@ function tabAva() {
     return h + '</div></div>';
   }
   if (S.avaSec === 'familia') {
-    h += '<div class="cols"><div class="col">' + panelActividades(x) + panelApoyoAdulto(x) + panelEducaAdulto(x) + '</div><div class="col">';
+    h += '<div class="cols"><div class="col">' + panelActividades(x) + panelApoyoAdulto(x) + panelEducaAdulto(x) + `<div class="panel-j" style="margin-top:10px"><p class="nota" style="margin:0 0 6px">¿Queréis que un profe del cole vea sus fichas y os escriba? Es opcional.</p><button class="mini gris" onclick="formProfe()">🎓 ${x.profe && x.profe.activo ? 'Acceso del profesor (activo)' : 'Dar acceso a un profesor'}</button></div>` + '</div><div class="col">';
   h += '<div class="sec-t">Cumpleaños y fechas <button class="mini gris" onclick="formCumple()">+ Añadir</button></div>';
   h += (x.cumples || []).length ? '<ul class="lista">' + x.cumples.map((c) => `<li><span>${esc(c.nombre)}${c.relacion ? ' · ' + esc(c.relacion) : ''}<br><small class="nota">${esc(fechaCumple(c.fecha))}</small></span><button class="mas" data-id="${c.id}" onclick="formCumple(this.dataset.id)" aria-label="Editar">⋯</button></li>`).join('') + '</ul>' : '<div class="vacio">Añade el cumple de Ava, el vuestro, los abuelos… Lumi le dirá cuánto falta y le recordará felicitar.</div>';
 
@@ -1917,12 +1918,7 @@ function renderAva() {
   h += '</div>';
   const cerrado = !d.deberesOk;
   h += `<div class="botones3 b4 b5"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()"><span class="bemo">📝</span>Fichas</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#E85D9A" onclick="${cerrado ? "primeroDeberes('pizarra')" : 'abrirPizarra()'}"><span class="bemo">${cerrado ? '🔒' : '🎨'}</span>Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()"><span class="bemo">💬</span>Lumi</button><button class="botonazo" style="background:#3F5BD9" onclick="abrirMusica()"><span class="bemo">🎵</span>Música</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#FF8A3D" onclick="${cerrado ? "primeroDeberes('juegos')" : 'abrirJuegos()'}"><span class="bemo">${cerrado ? '🔒' : '🎮'}</span>Juegos</button></div>`;
-  h += '<div class="panel"><h3>Papá y mamá</h3><div class="contactos">';
-  (d.contactos || []).forEach((c) => {
-    const tel = String(c.telefono || '').replace(/[^0-9]/g, ''), num = tel.length === 9 ? '34' + tel : tel;
-    h += `<div class="contacto">${avatar(c, 56)}<b>${c.id === 'enrique' ? 'Papá' : (c.id === 'maria' ? 'Mamá' : esc(c.nombre))}</b><div class="cbots">${num ? `<a class="cbot wa" href="https://wa.me/${num}" target="_blank" rel="noopener" aria-label="WhatsApp">📞</a>` : ''}<button class="cbot" data-id="${c.id}" onclick="escribirA(this.dataset.id)" aria-label="Escribir">✉️</button></div></div>`;
-  });
-  h += '</div></div></div><div class="alado">';
+  h += walkieAva(d) + '</div><div class="alado">';
   if (d.mensajes && d.mensajes.length) h += '<div class="panel" style="background:#FFF0F6"><h3>💌 Mensaje de ' + esc(d.mensajes[0].deNombre || (d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá')) + '</h3><p style="margin:0;font-size:18px">' + esc(d.mensajes[0].texto) + '</p><button class="pbtn" style="margin-top:8px" data-id="' + d.mensajes[0].id + '" onclick="leerMensaje(this.dataset.id)">🔊 Escuchar otra vez</button></div>';
   const prox = (d.proximos || []).slice(0, 3);
   if (prox.length) {
@@ -2819,7 +2815,7 @@ function formEduca(id) {
   <label class="chk"><input type="checkbox" id="fe-vp" ${a.verProfe ? 'checked' : ''} onchange="$('fe-cp').disabled=!this.checked;if(!this.checked)$('fe-cp').checked=false"> La tutora puede ver que Ava tiene este apoyo (asignaturas y cuándo)</label>
   <label class="chk"><input type="checkbox" id="fe-cp" ${a.compartirProfe ? 'checked' : ''} ${a.verProfe ? '' : 'disabled'}> La tutora puede leer el resumen de las sesiones</label>
   <div class="segm" id="fe-a"><button data-v="si" class="${a.activo ? 'on' : ''}" onclick="segm(this)">Activado</button><button data-v="no" class="${a.activo ? '' : 'on'}" onclick="segm(this)">Desactivado</button></div>
-  <button class="btn" data-id="${esc(id || '')}" onclick="guardaEduca(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${id ? `<button class="btn mal-b" data-id="${esc(id)}" onclick="eliminarApoyo(this.dataset.id)">🗑 Eliminar a ${esc(a.nombre)}</button>` : ''}`);
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaEduca(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${id ? `<button class="btn sec" data-id="${esc(id)}" onclick="invitar(this.dataset.id)">📤 Invitar con enlace y QR</button><button class="btn mal-b" data-id="${esc(id)}" onclick="eliminarApoyo(this.dataset.id)">🗑 Eliminar a ${esc(a.nombre)}</button>` : ''}`);
 }
 function guardaEduca(id) {
   const p = { id, tipo: 'educativo', nombre: $('fe-n').value.trim(), relacion: $('fe-r').value, pin: $('fe-p').value.trim(), telefono: $('fe-t').value, cuando: $('fe-c').value.trim(), hasta: $('fe-h').value, activo: valSegm('fe-a') === 'si',
@@ -3024,7 +3020,7 @@ function panelAsignaturas(x) {
     const esc2 = pct === null ? null : ESCALA.find((q) => pct >= q[0]), nc = ult && notas[ult] ? notas[ult][nom] : '';
     return `<div class="asig-c"><div class="asig-top"><span class="asig-i" style="background:${col}">${ico}</span><b>${nom}</b>${esc2 ? `<span class="asig-n" style="background:${esc2[2]}">${esc2[1]}</span>` : '<span class="asig-n gris">Sin fichas aún</span>'}</div>
       <div class="asig-bar"><i style="width:${av}%;background:${col}"></i></div><small>Avance en el temario de 1º: <b>${av}%</b>${pct !== null ? ` · aciertos a la primera: <b>${pct}%</b>` : ''}</small>
-      <small>🏫 Nota del cole${ult ? ' (' + esc(ult) + ')' : ''}: <b>${esc(nc || '—')}</b> <button class="mini gris" onclick="formNotaCole('${nom}')">${nc ? 'Cambiar' : 'Apuntar'}</button></small></div>`;
+      <small>🏫 Nota del cole${ult ? ' (' + esc(ult) + ')' : ''}: <b>${esc(nc || '—')}</b> <button class="mini gris" onclick="formNotaCole('${nom}')">${nc ? 'Cambiar' : 'Apuntar'}</button></small>${(() => { const ses = (x.sesionesApoyo || []).filter((z) => z.asig === nom).slice(0, 2); return ses.length ? `<small>🎓 Apoyo: ${ses.map((z) => esc(fechaCorta(z.fecha) + ' · ' + z.trabajado + (z.como ? ' (' + ({ bien: 'bien', regular: 'regular', costado: 'le ha costado' }[z.como]) + ')' : ''))).join(' · ')}</small>` : ''; })()}</div>`;
   };
   return `<div class="sec-t">🎒 Cómo va por asignaturas</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Nuestra evaluación sale de sus fichas en casa (nivel y aciertos). Al lado, la nota que os dé el cole, para compararlas.</p>${bloque('lengua', 'Lengua', '📖', '#E85D9A')}${bloque('mates', 'Matemáticas', '🔢', '#4D8DF7')}${(() => { const otras = []; evs.forEach((k) => Object.keys(notas[k]).forEach((a) => { if (['Lengua', 'Matemáticas'].indexOf(a) < 0 && otras.indexOf(a) < 0) otras.push(a); })); return otras.length ? `<div class="lab">Otras notas del cole (${esc(ult)})</div><p class="nota" style="margin:0">${otras.map((a) => esc(a) + ': <b>' + esc((notas[ult] || {})[a] || '—') + '</b>').join(' · ')}</p>` : ''; })()}<button class="mini gris" style="margin-top:8px" onclick="formNotaCole('')">＋ Apuntar notas del cole</button></div>`;
 }
@@ -3043,4 +3039,79 @@ function vigilarDirecto() {
     if (S.tab !== 'ava' || S.avaSec !== 'aprende' || S.comoAva || document.hidden || !$('en-directo')) { clearInterval(S.tDirecto); return; }
     call('avaAhora', {}, (r) => { const z = $('en-directo'); if (z && r) z.innerHTML = txtDirecto(r.ahora); }, true);
   }, 10000);
+}
+
+
+/* ===================== 3.25 · WALKIE FAMILIAR (audios y videollamada) E INVITACIONES ===================== */
+let REC = null;
+async function grabar(btn, para) {
+  if (REC) { REC.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Este móvil no deja grabar audio desde la app'); return; }
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true }), tipo = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    const mr = new MediaRecorder(st, tipo ? { mimeType: tipo } : undefined), trozos = [], t0 = Date.now();
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) trozos.push(e.data); };
+    mr.onstop = () => {
+      st.getTracks().forEach((t) => t.stop()); clearTimeout(mr._t); REC = null;
+      const dur = Math.round((Date.now() - t0) / 1000); if (dur < 1) { toast('Muy cortito. Mantén un poco más'); render(); return; }
+      const fr = new FileReader(); fr.onload = () => act('walkieEnviar', { para, data: fr.result, dur }, S.d.modo === 'ava' ? '¡Enviado! 📻' : '📻 Audio enviado'); fr.readAsDataURL(new Blob(trozos, { type: mr.mimeType || 'audio/webm' }));
+    };
+    mr.start(); REC = mr; mr._t = setTimeout(() => { if (REC) REC.stop(); }, 60000);
+    btn.classList.add('grabando'); btn.innerHTML = '⏹ Toca para enviar'; if (S.d.modo === 'ava') sonido('pop');
+  } catch (e) { toast('No puedo usar el micrófono. Dale permiso en el navegador.'); }
+}
+function oirW(id) { toast('▶️ Cargando audio…'); call('walkieOir', { id }, (r) => { if (r && r.data) { const au = new Audio(r.data); au.play().catch(() => toast('Toca otra vez para escucharlo')); } }, true); }
+const nomW = (id) => (id === 'enrique' ? 'Papá' : id === 'maria' ? 'Mamá' : id === 'ava' ? 'Ava' : id === 'familia' ? 'Todos' : id);
+function burbujaW(w, yo) { return `<div class="wk ${w.de === yo ? 'mio' : ''}"><small>${esc(nomW(w.de))} → ${esc(nomW(w.para))} · ${esc(String(w.ts).slice(11, 16))}</small>${w.tipo === 'audio' ? `<button class="wk-play" onclick="oirW('${w.id}')">▶️ Audio · ${w.dur || 1} s${w.de !== yo && !w.escuchado ? ' · nuevo' : ''}</button>` : `<span>${esc(w.texto)}</span>`}${w.de === yo && w.escuchado ? '<small>✓✓ escuchado</small>' : ''}</div>`; }
+function panelWalkie(d) {
+  const l = (d.walkie || []).slice(-8), ll = d.llamada;
+  let h = `<div class="sec-t">📻 Walkie con Ava</div><div class="panel-j">`;
+  if (ll && ll.tipo === 'peticion' && ll.de === 'ava') h += `<div class="aviso rojo" style="margin:0 0 8px"><b>📞 Ava quiere hablar contigo</b>Pulsa «Videollamada» y le saldrá para contestar.</div>`;
+  h += `<div class="wk-lista">${l.map((w) => burbujaW(w, d.yo.id)).join('') || '<p class="nota" style="margin:0">Mandaos audios sin WhatsApp: Ava tiene el botón en su tablet.</p>'}</div>`;
+  h += `<div class="fila-b"><button class="btn wk-rec" onclick="grabar(this,'ava')">🎤 Mandar audio a Ava</button><button class="btn sec" onclick="videollamada()">📹 Videollamada</button></div><div class="fila2"><input class="campo" id="wk-t" placeholder="O escríbele (Lumi se lo lee)"><button class="btn" onclick="if($('wk-t').value.trim())act('walkieEnviar',{para:'ava',texto:$('wk-t').value},'Enviado')">Enviar</button></div>`;
+  return h + '<p class="nota" style="margin:6px 0 0">🔒 Va por vuestra propia app: Ava no puede escribir ni llamar a nadie más.</p></div>';
+}
+function avisoLlamada(d) { const ll = d.llamada; if (!ll || ll.tipo !== 'peticion' || ll.de !== 'ava') return ''; return `<div class="aviso rojo"><b>📞 Ava quiere hablar contigo</b><button class="mini" style="margin-top:6px" onclick="videollamada()">📹 Llamar a Ava</button></div>`; }
+function videollamada() {
+  call('llamar', { para: 'ava' }, (r) => { S.d = r; render(); modal(`<h3>📹 Videollamada con Ava</h3><p class="nota">A Ava le sale un botón grande para contestar. La primera vez, la página de la llamada te puede pedir entrar con tu cuenta de Google para abrir la sala.</p><a class="btn" href="${esc(r.salaUrl)}" target="_blank" rel="noopener">Entrar en la llamada</a><button class="btn sec" onclick="cerrarModal();act('colgar',{},'Llamada terminada')">Terminar</button>`); });
+}
+function walkieAva(d) {
+  const ll = d.llamada, nuevos = (d.walkie || []).filter((w) => w.de !== 'ava' && !w.escuchado && w.tipo === 'audio');
+  let h = '';
+  if (ll && ll.tipo === 'llamada') h += `<a class="llamada-ava" href="${esc(ll.url)}" target="_blank" rel="noopener" onclick="sonido('pop')">📹 ¡${esc(ll.deNombre)} te está llamando!<span>Toca para contestar</span></a>`;
+  h += `<div class="panel"><h3>📻 Hablar con papá y mamá</h3><div class="contactos">`;
+  (d.contactos || []).forEach((c) => {
+    const nom = c.id === 'enrique' ? 'Papá' : c.id === 'maria' ? 'Mamá' : c.nombre;
+    h += `<div class="contacto">${avatar(c, 56)}<b>${esc(nom)}</b><div class="cbots"><button class="cbot wk-rec" onclick="grabar(this,'${c.id}')" aria-label="Mandar audio a ${esc(nom)}">🎤</button><button class="cbot" onclick="act('llamar',{para:'${c.id}'},'¡Le hemos avisado! Te llamará enseguida 📞')" aria-label="Pedir llamada a ${esc(nom)}">📞</button></div></div>`;
+  });
+  h += '</div>';
+  const ult = (d.walkie || []).filter((w) => w.de !== 'ava').slice(-3).reverse();
+  if (ult.length) h += `<div class="wk-ava">${ult.map((w) => w.tipo === 'audio' ? `<button class="wk-play grande${w.escuchado ? '' : ' nuevo'}" onclick="oirW('${w.id}')">▶️ Audio de ${esc(nomW(w.de))}${w.escuchado ? '' : ' ✨'}</button>` : `<button class="wk-play grande" data-t="${esc(w.texto)}" onclick="hablar(this.dataset.t)">💬 ${esc(nomW(w.de))}: ${esc(w.texto)}</button>`).join('')}</div>`;
+  if (nuevos.length && !S.wkAvisado) { S.wkAvisado = true; setTimeout(() => { try { hablar('¡Tienes un audio nuevo de ' + nomW(nuevos[nuevos.length - 1].de).toLowerCase() + '!'); } catch (e) {} }, 1200); }
+  return h + '</div>';
+}
+function invitar(id) {
+  cerrarModal();
+  call('invitacion', { id }, (r) => {
+    S.d = r; const v = r.invitacion; if (!v) return;
+    const txt = `Hola, ${v.nombre}. Te invitamos a nuestra app familiar.\n\n1) Abre este enlace: ${v.enlace}\n2) Crea tu PIN de 6 números y ya estás dentro.\n\nEl enlace vale ${v.caduca} días y solo sirve una vez.`;
+    modal(`<h3>📤 Invitación para ${esc(v.nombre)}</h3><p class="nota">Mándasela por WhatsApp o correo, o enséñale el QR. Abre el enlace, crea su PIN y ya está dentro. Vale ${v.caduca} días y una sola vez.</p><div id="qr-inv" class="qr-inv"></div><div class="invita" style="margin:8px 0"><div><small>Enlace</small><b style="font-size:13px;letter-spacing:0;word-break:break-all">${esc(v.enlace)}</b></div></div><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">WhatsApp</a><button class="btn sec" data-t="${esc(txt)}" onclick="navigator.clipboard.writeText(this.dataset.t).then(()=>toast('Copiado'))">Copiar mensaje</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
+    pintarQR('qr-inv', v.enlace);
+  });
+}
+function pantallaInvitacion(cod) {
+  $('app').innerHTML = '<div class="logo">' + logoSvg(110) + tituloLogo() + '<p class="nota">Comprobando la invitación…</p></div>';
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'verInv', p: { codigo: cod } }) }).then((r) => r.json()).then((r) => {
+    if (r.error) { $('app').innerHTML = `<div class="logo">${logoSvg(110)}${tituloLogo()}<div class="aviso rojo" style="text-align:left"><b>Invitación no válida</b>${esc(r.error)}</div></div>`; return; }
+    $('app').innerHTML = `<div class="logo">${logoSvg(110)}${tituloLogo()}<h2 style="margin:10px 0 4px">¡Bienvenido/a, ${esc(r.nombre)}!</h2><p class="nota">Crea tu PIN de 6 números. Con él entrarás siempre en este móvil.</p><input class="campo" id="inv-p" type="password" inputmode="numeric" maxlength="6" placeholder="6 números" style="max-width:240px;margin:8px auto;display:block;text-align:center;font-size:22px;letter-spacing:6px"><input class="campo" id="inv-p2" type="password" inputmode="numeric" maxlength="6" placeholder="Repítelo" style="max-width:240px;margin:0 auto 10px;display:block;text-align:center;font-size:22px;letter-spacing:6px"><button class="btn" style="max-width:240px" onclick="aceptarInv('${esc(cod)}')">Entrar</button></div>`;
+  }).catch(() => { $('app').innerHTML = '<div class="logo"><p class="nota">Sin conexión. Inténtalo otra vez.</p></div>'; });
+}
+function aceptarInv(cod) {
+  const p1 = $('inv-p').value.trim(), p2 = $('inv-p2').value.trim();
+  if (!/^\d{6}$/.test(p1)) { toast('El PIN tiene que tener 6 números'); return; }
+  if (p1 !== p2) { toast('Los dos PIN no coinciden'); return; }
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'aceptarInv', p: { codigo: cod, pin: p1 }, disp: nombreDispositivo() }) }).then((r) => r.json()).then((r) => {
+    if (r.error) { toast(r.error); return; }
+    S.user = r.user; S.token = r.token; S.pin = ''; guardarSesion(); history.replaceState(null, '', location.pathname); toast('¡Ya estás dentro!'); inicio();
+  }).catch(() => toast('Sin conexión. Inténtalo otra vez.'));
 }

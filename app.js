@@ -741,6 +741,34 @@ function probarVoz(v) { S.vozPrueba = v; const ant = S.d.vozNatural; S.d.vozNatu
 function ajJ(p, msg) { act('juegosAjuste', p, msg); }
 
 
+/* ----- con la profe (piloto): solo Ava ----- */
+function panelProfe(x) {
+  const p = x.profe; if (!p) return '';
+  const sinLeer = (p.mensajes || []).filter((m) => m.de === 'profe' && !m.leidoFamilia).length;
+  let h = `<div class="sec-t">🍎 Con la profe${sinLeer ? ` <span class="punto-r">${sinLeer}</span>` : ''}</div><div class="panel-j">`;
+  if (p.ausenteHoy) h += `<div class="aviso oro" style="margin:0 0 8px"><b>Hoy ${esc(p.nombre)} no está en clase</b>${esc(p.ausenteHoy.texto || '')}</div>`;
+  if (!p.activo) return h + `<p class="nota" style="margin:0 0 8px">Piloto: ${esc(p.nombre)} podrá ver solo las fichas de Ava, en qué falla y los deberes hechos en casa. Nada más de la familia.</p><button class="mini" onclick="formProfe()">Activar el acceso de la profe</button></div>`;
+  h += `<p class="nota" style="margin:0 0 8px">${esc(p.nombre)} entra en <b>familia-mariposa/profe.html</b> con su PIN. <a href="#" onclick="formProfe();return false">Cambiar PIN o desactivar</a></p>`;
+  if (p.practica) h += `<div class="ap-con">📌 <b>Practicar en casa</b> (${esc(p.practica.de || p.nombre)}): ${esc(p.practica.texto)}${p.practica.tipos.length ? ' · Las fichas de Ava ya lo trabajan.' : ''}</div>`;
+  if ((p.fichas || []).length) h += `<div class="docs" style="margin-bottom:8px">${p.fichas.slice(0, 6).map((f) => `<div class="doc"><button class="doc-b" data-id="${f.id}" onclick="verFichaProfe(this.dataset.id)">${f.tipo === 'application/pdf' ? '📄' : '📝'} ${esc(f.titulo)}${f.estado === 'hecha' ? ' ✅' : ''}</button>${f.estado === 'hecha' ? '' : `<label class="mini gris">📷 Hecha<input type="file" accept="image/*" style="display:none" data-id="${f.id}" onchange="fichaHechaFoto(this)"></label>`}</div>`).join('')}</div>`;
+  h += `<div class="chat-ap">${(p.mensajes || []).slice(-6).map((m) => `<div class="ap-m ${m.de === 'profe' ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}${m.de !== 'profe' ? (m.leidoProfe ? ' · ✓✓ visto' : ' · enviado') : ''}</small></div>`).join('') || '<p class="nota">Sin mensajes.</p>'}</div><div class="fila2"><input class="campo" id="pf-t" placeholder="Escribir a ${esc(p.nombre)}… (contesta cuando puede)"><button class="btn" onclick="act('profeMensaje',{texto:$('pf-t').value},'Enviado')">Enviar</button></div></div>`;
+  if (sinLeer) setTimeout(() => call('profeLeidos', {}, () => {}, true), 1500);
+  return h;
+}
+function formProfe() {
+  const p = S.d.avaExtra.profe;
+  modal(`<h3>🍎 Acceso de la profe</h3><p class="nota">Solo verá las fichas de Ava, en qué falla y los deberes hechos en casa. Podrá escribiros, mandar fichas y decir qué practicar.</p><label class="lab">Nombre</label><input class="campo" id="pr-n" value="${esc(p.nombre)}"><label class="lab">PIN para ella (dáselo en persona)</label><input class="campo" id="pr-p" inputmode="numeric" maxlength="6" placeholder="${p.existe ? 'Déjalo vacío para no cambiarlo' : '4 a 6 números'}"><div class="segm" id="pr-a"><button data-v="si" class="${p.activo || !p.existe ? 'on' : ''}" onclick="segm(this)">Activado</button><button data-v="no" class="${p.activo || !p.existe ? '' : 'on'}" onclick="segm(this)">Desactivado</button></div><button class="btn" onclick="cerrarModal();act('profeGuardar',{nombre:$('pr-n').value,pin:$('pr-p').value,activo:valSegm('pr-a')==='si'},'✓ Guardado')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function verFichaProfe(id) {
+  toast('Abriendo…');
+  call('verFichaProfe', { id }, (r) => {
+    if (!r || !r.data) return;
+    const w = window.open(); if (!w) { toast('Permite ventanas emergentes'); return; }
+    w.document.write(r.tipo === 'application/pdf' ? `<title>${esc(r.nombre)}</title><iframe src="${r.data}" style="border:0;width:100%;height:100vh"></iframe>` : `<title>${esc(r.nombre)}</title><img src="${r.data}" style="max-width:100%"><br><button onclick="print()">🖨 Imprimir</button>`);
+  }, true);
+}
+async function fichaHechaFoto(inp) { const f = inp.files[0]; if (!f) return; toast('Enviando a la profe…'); try { act('fichaProfeHecha', { id: inp.dataset.id, data: await comprimirA(f, 1400) }, '✅ Enviada como hecha'); } catch (e) { toast('No he podido abrir la foto'); } }
+
 /* ----- avisos (campanita) y novedades ----- */
 function verAvisos() {
   const av = S.d.avisos || [];
@@ -854,6 +882,7 @@ function tabAva() {
   h += panelJuegosAdulto(x.juegos);
   h += panelMusicaAdulto(x);
   h += panelApoyoAdulto(x);
+  h += panelProfe(x);
   h += panelFichaAva(x);
   h += `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>`;
   h += `<div class="sec-t">Mensajes</div><button class="btn" onclick="formMensajeAva()">💌 Mensaje para Ava (Lumi se lo dice)</button>`;

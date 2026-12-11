@@ -631,3 +631,4 @@ nav.abajo div{grid-template-columns:repeat(7,1fr)}nav.abajo button{font-size:10.
 .panel-j.destaca{box-shadow:0 0 0 3px #FFC23D}
 .sec-t span{font-size:12px;color:#2F7A3E}
 .wrap.apoyo{padding:14px 14px 40px;margin:0 auto}.wrap.apoyo header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}.wrap.apoyo header h1{font-size:24px;margin:2px 0 0}
+.punto-r{background:#E0442B;color:#fff;border-radius:10px;font-size:11px;padding:1px 7px;margin-left:4px}

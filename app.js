@@ -34,7 +34,7 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.20';
+const SERVIDOR_ESPERADO = '3.21';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -300,7 +300,7 @@ function render() {
   if (!S.d) return;
   /* Las secciones desplegables que tenías abiertas siguen abiertas */
   const abiertos = [...document.querySelectorAll('#app details[open] > summary')].map((x) => x.textContent);
-  if (S.d.modo === 'ava') renderAva(); else if (S.d.modo === 'apoyo') renderApoyo(); else renderAdulto();
+  if (S.d.modo === 'ava') renderAva(); else if (S.d.modo === 'apoyo') renderApoyo(); else if (S.d.modo === 'educa') renderEduca(); else renderAdulto();
   if (abiertos.length) document.querySelectorAll('#app details > summary').forEach((sm) => { if (abiertos.indexOf(sm.textContent) >= 0) sm.parentNode.open = true; });
 }
 
@@ -734,18 +734,20 @@ function darEstrellas() {
 const REL_EMO = { abuela: '👵', abuelo: '👴', cuidadora: '🧑‍🍼', familia: '🧑', tia: '👩', tio: '👨' };
 function emoRel(r) { return REL_EMO[String(r || '').toLowerCase()] || '🧑'; }
 function panelApoyoAdulto(x) {
-  const aps = x.apoyos || [], con = x.avaCon, inf = x.informes || [];
+  const aps = (x.apoyos || []).filter((a) => a.tipo !== 'educativo'), con = x.avaCon, inf = x.informes || [];
   let h = `<div class="sec-t">👵 Familia de apoyo</div><div class="panel-j">`;
   h += `<div class="ap-lista">${aps.map((a) => `<button class="ap-p${a.activo ? '' : ' off'}" data-id="${a.id}" onclick="formApoyo(this.dataset.id)"><span class="ap-e">${emoRel(a.relacion)}</span><b>${esc(a.nombre)}</b><small>${a.activo ? (a.permisos.length ? a.permisos.length + ' permisos' : 'solo notas') : a.tienePin ? 'desactivado' : 'sin activar'}</small></button>`).join('')}<button class="ap-p mas-p" onclick="formApoyo('')"><span class="ap-e">＋</span><b>Añadir</b><small>persona</small></button></div>`;
   h += `<div class="ap-con">${con ? `🧳 Ava está con <b>${esc(con.nombre)}</b>${con.hasta !== con.desde ? ' hasta el ' + esc(fechaCorta(con.hasta)) : ' hoy'}. A las 20:15 le recordamos que os cuente qué tal. <button class="mini gris" onclick="act('avaCon',{},'Vuelve con vosotros')">Ya está con nosotros</button>` : `¿Ava se queda con alguien (una tarde, unos días)? <button class="mini" onclick="formAvaCon()">🧳 Ava está con…</button>`}</div>`;
   if (inf.length) h += `<div class="ap-inf">${inf.slice(0, 3).map((i) => `<div><b>${esc(i.nombre)}</b> · ${esc(fechaCorta(i.fecha))}: ${esc(textoInforme(i))}</div>`).join('')}</div>`;
-  const ch = (x.apoyoChat || []).slice(-6);
+  const edus = (x.apoyos || []).filter((a) => a.tipo === 'educativo').map((a) => a.id);
+  const ch = (x.apoyoChat || []).filter((m) => edus.indexOf(m.de) < 0 && edus.indexOf(m.para) < 0).slice(-6);
   h += `<div class="chat-ap">${ch.map((m) => `<div class="ap-m ${['enrique', 'maria'].indexOf(m.de) < 0 ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') || '<p class="nota">Todavía no hay notas.</p>'}</div><div class="fila2"><input class="campo" id="ap-t" placeholder="Escribir a la familia de apoyo…"><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Enviado')">Enviar</button></div></div>`;
   return h;
 }
 const COMIDA_T = { bien: 'comió bien', regular: 'comió regular', poco: 'comió poco' }, ANIMO_T = { feliz: 'muy contenta 😄', normal: 'tranquila 🙂', rara: 'un poco rara 😕', mal: 'le ha costado 😣' }, HIZO_T = { deberes: '📚 deberes', leer: '📖 leer', parque: '🛝 parque', juego: '🧸 jugar', siesta: '😴 siesta', banio: '🛁 baño', pantalla: '📺 pantalla', recoger: '🧺 recoger' };
 function textoInforme(i) { return [COMIDA_T[i.comida], ANIMO_T[i.animo], (i.hizo || []).map((k) => HIZO_T[k]).join(', '), i.nota].filter(Boolean).join(' · '); }
 function formApoyo(id) {
+  if (id && (((S.d.avaExtra || {}).apoyos || []).find((p) => p.id === id) || {}).tipo === 'educativo') { formEduca(id); return; }
   const x = S.d.avaExtra || {}, a = id ? (x.apoyos || []).find((p) => p.id === id) : { nombre: '', relacion: '', permisos: ['misiones', 'juegos'], activo: true }, P = x.permisosApoyo || {};
   modal(`<h3>${id ? emoRel(a.relacion) + ' ' + esc(a.nombre) : 'Nueva persona de apoyo'}</h3><label class="lab">Nombre (así la llama Ava)</label><input class="campo" id="fa-n" value="${esc(a.nombre)}" placeholder="Abuela Pilar">
   <label class="lab">Quién es</label><select class="campo" id="fa-r">${[['abuela', 'Abuela'], ['abuelo', 'Abuelo'], ['cuidadora', 'Cuidadora'], ['tia', 'Tía'], ['tio', 'Tío'], ['familia', 'Otra familia']].map((o) => `<option value="${o[0]}" ${a.relacion === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
@@ -762,7 +764,7 @@ function guardaApoyo(id) {
   cerrarModal(); act('apoyoGuardar', p, '✓ Guardado');
 }
 function formAvaCon() {
-  const aps = ((S.d.avaExtra || {}).apoyos || []).filter((a) => a.activo);
+  const aps = ((S.d.avaExtra || {}).apoyos || []).filter((a) => a.activo && a.tipo !== 'educativo');
   if (!aps.length) { toast('Primero activa a alguien de la familia de apoyo'); return; }
   modal(`<h3>🧳 Ava está con…</h3><select class="campo" id="ac-q">${aps.map((a) => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('')}</select><div class="fila2"><div><label class="lab">Desde</label><input class="campo" type="date" id="ac-d" value="${S.d.fecha}"></div><div><label class="lab">Hasta</label><input class="campo" type="date" id="ac-h" value="${S.d.fecha}"></div></div><p class="nota">Cada noche le recordamos que os cuente qué tal con 3 toques, y os llega en el resumen.</p><button class="btn" onclick="cerrarModal();act('avaCon',{id:$('ac-q').value,desde:$('ac-d').value,hasta:$('ac-h').value},'Anotado')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
@@ -1062,7 +1064,7 @@ function tabAva() {
     return h + '</div></div>';
   }
   if (S.avaSec === 'familia') {
-    h += '<div class="cols"><div class="col">' + panelApoyoAdulto(x) + '</div><div class="col">';
+    h += '<div class="cols"><div class="col">' + panelApoyoAdulto(x) + panelEducaAdulto(x) + '</div><div class="col">';
   h += '<div class="sec-t">Cumpleaños y fechas <button class="mini gris" onclick="formCumple()">+ Añadir</button></div>';
   h += (x.cumples || []).length ? '<ul class="lista">' + x.cumples.map((c) => `<li><span>${esc(c.nombre)}${c.relacion ? ' · ' + esc(c.relacion) : ''}<br><small class="nota">${esc(fechaCumple(c.fecha))}</small></span><button class="mas" data-id="${c.id}" onclick="formCumple(this.dataset.id)" aria-label="Editar">⋯</button></li>`).join('') + '</ul>' : '<div class="vacio">Añade el cumple de Ava, el vuestro, los abuelos… Lumi le dirá cuánto falta y le recordará felicitar.</div>';
 
@@ -2749,3 +2751,91 @@ setInterval(() => { if (S.d && S.d.modo === 'adulto' && S.tab === 'ava' && !docu
 setInterval(() => { if (S.user && S.d && !document.hidden && !$('modal').classList.contains('show') && !document.querySelector('.pizarra')) refrescar(true); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.user && S.d) refrescar(true); });
 inicio();
+
+
+/* ===================== 3.21 · APOYO EDUCATIVO (profe particular, academia, pedagoga…) ===================== */
+const REL_EDUCA = [['particular', '📘', 'Profe particular'], ['academia', '🏫', 'Academia'], ['pedagogo', '🎓', 'Pedagogo/a'], ['refuerzo', '✏️', 'Refuerzo'], ['otro', '🧑‍🏫', 'Otro apoyo']];
+const emoEduca = (r) => (REL_EDUCA.find((x) => x[0] === r) || [0, '🎓'])[1];
+const txtEduca = (r) => (REL_EDUCA.find((x) => x[0] === r) || [0, 0, 'Apoyo educativo'])[2];
+const COMO_T = { bien: '🙂 Bien', regular: '😐 Regular', costado: '😣 Le ha costado' };
+function asignaturasDeCole(x) {
+  const h = (x.cole && x.cole.horario) || {}, out = [];
+  Object.keys(h).forEach((d) => (h[d] || []).forEach((a) => { if (a && a !== 'Recreo' && out.indexOf(a) < 0) out.push(a); }));
+  return out.length ? out : ['Lengua', 'Matemáticas', 'Inglés', 'Ciencias'];
+}
+function panelEducaAdulto(x) {
+  const eds = (x.apoyos || []).filter((a) => a.tipo === 'educativo'), ses = x.sesionesApoyo || [];
+  let h = `<div class="sec-t">🎓 Apoyo educativo</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Profe particular, academia, pedagoga… Ve solo lo del cole de sus asignaturas. Nada de salud, documentos ni cosas de casa.</p>`;
+  h += `<div class="ap-lista">${eds.map((a) => `<button class="ap-p${a.activo && !a.caducado ? '' : ' off'}" data-id="${a.id}" onclick="formEduca(this.dataset.id)"><span class="ap-e">${emoEduca(a.relacion)}</span><b>${esc(a.nombre)}</b><small>${a.caducado ? 'acceso terminado' : !a.activo ? 'desactivado' : esc(a.asignaturas.join(', '))}</small></button>`).join('')}<button class="ap-p mas-p" onclick="formEduca('')"><span class="ap-e">＋</span><b>Añadir</b><small>apoyo</small></button></div>`;
+  eds.filter((a) => a.activo && !a.caducado).forEach((a) => {
+    h += `<p class="nota" style="margin:6px 0 0">${emoEduca(a.relacion)} <b>${esc(a.nombre)}</b>${a.cuando ? ' · ' + esc(a.cuando) : ''}${a.hasta ? ' · hasta el ' + esc(fechaCorta(a.hasta)) : ''} · La tutora ${a.verProfe ? '<b>sí</b> ve que tiene apoyo' + (a.compartirProfe ? ' y lee las sesiones' : '') : '<b>no</b> lo ve'}</p>`;
+  });
+  if (ses.length) h += `<div class="ap-inf" style="margin-top:8px">${ses.slice(0, 4).map((z) => `<div><b>${esc(z.nombre)}</b> · ${esc(fechaCorta(z.fecha))}${z.asig ? ' · ' + esc(z.asig) : ''}: ${esc(z.trabajado)}${z.como ? ' · ' + COMO_T[z.como] : ''}${z.recomienda ? `<br><small>💡 Recomienda: ${esc(z.recomienda)}</small>` : ''}</div>`).join('')}</div>`;
+  else if (eds.length) h += '<p class="nota" style="margin:8px 0 0">Cuando termine cada sesión, os contará aquí qué han trabajado.</p>';
+  const act1 = eds.filter((a) => a.activo && !a.caducado);
+  if (act1.length) {
+    const ids = act1.map((a) => a.id), ch = (x.apoyoChat || []).filter((m) => ids.indexOf(m.de) >= 0 || ids.indexOf(m.para) >= 0).slice(-5);
+    h += `<div class="chat-ap" style="margin-top:8px">${ch.map((m) => `<div class="ap-m ${ids.indexOf(m.de) >= 0 ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}${m.paraNombre && ids.indexOf(m.de) < 0 ? ' → ' + esc(m.paraNombre) : ''}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('')}</div><div class="fila2">${act1.length > 1 ? `<select class="campo" id="ed-para" style="max-width:140px">${act1.map((a) => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('')}</select>` : `<input type="hidden" id="ed-para" value="${act1[0].id}">`}<input class="campo" id="ed-t" placeholder="Escribir a ${esc(act1.length > 1 ? 'su apoyo' : act1[0].nombre)}…"><button class="btn" onclick="act('apoyoEscribe',{texto:$('ed-t').value,para:$('ed-para').value},'Enviado')">Enviar</button></div>`;
+  }
+  return h + '</div>';
+}
+function formEduca(id) {
+  const x = S.d.avaExtra || {}, a = id ? (x.apoyos || []).find((p) => p.id === id) : { nombre: '', relacion: 'particular', permisos: ['temario', 'fichas'], activo: true, asignaturas: [], cuando: '', hasta: '', verProfe: false, compartirProfe: false };
+  const P = x.permisosEduca || { temario: 'Ver por dónde van en clase, deberes y exámenes de sus asignaturas', fichas: 'Ver las fichas que hace en casa y en qué falla' };
+  modal(`<h3>${id ? emoEduca(a.relacion) + ' ' + esc(a.nombre) : '🎓 Nuevo apoyo educativo'}</h3>
+  <label class="lab">Nombre</label><input class="campo" id="fe-n" value="${esc(a.nombre)}" placeholder="Laura">
+  <label class="lab">Quién es</label><select class="campo" id="fe-r">${REL_EDUCA.map((o) => `<option value="${o[0]}" ${a.relacion === o[0] ? 'selected' : ''}>${o[1]} ${o[2]}</option>`).join('')}</select>
+  <label class="lab">Asignaturas que lleva</label><div class="fila-b">${asignaturasDeCole(x).map((s) => `<label class="chk" style="margin-right:10px"><input type="checkbox" class="fe-as" value="${esc(s)}" ${a.asignaturas.indexOf(s) >= 0 ? 'checked' : ''}> ${esc(s)}</label>`).join('')}</div>
+  <label class="lab">Cuándo (opcional)</label><input class="campo" id="fe-c" value="${esc(a.cuando || '')}" placeholder="Martes y jueves a las 17:30">
+  <label class="lab">Acceso hasta (opcional)</label><input class="campo" id="fe-h" type="date" value="${esc(a.hasta || '')}"><p class="nota" style="margin:2px 0 6px">Ese día deja de poder entrar sola, sin que tengáis que acordaros.</p>
+  <label class="lab">PIN para entrar</label><input class="campo" id="fe-p" inputmode="numeric" maxlength="6" placeholder="${a.tienePin ? 'Déjalo vacío para no cambiarlo' : '6 números'}">
+  <label class="lab">Teléfono (opcional)</label><input class="campo" id="fe-t" inputmode="tel" value="${esc(a.telefono || '')}">
+  <label class="lab">Qué puede ver</label>${Object.keys(P).map((k) => `<label class="chk"><input type="checkbox" class="fe-perm" value="${k}" ${a.permisos.indexOf(k) >= 0 ? 'checked' : ''}> ${esc(P[k])}</label>`).join('')}
+  <p class="nota">Siempre puede: ver el horario de sus asignaturas, contaros cada sesión y escribiros. Nunca ve la ficha de salud, los documentos de Ava, el dinero ni vuestras cosas.</p>
+  <label class="lab">La tutora (solo lo cambiáis vosotros)</label>
+  <label class="chk"><input type="checkbox" id="fe-vp" ${a.verProfe ? 'checked' : ''} onchange="$('fe-cp').disabled=!this.checked;if(!this.checked)$('fe-cp').checked=false"> La tutora puede ver que Ava tiene este apoyo (asignaturas y cuándo)</label>
+  <label class="chk"><input type="checkbox" id="fe-cp" ${a.compartirProfe ? 'checked' : ''} ${a.verProfe ? '' : 'disabled'}> La tutora puede leer el resumen de las sesiones</label>
+  <div class="segm" id="fe-a"><button data-v="si" class="${a.activo ? 'on' : ''}" onclick="segm(this)">Activado</button><button data-v="no" class="${a.activo ? '' : 'on'}" onclick="segm(this)">Desactivado</button></div>
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaEduca(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaEduca(id) {
+  const p = { id, tipo: 'educativo', nombre: $('fe-n').value.trim(), relacion: $('fe-r').value, pin: $('fe-p').value.trim(), telefono: $('fe-t').value, cuando: $('fe-c').value.trim(), hasta: $('fe-h').value, activo: valSegm('fe-a') === 'si',
+    asignaturas: [...document.querySelectorAll('.fe-as:checked')].map((i) => i.value), permisos: [...document.querySelectorAll('.fe-perm:checked')].map((i) => i.value), verProfe: $('fe-vp').checked, compartirProfe: $('fe-vp').checked && $('fe-cp').checked };
+  if (!p.nombre) { toast('Pon el nombre'); return; }
+  if (!p.asignaturas.length) { toast('Elige al menos una asignatura'); return; }
+  if (!p.permisos.length) p.permisos = ['ninguno'];
+  cerrarModal(); act('apoyoGuardar', p, '✓ Guardado');
+}
+/* ----- pantalla de quien da el apoyo educativo ----- */
+S.ses = { como: '' };
+function renderEduca() {
+  const d = S.d, tm = temaApoyo(); document.body.classList.toggle('letra-g', !!tm.grande);
+  const TIPO = { deberes: '📚 Deberes', temario: '📖 Por dónde van', examen: '📝 Examen' };
+  let h = `<div class="wrap apoyo${tm.oscuro ? ' osc' : ''}" style="--acc:${esc(tm.color)}"><header><div><div class="fecha">${esc(d.fechaTxt)}</div><h1>${emoEduca(d.yo.relacion)} Hola, ${esc(d.yo.nombre)}</h1></div><div class="fila-b"><button class="pbtn" onclick="formTemaApoyo()" aria-label="Colores">🎨</button><button class="pbtn" onclick="salir()">Salir</button></div></header>`;
+  (d.avisos || []).forEach((a) => { h += `<div class="aviso oro"><b>${esc(a.asunto)}</b>${esc(a.texto)}</div>`; });
+  if ((d.avisos || []).length) call('avisosLeidos', {}, () => {}, true);
+  h += `<div class="ap-ahora">${lumiImg(80, 'hola')}<div><small>${esc(d.yo.relacionTxt)} de ${esc(d.alumna.nombre)}</small><b>${esc(d.alumna.clase || '')}${d.alumna.curso ? ' · ' + esc(d.alumna.curso) : ''}</b><span>${d.yo.cuando ? esc(d.yo.cuando) : ''}${d.yo.hasta ? (d.yo.cuando ? ' · ' : '') + 'Acceso hasta el ' + esc(fechaCorta(d.yo.hasta)) : ''}</span></div></div>`;
+  h += `<div class="sec-t">📅 Sus asignaturas en el cole</div><div class="panel-j">${d.asignaturas.map((a) => `<div class="nota" style="margin:0 0 6px"><b>${esc(a.asig)}</b>${a.dias.length ? ' · ' + esc(a.dias.join(', ')) : ''}${a.profe ? ' · con ' + esc(a.profe) : ''}</div>`).join('')}</div>`;
+  if (d.examenes && d.examenes.length) h += `<div class="sec-t">📝 Próximos exámenes</div><div class="panel-j">${d.examenes.map((c) => `<div class="nota" style="margin:0 0 6px"><b>${esc(c.asig)}${c.para ? ' · ' + esc(fechaCorta(c.para)) : ''}</b> ${esc(c.texto)}</div>`).join('')}</div>`;
+  if (d.comunicados) h += `<div class="sec-t">📖 Por dónde van y deberes</div><div class="panel-j">${d.comunicados.filter((c) => c.tipo !== 'examen').slice(0, 10).map((c) => `<div class="nota" style="margin:0 0 6px">${TIPO[c.tipo] || ''} · <b>${esc(c.asig)}</b>: ${esc(c.texto)}<br><small>${esc(String(c.ts).slice(0, 10))}${c.para ? ' · para el ' + esc(fechaCorta(c.para)) : ''}</small></div>`).join('') || '<p class="nota">Cuando la profe cuente por dónde van o mande deberes de estas asignaturas, lo verás aquí y te avisaremos.</p>'}</div>`;
+  if (d.practica) h += `<div class="sec-t">🍎 Lo que la profe pide practicar</div><div class="panel-j"><p style="margin:0">${esc(d.practica.texto)}</p><p class="nota" style="margin:4px 0 0">Hasta el ${esc(fechaCorta(d.practica.hasta))}</p></div>`;
+  if (d.fichas) h += `<div class="sec-t">🧩 Fichas en casa (3 semanas)</div><div class="panel-j">${d.fichas.map((f) => `<div class="nota" style="margin:0 0 6px"><b>${esc(f.nombre)}</b> · ${esc(f.asig)} · ${f.pct}% de aciertos · nivel ${f.nivel}/${f.max}${f.fallos.length ? `<br><small>Falla en: ${esc(f.fallos.join(', '))}</small>` : ''}</div>`).join('') || '<p class="nota">Todavía no hay fichas de estas asignaturas.</p>'}</div>`;
+  h += `<div class="sec-t">✍️ Contar la sesión de hoy</div><div class="panel-j inf">${formSesion()}</div>`;
+  if ((d.sesiones || []).length) h += `<div class="sec-t">Tus últimas sesiones</div><div class="panel-j">${d.sesiones.map((z) => `<div class="nota" style="margin:0 0 6px"><b>${esc(fechaCorta(z.fecha))}${z.asig ? ' · ' + esc(z.asig) : ''}</b> ${esc(z.trabajado)}${z.como ? ' · ' + COMO_T[z.como] : ''}${z.recomienda ? `<br><small>💡 ${esc(z.recomienda)}</small>` : ''}</div>`).join('')}</div>`;
+  h += `<div class="sec-t">📝 Mensajes con la familia</div><div class="panel-j"><div class="chat-ap">${(d.chat || []).slice(-10).map((m) => `<div class="ap-m ${m.de === d.yo.id ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('')}</div><textarea class="campo" id="ed-t" rows="2" placeholder="Una duda, una idea para casa…"></textarea><button class="btn" onclick="act('apoyoEscribe',{texto:$('ed-t').value},'Enviado a la familia')">Enviar</button></div>`;
+  h += `<p class="nota" style="text-align:center;margin-top:16px">🔒 Solo ves lo del cole de tus asignaturas. Los datos de la familia no salen de su app.</p></div>`;
+  $('app').innerHTML = h;
+}
+function formSesion() {
+  const d = S.d, as = d.asignaturas.map((a) => a.asig);
+  return `${as.length > 1 ? `<select class="campo" id="se-a">${as.map((a) => `<option ${S.ses.asig === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>` : `<input type="hidden" id="se-a" value="${esc(as[0] || '')}">`}
+  <div class="fila2"><textarea class="campo" id="se-t" rows="2" placeholder="Qué habéis trabajado">${esc(S.ses.t || '')}</textarea><button class="lis-mic mic" onclick="dictar('se-t')" aria-label="Dictar">🎤</button></div>
+  <div class="inf-g"><small>Cómo ha ido</small><div>${Object.keys(COMO_T).map((k) => `<button class="inf-b${S.ses.como === k ? ' on' : ''}" onclick="S.ses.t=$('se-t').value;S.ses.r=$('se-r').value;S.ses.asig=$('se-a').value;S.ses.como=S.ses.como==='${k}'?'':'${k}';document.querySelector('.panel-j.inf').innerHTML=formSesion()">${COMO_T[k]}</button>`).join('')}</div></div>
+  <input class="campo" id="se-r" placeholder="Qué recomiendas practicar en casa (opcional)" value="${esc(S.ses.r || '')}">
+  <button class="btn" onclick="enviaSesion()">Enviar a la familia</button>`;
+}
+function enviaSesion() {
+  const p = { asig: $('se-a').value, trabajado: $('se-t').value.trim(), como: S.ses.como, recomienda: $('se-r').value.trim() };
+  if (!p.trabajado) { toast('Cuenta qué habéis trabajado'); return; }
+  S.ses = { como: '' }; act('sesionApoyo', p, '✓ Enviado a la familia');
+}

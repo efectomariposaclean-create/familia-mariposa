@@ -81,7 +81,7 @@ img.av{display:block}
    Los datos de la clase (alumnos, lista, notas, evaluaciones) se guardan SOLO en este dispositivo.
    Lo único que sale de aquí es lo de los alumnos cuyas familias han dado acceso (en el piloto, Ava). */
 const API = (window.FM_CONFIG || {}).API_URL;
-const VERSION_CUADERNO = '1.4 piloto';
+const VERSION_CUADERNO = '1.5 piloto';
 /* Instalar como app (ordenador, tablet o móvil): sin barra del navegador, con su icono */
 let INSTALAR = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INSTALAR = e; if (sessionStorage.getItem('cuaderno_abierto')) pintar(); });
@@ -350,7 +350,7 @@ function nuevaAgenda() { const t = $('ag-t').value.trim(); if (!t) return; D.age
 function borrarAgenda(id) { D.agenda = D.agenda.filter((x) => x.id !== id); guardar(); pintar(); }
 
 /* ---------- COMUNICADOS A TODA LA CLASE (o a una familia) ---------- */
-const TIPOS_COM = [['deberes', '📚 Deberes'], ['excursion', '🚌 Excursión'], ['aviso', '📣 Aviso'], ['temario', '📖 Por dónde vamos']];
+const TIPOS_COM = [['deberes', '📚 Deberes'], ['excursion', '🚌 Excursión'], ['aviso', '📣 Aviso'], ['temario', '📖 Por dónde vamos'], ['examen', '📝 Examen']];
 function formComunicado(alId) {
   const c = claseActual(), a = alId ? D.alumnos.find((x) => x.id === alId) : null;
   modal(`<h2>${a ? 'Solo a la familia de ' + esc(nombreAl(a)) : '📣 A toda la clase'}</h2>${a ? '' : `<label class="lab">Clase</label><select class="campo" id="co-c">${D.clases.map((k) => `<option value="${k.id}" ${k.id === c.id ? 'selected' : ''}>${esc(k.nombre)}</option>`).join('')}</select>`}
@@ -488,6 +488,7 @@ function vFamilia(a) {
   let h = '<div class="grid">';
   h += `<div class="card"><h2>📞 Padres</h2>${(f.padres || []).map((p) => `<div class="al" style="cursor:default"><span class="av">${iniciales(p.nombre || p.comoLlamar || '?')}</span><div><b>${esc(p.comoLlamar || '')}${p.nombre && p.comoLlamar !== p.nombre ? ' · ' + esc(p.nombre) : ''}</b><small>${esc(p.telefono || '')}${p.email ? ' · ' + esc(p.email) : ''}</small></div><span class="der">${p.telefono ? `<a class="btn peq" href="tel:${esc(p.telefono.replace(/\s/g, ''))}">📞 Llamar</a>` : ''}${p.email ? `<a class="btn sec peq" href="mailto:${esc(p.email)}">✉️</a>` : ''}</span></div>`).join('') || '<p class="sub">Sin datos.</p>'}</div>`;
   h += `<div class="card"><h2>🚸 Pueden recoger</h2>${(f.autorizados || []).map((x) => `<div class="nota">${esc(x.nombre)}${x.relacion ? ' · ' + esc(x.relacion) : ''}${x.telefono ? `<small><a href="tel:${esc(x.telefono.replace(/\s/g, ''))}">📞 ${esc(x.telefono)}</a></small>` : ''}</div>`).join('') || '<p class="sub">Solo los padres.</p>'}<h2 style="margin-top:14px">🍽️ Comedor</h2><p>${f.comedor ? 'Sí' + (f.comedorDias ? ' · ' + esc(f.comedorDias) : ', todos los días') : 'No'}</p>${(f.extraescolares || []).length ? `<h2>⚽ Extraescolares</h2>${f.extraescolares.map((e) => `<div class="nota">${esc(e.nombre)}${e.cuando ? `<small>${esc(e.cuando)}</small>` : ''}</div>`).join('')}` : ''}</div></div>`;
+  if ((r.apoyosExternos || []).length) h += `<div class="card"><h2>🎓 Apoyo fuera del cole</h2><p class="sub" style="margin:0 0 8px">La familia ha querido que lo sepas.</p>${r.apoyosExternos.map((x) => `<div class="nota">${esc(x.nombre)} · ${esc((x.asignaturas || []).join(', '))}${x.cuando ? `<small>${esc(x.cuando)}</small>` : ''}</div>`).join('')}${(r.sesionesApoyo || []).length ? `<h2 style="margin-top:14px">Últimas sesiones</h2>${r.sesionesApoyo.slice(0, 6).map((z) => `<div class="nota">${esc(z.asig || '')}${z.asig ? ': ' : ''}${esc(z.trabajado)}${z.recomienda ? ' · Recomienda: ' + esc(z.recomienda) : ''}<small>${esc(z.fecha)} · ${esc(z.quien)}${z.como ? ' · ' + ({ bien: 'bien', regular: 'regular', costado: 'le ha costado' }[z.como] || '') : ''}</small></div>`).join('')}` : ''}</div>`;
   h += `<button class="btn sec" onclick="formComunicado('${a.id}')">📣 Mandar algo solo a esta familia</button>`;
   return h;
 }

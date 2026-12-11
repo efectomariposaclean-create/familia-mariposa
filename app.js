@@ -34,7 +34,7 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.21';
+const SERVIDOR_ESPERADO = '3.22';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -107,8 +107,9 @@ function call(action, p, cb, silencioso) {
 function act(a, p, msg, efecto) { call(a, p, (r) => { S.d = r; render(); if (msg) toast(msg); if (efecto) efecto(); }); }
 function refrescar(silencioso) { call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
 
-function modal(h) { $('modal').innerHTML = '<div class="mbox">' + h + '</div>'; $('modal').className = 'show'; }
-function cerrarModal() { $('modal').className = ''; $('modal').innerHTML = ''; S.pend = null; }
+function modal(h) { S.modalGen = (S.modalGen || 0) + 1; $('modal').innerHTML = '<div class="mbox">' + h + '</div>'; $('modal').className = 'show'; }
+/* Se oculta al momento, pero el contenido se borra un instante después: así los botones "Guardar" que cierran y luego leen lo escrito siempre envían bien los datos */
+function cerrarModal() { const m = $('modal'), g = S.modalGen = (S.modalGen || 0) + 1; m.className = ''; S.pend = null; setTimeout(() => { if (S.modalGen === g && m.className !== 'show') m.innerHTML = ''; }, 0); }
 $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') cerrarModal(); });
 function preguntar(titulo, texto, okTxt, fn) { S.pend = fn; modal(`<h3>${esc(titulo)}</h3><p class="nota">${texto}</p><button class="btn" onclick="okPregunta()">${esc(okTxt)}</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`); }
 function okPregunta() { const f = S.pend; cerrarModal(); if (f) f(); }
@@ -673,11 +674,11 @@ function tarjetaColeAhora(x) {
 function panelColeFicha(x) {
   const c = x.cole; if (!c) return '';
   const f = c.ficha || {}, pad = f.padres || [], aut = f.autorizados || [], ex = f.extraescolares || [];
-  let h = `<div class="sec-t">📇 Lo que ve la profe de la familia</div><div class="panel-j">`;
+  let h = `<div class="sec-t">📇 Ficha de Ava para el cole</div><div class="panel-j">`;
   h += `<div class="cole-av">${c.avisoHoy ? `📌 <b>Hoy:</b> ${esc(c.avisoHoy.texto)} <button class="mini gris" onclick="act('avisoCole',{texto:''},'Quitado')">Quitar</button>` : `<button class="mini" onclick="formAvisoCole()">📌 Avisar de algo de hoy (sale antes, no come, la recoge…)</button>`}</div>`;
   h += `<div class="fi-d">${pad.map((p) => `<div><small>${esc(p.comoLlamar || 'Familia')}</small><b>${esc(p.nombre || '')}</b>${p.telefono ? `<small>📞 ${esc(p.telefono)}</small>` : ''}</div>`).join('')}<div><small>Comedor</small><b>${f.comedor ? 'Sí' + (f.comedorDias ? ' · ' + esc(f.comedorDias) : '') : 'No'}</b></div><div><small>Pueden recogerla</small><b>${aut.map((a) => esc(a.nombre)).join(', ') || '—'}</b></div>${ex.length ? `<div><small>Extraescolares</small><b>${ex.map((e) => esc(e.nombre + (e.cuando ? ' (' + e.cuando + ')' : ''))).join(', ')}</b></div>` : ''}</div>`;
-  h += `<div class="fila-b">${c.foto ? `<img src="${c.foto}" class="cole-foto" alt="Foto de Ava">` : ''}<button class="mini" onclick="formColeFicha()">✏️ Editar</button><label class="mini gris">📷 ${c.foto ? 'Cambiar foto' : 'Foto para la profe'}<input type="file" accept="image/*" style="display:none" onchange="fotoCole(this)"></label>${c.foto ? '<button class="mini gris" onclick="act(\'fotoCole\',{data:\'\'},\'Foto quitada\')">Quitar foto</button>' : ''}</div>`;
-  return h + `<p class="nota" style="margin:6px 0 0">La profe solo ve esto, las fichas de Ava y los deberes. En el chat con ella solo estáis vosotros dos.</p></div>`;
+  h += `<div class="fila-b">${c.foto ? `<img src="${c.foto}" class="cole-foto" alt="Foto de Ava">` : ''}<button class="mini" onclick="formColeFicha()">✏️ Editar</button><label class="mini gris">📷 ${c.foto ? 'Cambiar su foto' : 'Poner su foto (la cara de Ava)'}<input type="file" accept="image/*" style="display:none" onchange="fotoCole(this)"></label>${c.foto ? '<button class="mini gris" onclick="act(\'fotoCole\',{data:\'\'},\'Foto quitada\')">Quitar foto</button>' : ''}</div>`;
+  return h + `<p class="nota" style="margin:6px 0 0">Es la ficha de Ava que ven sus profesores: contactos si pasa algo, comedor, quién puede recogerla y extraescolares. La foto sale en su lista de clase en lugar de la inicial. Nada más de la familia.</p></div>`;
 }
 function formAvisoCole() {
   modal(`<h3>📌 Aviso para hoy</h3><p class="nota">Le aparece a la profe en su lista de hoy.</p><div class="chips">${['Hoy sale antes, a las 13:00', 'Hoy no se queda a comedor', 'Hoy la recoge la abuela', 'Hoy no va al cole (está malita)', 'Hoy llega más tarde'].map((t) => `<button class="chip" onclick="$('ac-t').value=this.textContent">${t}</button>`).join('')}</div><input class="campo" id="ac-t" placeholder="Escribe el aviso"><button class="btn" onclick="cerrarModal();act('avisoCole',{texto:$('ac-t').value},'✓ La profe lo verá')">Avisar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
@@ -700,10 +701,9 @@ function guardaColeFicha() {
 async function fotoCole(inp) { const f = inp.files[0]; if (!f) return; try { act('fotoCole', { data: await comprimirA(f, 240) }, '📷 Foto guardada'); } catch (e) { toast('No he podido abrir la foto'); } }
 function panelMenu(x) {
   const c = x.cole; if (!c || c.menuSemana === undefined) return '';
-  let h = `<div class="sec-t">🍽️ Menú del comedor</div><div class="panel-j">`;
-  h += c.menuHoy ? `<div class="menu-hoy"><small>Hoy</small><b>${esc(c.menuHoy)}</b></div>` : '';
+  let h = `<details class="det"><summary>🍽️ Menú del comedor${c.menuHoy ? ' · hoy: ' + esc(c.menuHoy.slice(0, 40)) + (c.menuHoy.length > 40 ? '…' : '') : ''}</summary><div class="panel-j" style="margin-top:8px">`;
   h += `<ul class="lista menu-l">${c.menuSemana.map((m) => `<li><span><b>${esc(m.txt)}</b><br><small class="nota">${esc(m.menu || 'Sin apuntar')}</small></span><button class="mini gris" data-f="${m.fecha}" data-m="${esc(m.menu)}" onclick="formMenuDia(this.dataset.f,this.dataset.m)">✏️</button></li>`).join('')}</ul>`;
-  h += `<label class="mini">📷 Subir la foto del menú del mes<input type="file" accept="image/*" style="display:none" onchange="subirMenu(this)"></label><p class="nota" style="margin:6px 0 0">Claude lo lee y lo apunta día a día. Lo veis en Hoy, lo ve quien cuida de Ava y Lumi se lo cuenta.</p></div>`;
+  h += `<label class="mini">📷 Subir la foto del menú del mes<input type="file" accept="image/*" style="display:none" onchange="subirMenu(this)"></label><p class="nota" style="margin:6px 0 0">Claude lo lee y lo apunta día a día. Lo veis en Hoy, lo ve quien cuida de Ava y Lumi se lo cuenta.</p></div></details>`;
   return h;
 }
 async function subirMenu(inp) {
@@ -714,8 +714,10 @@ async function subirMenu(inp) {
 function formMenuDia(f, m) { modal(`<h3>Menú del ${esc(fechaLarga(f))}</h3><textarea class="campo" id="md-t" rows="3" placeholder="Primero · segundo · postre">${esc(m || '')}</textarea><button class="btn" onclick="cerrarModal();act('menuDia',{fecha:'${f}',texto:$('md-t').value.trim()},'Guardado')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`); }
 function panelComunicados(x) {
   const l = (x.cole && x.cole.comunicados) || []; if (!x.cole) return '';
-  const TIPO = { deberes: '📚 Deberes', excursion: '🚌 Excursión', aviso: '📣 Aviso', temario: '📖 Por dónde van', ficha: '📎 Ficha' };
-  return `<div class="sec-t">📣 Deberes y avisos del cole</div><div class="panel-j">${l.length ? l.slice(0, 6).map((c) => `<div class="com"><b>${TIPO[c.tipo] || '📣'} ${c.asig ? '· ' + esc(c.asig) : ''}</b> ${esc(c.texto)}<small>${esc(String(c.ts).slice(5, 10))}${c.para ? ' · para el ' + esc(fechaCorta(c.para)) : ''}${c.adjunto ? ` · <a href="#" onclick="verFichaProfe('${c.adjunto}');return false">ver adjunto</a>` : ''}</small></div>`).join('') : '<p class="nota" style="margin:0">Cuando la profe mande deberes, excursiones o avisos a la clase, os aparecen aquí.</p>'}</div>`;
+  const TIPO = { deberes: '📚 Deberes', excursion: '🚌 Excursión', aviso: '📣 Aviso', temario: '📖 Por dónde van', ficha: '📎 Ficha', examen: '📝 Examen' };
+  const vistoC = localStorage.getItem('fm_cole_visto_' + S.user) || '';
+  if (S.avaSec === 'cole' && l.length && l[0].ts > vistoC) setTimeout(() => { try { localStorage.setItem('fm_cole_visto_' + S.user, l[0].ts); } catch (e) {} }, 4000);
+  return `<div class="sec-t">📣 Deberes y avisos del cole</div><div class="panel-j">${l.length ? l.slice(0, 6).map((c) => `<div class="com${c.ts > vistoC ? ' nuevo-c' : ''}"><b>${TIPO[c.tipo] || '📣'} ${c.asig ? '· ' + esc(c.asig) : ''}</b> ${esc(c.texto)}<small>${esc(String(c.ts).slice(5, 10))}${c.para ? ' · para el ' + esc(fechaCorta(c.para)) : ''}${c.adjunto ? ` · <a href="#" onclick="verFichaProfe('${c.adjunto}');return false">ver adjunto</a>` : ''}</small></div>`).join('') : '<p class="nota" style="margin:0">Cuando la profe mande deberes, excursiones o avisos a la clase, os aparecen aquí.</p>'}</div>`;
 }
 function panelHorarioCole(x) {
   const hc = x.cole; if (!hc || !hc.horario) return '';
@@ -897,14 +899,16 @@ function ajJ(p, msg) { act('juegosAjuste', p, msg); }
 function panelProfe(x) {
   const p = x.profe; if (!p) return '';
   const sinLeer = (p.mensajes || []).filter((m) => m.de === 'profe' && !m.leidoFamilia).length;
-  let h = `<div class="sec-t">🍎 Con la profe${sinLeer ? ` <span class="punto-r">${sinLeer}</span>` : ''}</div><div class="panel-j">`;
+  let h = `<div class="sec-t">💬 Chat con el cole${sinLeer ? ` <span class="punto-r">${sinLeer}</span>` : ''}</div><div class="panel-j">`;
   if (p.ausenteHoy) h += `<div class="aviso oro" style="margin:0 0 8px"><b>Hoy ${esc(p.nombre)} no está en clase</b>${esc(p.ausenteHoy.texto || '')}</div>`;
-  if (p.codigo === undefined) h += '<div class="aviso rojo" style="margin:0 0 8px"><b>Actualiza el servidor</b>Para ver y cambiar el código de los profesores hace falta el servidor 3.20.</div>';
-  if (!p.activo) return h + `<p class="nota" style="margin:0 0 8px">Los profesores de Ava verán solo sus fichas, en qué falla, los deberes hechos en casa y la ficha para el cole. Nada más de la familia.</p>${p.existe && p.codigo ? `<p class="nota">Código guardado: <b>${esc(p.codigo)}</b> (ahora desactivado)</p>` : ''}<button class="mini" onclick="formProfe()">${p.existe ? 'Activar de nuevo' : 'Activar el acceso de los profesores'}</button></div>`;
-  h += `<div class="invita"><div><small>Código para los profesores de Ava</small><b>${esc(p.codigo || '—')}</b></div><div class="fila-b"><button class="mini" onclick="compartirInvitacion()">📤 Mandar invitación</button><button class="mini gris" onclick="formProfe()">Cambiar o desactivar</button></div></div>`;
+  if (!p.activo) return h + `<p class="nota" style="margin:0">Cuando activéis el acceso de los profesores (aquí al lado, en 🔑 Acceso de los profesores), aquí tendréis el chat: papá, mamá y los profes de Ava en la misma conversación. Ava no lo ve.</p></div>`;
+  h += `<p class="nota" style="margin:0 0 8px">Papá, mamá y los profes de Ava. Ava no lo ve. Contesta el primero que lo vea.</p>`;
   if (p.practica) h += `<div class="ap-con">📌 <b>Practicar en casa</b> (${esc(p.practica.de || p.nombre)}): ${esc(p.practica.texto)}${p.practica.tipos.length ? ' · Las fichas de Ava ya lo trabajan.' : ''}</div>`;
   if ((p.fichas || []).length) h += `<div class="docs" style="margin-bottom:8px">${p.fichas.slice(0, 6).map((f) => `<div class="doc"><button class="doc-b" data-id="${f.id}" onclick="verFichaProfe(this.dataset.id)">${f.tipo === 'application/pdf' ? '📄' : '📝'} ${esc(f.titulo)}${f.estado === 'hecha' ? ' ✅' : ''}</button>${f.estado === 'hecha' ? '' : `<label class="mini gris">📷 Hecha<input type="file" accept="image/*" style="display:none" data-id="${f.id}" onchange="fichaHechaFoto(this)"></label>`}</div>`).join('')}</div>`;
-  h += `<div class="chat-ap">${(p.mensajes || []).slice(-6).map((m) => `<div class="ap-m ${m.de === 'profe' ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}${m.de !== 'profe' ? (m.leidoProfe ? ' · ✓✓ visto' : ' · enviado') : ''}</small></div>`).join('') || '<p class="nota">Sin mensajes.</p>'}</div><div class="fila2"><input class="campo" id="pf-t" placeholder="Escribir a ${esc(p.nombre)}… (contesta cuando puede)"><button class="btn" onclick="act('profeMensaje',{texto:$('pf-t').value},'Enviado')">Enviar</button></div></div>`;
+  const ms = p.mensajes || [], ult = ms[ms.length - 1];
+  h += `<div class="chat-ap chat-cole">${ms.slice(-10).map((m) => `<div class="ap-m ${m.de === 'profe' ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}${m.de !== 'profe' ? (m.leidoProfe ? ' · ✓✓ visto' : ' · enviado') : ''}</small></div>`).join('') || '<p class="nota">Todavía no hay mensajes.</p>'}</div>`;
+  if (ult) h += ult.de === 'profe' ? `<p class="nota pend-c">⏳ Sin contestar todavía. Si contestas tú, ${S.user === 'enrique' ? 'María' : 'Enrique'} lo verá aquí.</p>` : `<p class="nota" style="margin:4px 0">✓ Contestado por ${esc(ult.nombre)}.</p>`;
+  h += `<div class="fila2"><input class="campo" id="pf-t" placeholder="Escribir a los profes de Ava…"><button class="btn" onclick="act('profeMensaje',{texto:$('pf-t').value},'Enviado')">Enviar</button></div></div>`;
   if (sinLeer) setTimeout(() => call('profeLeidos', {}, () => {}, true), 1500);
   return h;
 }
@@ -1033,7 +1037,8 @@ function tabAva() {
   const d = S.d, x = d.avaExtra || {};
   S.avaSec = S.avaSec || 'hoy';
   const secs = [['hoy', '☀️ Hoy'], ['cole', '🏫 Cole'], ['aprende', '📝 Aprende y juega'], ['familia', '👵 Familia'], ['salud', '🩺 Ficha'], ['conocer', '💜 Conocerla']];
-  let h = `<div class="ava-secs">${secs.map((s) => `<button class="${S.avaSec === s[0] ? 'on' : ''}" onclick="S.avaSec='${s[0]}';render();window.scrollTo(0,0)">${s[1]}</button>`).join('')}</div>`;
+  const pendCole = ((x.profe || {}).mensajes || []).filter((m) => m.de === 'profe' && !m.leidoFamilia).length + nuevosCole(x);
+  let h = `<div class="ava-secs">${secs.map((s) => `<button class="${S.avaSec === s[0] ? 'on' : ''}" onclick="S.avaSec='${s[0]}';render();window.scrollTo(0,0)">${s[1]}${s[0] === 'cole' && pendCole ? ` <span class="punto-r">${pendCole}</span>` : ''}</button>`).join('')}</div>`;
   if (S.avaSec === 'hoy') {
     h += '<div class="cols"><div class="col">';
   const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
@@ -1054,7 +1059,7 @@ function tabAva() {
   h += '</ul></details>';
     return h + '</div></div>';
   }
-  if (S.avaSec === 'cole') return h + '<div class="cols"><div class="col">' + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + panelMenu(x) + panelComunicados(x) + panelHorarioCole(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
+  if (S.avaSec === 'cole') return h + tarjetaColeAhora(x) + '<div class="cols"><div class="col">' + panelComunicados(x) + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + panelAccesoProfes(x) + panelHorarioCole(x) + panelMenu(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
   if (S.avaSec === 'aprende') {
     h += '<div class="cols"><div class="col">' + panelJuegosAdulto(x.juegos) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x);
   if (d.dibujos.length) {
@@ -2838,4 +2843,18 @@ function enviaSesion() {
   const p = { asig: $('se-a').value, trabajado: $('se-t').value.trim(), como: S.ses.como, recomienda: $('se-r').value.trim() };
   if (!p.trabajado) { toast('Cuenta qué habéis trabajado'); return; }
   S.ses = { como: '' }; act('sesionApoyo', p, '✓ Enviado a la familia');
+}
+
+
+/* ===================== 3.22 · COLE: acceso de los profesores, quién ha entrado y avisos nuevos ===================== */
+function nuevosCole(x) { const l = (x.cole && x.cole.comunicados) || [], v = localStorage.getItem('fm_cole_visto_' + S.user) || ''; return l.filter((c) => c.ts > v).length; }
+function panelAccesoProfes(x) {
+  const p = x.profe; if (!p) return '';
+  let h = `<div class="sec-t">🔑 Acceso de los profesores</div><div class="panel-j">`;
+  if (p.codigo === undefined) h += '<div class="aviso rojo" style="margin:0 0 8px"><b>Actualiza el servidor</b>Para ver y cambiar el código hace falta el servidor nuevo.</div>';
+  if (!p.activo) return h + `<p class="nota" style="margin:0 0 8px">Ahora mismo ningún profesor tiene acceso. Al activarlo, la app crea un código (o pones tú uno) y os prepara la invitación. Verán solo la ficha de Ava para el cole, sus fichas, en qué falla y los deberes hechos en casa.</p>${p.existe && p.codigo ? `<p class="nota">Último código: <b>${esc(p.codigo)}</b> (desactivado)</p>` : ''}<button class="btn" onclick="formProfe()">${p.existe ? 'Activar de nuevo' : 'Activar el acceso'}</button></div>`;
+  h += `<div class="invita"><div><small>Código para los profesores de Ava</small><b>${esc(p.codigo || '—')}</b></div><div class="fila-b"><button class="mini" onclick="compartirInvitacion()">📤 Mandar invitación</button><button class="mini gris" onclick="formProfe()">Cambiar o desactivar</button></div></div>`;
+  const ac = p.accesos || [];
+  h += `<div class="lab" style="margin-top:10px">Quién ha entrado con este código</div>${ac.length ? ac.map((a) => `<div class="nota" style="margin:2px 0">👩‍🏫 <b>${esc(a.nombre)}</b> · último acceso ${esc(fechaCorta(a.ultimo))} ${esc(String(a.ultimo).slice(11, 16))}</div>`).join('') : '<p class="nota" style="margin:2px 0">Todavía no ha entrado nadie.</p>'}`;
+  return h + `<p class="nota" style="margin:8px 0 0">Si alguien no debería tener acceso, cambiad el código: el anterior deja de valer al momento. Más adelante, la dirección del centro gestionará los accesos de cada profesor y aquí veréis quién los tiene.</p></div>`;
 }

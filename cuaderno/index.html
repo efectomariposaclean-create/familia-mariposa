@@ -81,7 +81,7 @@ img.av{display:block}
    Los datos de la clase (alumnos, lista, notas, evaluaciones) se guardan SOLO en este dispositivo.
    Lo único que sale de aquí es lo de los alumnos cuyas familias han dado acceso (en el piloto, Ava). */
 const API = (window.FM_CONFIG || {}).API_URL;
-const VERSION_CUADERNO = '1.5 piloto';
+const VERSION_CUADERNO = '1.6 piloto';
 /* Instalar como app (ordenador, tablet o móvil): sin barra del navegador, con su icono */
 let INSTALAR = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INSTALAR = e; if (sessionStorage.getItem('cuaderno_abierto')) pintar(); });
@@ -199,7 +199,7 @@ const mic = (id) => `<button class="mic" data-mic="${id}" onclick="dictar('${id}
 
 /* ---------- conexión con familias (solo las que dan acceso) ---------- */
 function llamar(alumno, action, p) {
-  return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, user: 'profe', pin: alumno.conexion.pin, p: p || {} }) }).then((r) => r.json());
+  return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, user: 'profe', pin: alumno.conexion.pin, quien: (D && D.perfil && D.perfil.nombre) || '', p: p || {} }) }).then((r) => r.json());
 }
 function remotoDe(a) { return S.remoto && S.remoto[a.id]; }
 async function refrescarRemotos(silencio) {
@@ -264,7 +264,7 @@ async function entrar() {
     return;
   }
   ponFallosLocal({ n: 0, hasta: 0 }); migrarLista(); ULTIMO_USO = Date.now();
-  sessionStorage.setItem('cuaderno_abierto', '1'); irA(location.hash.slice(1) || 'inicio'); refrescarRemotos(true);
+  sessionStorage.setItem('cuaderno_abierto', '1'); irA('inicio'); refrescarRemotos(true);
 }
 function formRecuperar() {
   if (!ENV || ENV.v !== 2) { toast('Este cuaderno aún no tiene código de recuperación'); return; }
@@ -562,13 +562,13 @@ function vAjustes() {
   let h = `<h1>Ajustes</h1><div class="sub">Tu cuaderno, a tu manera.</div><div class="grid"><div class="card"><h2>Tu perfil</h2><label class="lab">Nombre</label><input class="campo" id="pf-n" value="${esc(p.nombre)}"><label class="lab">Correo</label><input class="campo" id="pf-e" type="email" value="${esc(p.email)}"><label class="lab">Curso escolar</label><input class="campo" id="pf-c" value="${esc(p.curso)}"><label class="lab">Tus asignaturas en general (en cada clase lo cambias en Mis clases)</label><input class="campo" id="pf-a" value="${esc(p.asignaturas.join(', '))}"><label class="lab">Escala de evaluación</label><select class="campo" id="pf-x">${[['in-sb', 'Insuficiente … Sobresaliente'], ['logro', 'No conseguido … Destacado'], ['num', 'Números del 1 al 10']].map((o) => `<option value="${o[0]}" ${D.escala === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select><button class="btn" onclick="guardaPerfil()">Guardar</button></div>`;
   h += `<div class="card"><h2>Colores</h2><div class="colores">${COLORES.map((c) => `<button style="background:${c}" class="${p.color === c ? 'on' : ''}" onclick="D.perfil.color='${c}';guardar();pintar()"></button>`).join('')}<input type="color" value="${p.color}" onchange="D.perfil.color=this.value;guardar();pintar()" style="width:40px;height:36px;border:0;background:none"></div><div class="tabs" style="margin-top:14px">${[['claro', '☀️ Claro'], ['oscuro', '🌙 Oscuro']].map((t) => `<button class="${p.tema === t[0] ? 'on' : ''}" onclick="D.perfil.tema='${t[0]}';guardar();pintar()">${t[1]}</button>`).join('')}</div></div>`;
   h += tarjetaInstalar();
-  h += `<div class="card"><h2>🔐 Seguridad</h2><p class="sub">Tu cuaderno está cifrado con tu contraseña. Nadie más puede leerlo, tampoco el informático.</p><label class="lab">Contraseña nueva</label><input class="campo" id="pw" type="password" placeholder="Mínimo 6 caracteres"><button class="btn sec" onclick="cambiarPw()">Cambiar contraseña</button> <button class="btn sec" onclick="nuevoCodigoRec()">Nuevo código de recuperación</button><label class="lab" style="display:block;margin-top:12px">Cerrar solo si no lo uso en</label><select class="campo" onchange="D.perfil.bloqueoMin=this.value;guardar()">${[5, 10, 20, 60].map((m) => `<option value="${m}" ${(Number(D.perfil.bloqueoMin) || 20) === m ? 'selected' : ''}>${m} minutos</option>`).join('')}</select><button class="btn sec" onclick="bloquear()">🔒 Cerrar ahora</button></div>`;
+  h += `<div class="card"><h2>🔐 Seguridad</h2><p class="sub">Tu cuaderno está cifrado con tu contraseña. Nadie más puede leerlo, tampoco el informático.</p><label class="lab">Contraseña actual</label><input class="campo" id="pw0" type="password" autocomplete="current-password"><label class="lab">Contraseña nueva</label><input class="campo" id="pw" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password"><button class="btn sec" onclick="cambiarPw()">Cambiar contraseña</button> <button class="btn sec" onclick="nuevoCodigoRec()">Nuevo código de recuperación</button><label class="lab" style="display:block;margin-top:12px">Cerrar solo si no lo uso en</label><select class="campo" onchange="D.perfil.bloqueoMin=this.value;guardar()">${[5, 10, 20, 60].map((m) => `<option value="${m}" ${(Number(D.perfil.bloqueoMin) || 20) === m ? 'selected' : ''}>${m} minutos</option>`).join('')}</select><button class="btn sec" onclick="bloquear()">🔒 Cerrar ahora</button></div>`;
   h += `<div class="card"><h2>Copia de seguridad</h2><p class="sub">Tus datos están solo en este dispositivo. Descarga una copia (va cifrada) de vez en cuando, o para pasarla al móvil o al portátil. Se abre con tu contraseña.</p><button class="btn" onclick="exportar()">⬇ Descargar copia</button> <label class="btn sec">⬆ Cargar copia<input type="file" accept=".json" style="display:none" onchange="importar(this)"></label></div>`;
-  h += `<div class="card"><h2>Privacidad</h2><p class="sub">Alumnos, lista, notas privadas y evaluaciones no salen de este dispositivo. De los alumnos cuya familia te da acceso (en este piloto, Ava) solo ves sus fichas, en qué falla y los deberes hechos en casa. Para usarlo con toda la clase, el centro tiene que dar su visto bueno.</p><button class="btn mal" onclick="if(confirm('Se borra todo el cuaderno de este dispositivo. ¿Seguro?')){localStorage.removeItem(CLAVE);sessionStorage.clear();location.reload()}">Borrar todo de este dispositivo</button></div></div>`;
+  h += `<div class="card"><h2>Privacidad</h2><p class="sub">Lo de las familias (contactos, fichas, mensajes) <b>no se guarda nunca en este dispositivo</b>: se consulta al momento y desaparece al cerrar el cuaderno o si la familia cambia el código. Alumnos, lista, notas privadas y evaluaciones son tuyos, van cifrados y no salen de este dispositivo. De los alumnos cuya familia te da acceso (en este piloto, Ava) solo ves sus fichas, en qué falla y los deberes hechos en casa. Para usarlo con toda la clase, el centro tiene que dar su visto bueno.</p><button class="btn mal" onclick="if(confirm('Se borra todo el cuaderno de este dispositivo. ¿Seguro?')){localStorage.removeItem(CLAVE);localStorage.removeItem(CLAVE2);sessionStorage.clear();location.reload()}">Borrar todo de este dispositivo</button></div></div>`;
   return h;
 }
 function guardaPerfil() { const p = D.perfil; p.nombre = $('pf-n').value.trim() || p.nombre; p.email = $('pf-e').value.trim(); p.curso = $('pf-c').value.trim() || p.curso; p.asignaturas = $('pf-a').value.split(',').map((x) => x.trim()).filter(Boolean); D.escala = $('pf-x').value; guardar(); toast('Guardado'); pintar(); }
-async function cambiarPw() { const v = $('pw').value; if (v.length < 6) { toast('Mínimo 6 caracteres'); return; } ENV.wrapPw = await envolver(DK, v); await guardarYa(); $('pw').value = ''; toast('Contraseña cambiada'); }
+async function cambiarPw() { const v = $('pw').value; try { await desenvolver(ENV.wrapPw, $('pw0').value); } catch (e) { toast('La contraseña actual no es correcta'); return; } if (v.length < 6) { toast('Mínimo 6 caracteres'); return; } $('pw0').value = ''; ENV.wrapPw = await envolver(DK, v); await guardarYa(); $('pw').value = ''; toast('Contraseña cambiada'); }
 async function nuevoCodigoRec() { const rec = codigoRecuperacion(); ENV.wrapRec = await envolver(DK, rec.replace(/-/g, '')); await guardarYa(); mostrarRecuperacion(rec); }
 async function exportar() { await guardarYa(); const b = new Blob([JSON.stringify(ENV)], { type: 'application/json' }), u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = 'cuaderno-cifrado-' + hoyISO() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); toast('Copia cifrada: solo se abre con tu contraseña'); }
 function importar(inp) {

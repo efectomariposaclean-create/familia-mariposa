@@ -34,7 +34,7 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.26';
+const SERVIDOR_ESPERADO = '3.28';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -1122,7 +1122,7 @@ function ajustesSistema() {
   if (x.lumiActiva && x.lumiError && x.lumiError.msg) h += `<div class="aviso rojo"><b>Lumi no ha podido contestar (${esc(String(x.lumiError.ts || '').slice(5, 16).replace('T', ' '))})</b>${esc(x.lumiError.msg)}</div>`;
   if (x.lumiActiva) h += `<button class="btn sec" onclick="probarLumi()">🦋 Probar Lumi ahora</button>`;
   h += `<div class="fila2"><input class="campo" id="clave-ia" type="password" placeholder="${x.lumiActiva ? 'Clave guardada (escribe para cambiarla)' : 'Clave sk-ant-…'}"><button class="btn" style="margin-top:8px" onclick="guardaClave()">Guardar clave</button></div>`;
-  h += `<p class="nota" style="margin-top:12px"><b>📹 Videollamadas con Ava</b> ${x.videoActivo ? '· conectadas ✓' : '· sin conectar'}</p><div class="fila2"><input class="campo" id="clave-video" type="password" placeholder="${x.videoActivo ? 'Clave guardada (escribe para cambiarla)' : 'Clave de Daily (API key)'}"><button class="btn" style="margin-top:8px" onclick="if($('clave-video').value.trim())act('claveVideo',{clave:$('clave-video').value},'Videollamadas conectadas ✓')">Guardar</button></div>`;
+  h += `<p class="nota" style="margin-top:12px"><b>📹 Videollamadas con Ava</b> ${x.videoActivo ? '· conectadas ✓ · este mes ' + (x.minutosMes || 0) + ' de 10.000 min gratis' : '· sin conectar'}</p><div class="fila2"><input class="campo" id="clave-video" type="password" placeholder="${x.videoActivo ? 'Clave guardada (escribe para cambiarla)' : 'Clave de Daily (API key)'}"><button class="btn" style="margin-top:8px" onclick="if($('clave-video').value.trim())act('claveVideo',{clave:$('clave-video').value},'Videollamadas conectadas ✓')">Guardar</button></div>`;
   h += `<p class="nota" style="margin-top:12px"><b>Voz natural de Lumi</b> ${x.vozNatural ? '· activada ✓' : '· ahora usa la voz del dispositivo'}</p><div class="fila2"><input class="campo" id="clave-voz" type="password" placeholder="${x.vozNatural ? 'Clave de voz guardada' : 'Clave de Google AIza…'}"><button class="btn" style="margin-top:8px" onclick="act('claveVoz',{clave:$('clave-voz').value},'Voz natural activada')">Guardar voz</button></div><button class="btn sec" onclick="S.d.vozNatural=${x.vozNatural ? 'true' : 'false'};hablar('¡Hola, Ava! Soy Lumi. ¿Qué te apetece hacer hoy?')">🔊 Probar la voz de Lumi</button>`;
   if (x.vozNatural && x.voces) h += `<details class="aj-j"><summary>Elegir otra voz para Lumi (ahora: ${esc(x.vozActual)})</summary><p class="nota">Escúchalas con ▶ y elige la que más os guste.</p><div class="voces">${x.voces.map((v) => `<div class="voz${v === x.vozActual ? ' on' : ''}"><span>${esc(v)}</span><button class="mini gris" onclick="probarVoz('${v}')">▶</button><button class="mini ${v === x.vozActual ? '' : 'gris'}" onclick="act('vozElegir',{voz:'${v}'},'Voz de Lumi cambiada')">${v === x.vozActual ? '✓' : 'Elegir'}</button></div>`).join('')}</div></details>`;
   const ha = x.horasAva || {};
@@ -1937,7 +1937,7 @@ function renderAva() {
     const si = d.yo.saldo >= p.estrellas, pedido = (d.pedidos || {})[p.id], pct = Math.min(100, Math.round(d.yo.saldo / Math.max(1, p.estrellas) * 100));
     h += `<button class="tpremio${si ? ' si' : ''}${pedido ? ' pedido' : ''}" data-id="${p.id}" onclick="tocaPremio(this.dataset.id)"><span class="pemo">${emojiPremio(p)}</span><span class="pnom">${esc(p.nombre)}</span><span class="pcoste">${p.estrellas} ⭐</span><span class="pbar"><i style="width:${pct}%"></i></span><small>${pedido ? '¡Pedido! 💌' : si ? '¡Te llega!' : 'Faltan ' + (p.estrellas - d.yo.saldo)}</small></button>`;
   });
-  h += '</div></div></div><button class="salir" onclick="salir()">Cambiar de usuario</button><div style="text-align:center;font-size:11px;opacity:.45;margin-top:4px">versión ' + SERVIDOR_ESPERADO.replace('3.26', '3.27') + '</div></div>';
+  h += '</div></div></div><button class="salir" onclick="salir()">Cambiar de usuario</button><div style="text-align:center;font-size:11px;opacity:.45;margin-top:4px">versión ' + SERVIDOR_ESPERADO + '</div></div>';
   $('app').innerHTML = h;
   if (!document.querySelector('.pizarra')) avaAhora('Inicio', `${hechas} de ${d.tareas.length} misiones hechas`);
   avaAlAbrir();
@@ -3159,11 +3159,12 @@ const BOT_COLGAR = '<button class="ll-b rojo" onclick="colgarYo()" aria-label="C
 function nombreVer(id) { return S.d.modo === 'ava' ? nomW(id) : id === 'ava' ? 'Ava' : nomW(id); }
 function iniciarLlamada(para) {
   if (LL.vivo) return;
-  if (!S.d.videoActivo) { if (S.d.modo === 'ava') toast('Las llamadas aún no están listas. Díselo a papá o mamá.'); else modal('<h3>📹 Falta conectar las videollamadas</h3><p class="nota">Es un momento: Ajustes › 📹 Videollamadas con Ava › pega la clave de Daily y Guardar.</p><button class="btn" onclick="cerrarModal()">Entendido</button>'); return; }
+  if (!S.d.videoActivo) { if (S.d.modo === 'ava') toast('Las llamadas aún no están listas. Díselo a papá o mamá.'); else modal('<h3>📹 Falta conectar las videollamadas</h3><p class="nota">Es un momento: tu usuario › Ajustes del sistema › 📹 Videollamadas con Ava › pega la clave de Daily y Guardar.</p><button class="btn" onclick="cerrarModal()">Entendido</button>'); return; }
   Object.keys(LL).forEach((k) => delete LL[k]); LL.vivo = true; LL.estado = 'saliente'; LL.con = para;
+  LL.media = pedirMedia(); /* el iPhone solo deja encender la cámara en el mismo toque */
   pantallaLlamada('Llamando a ' + nombreVer(para) + '…', 'Esperando a que conteste', BOT_COLGAR, para); timbre('saliente');
   rapido('llamar', { para }, (r) => { if (!LL.vivo) { rapido('colgar', { id: r.llamada.id }, null, () => {}); return; } LL.id = r.llamada.id; unirse(r.llamada.url, r.token); },
-    (e) => { finLlamadaUI('No se ha podido llamar', e); });
+    (e) => finLlamadaUI('No se ha podido llamar', e));
 }
 function manejarLlamada(ll) {
   if (!ll) return;
@@ -3182,54 +3183,79 @@ function manejarLlamada(ll) {
   }
 }
 function contestar() {
-  timbre(); LL.estado = 'conectando';
+  timbre(); LL.estado = 'conectando'; LL.media = pedirMedia();
   pantallaLlamada('Conectando…', nombreVer(LL.con), BOT_COLGAR, LL.con);
   rapido('contestar', { id: LL.id }, (r) => unirse(r.llamada.url, r.token), (e) => finLlamadaUI('Llamada perdida', e));
+}
+function pedirMedia() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('Este aparato no deja usar la cámara desde aquí'));
+  const p = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } })
+    .catch(() => navigator.mediaDevices.getUserMedia({ audio: true }).then((st) => { LL.sinCamara = true; return st; }));
+  p.then((st) => { LL.stream = st; if (!LL.vivo) st.getTracks().forEach((t) => t.stop()); }).catch(() => {});
+  return p;
 }
 function cargarDaily() {
   if (window.DailyIframe) return Promise.resolve();
   return new Promise((ok, mal) => { const src = ['https://unpkg.com/@daily-co/daily-js', 'https://cdn.jsdelivr.net/npm/@daily-co/daily-js/dist/daily-iframe.js']; let i = 0; const prueba = () => { const sc = document.createElement('script'); sc.src = src[i]; sc.crossOrigin = 'anonymous'; sc.onload = () => (window.DailyIframe ? ok() : mal()); sc.onerror = () => { i++; if (i < src.length) prueba(); else mal(); }; document.head.appendChild(sc); }; prueba(); });
 }
-function permisoMedia() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('Este navegador no permite usar la cámara aquí'));
-  return navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then((st) => { st.getTracks().forEach((t) => t.stop()); });
-}
 function fallaLlamada(motivo) {
-  const id = LL.id, url = LL.url, tok = LL.token;
-  if (id) rapido('colgar', { id }, null, () => {});
+  const id = LL.id; if (id) rapido('colgar', { id }, null, () => {});
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const ayuda = ios ? 'En el iPhone: Ajustes › Apps › Safari › Cámara y Micrófono › Preguntar o Permitir.' : 'Toca el candado de la barra de direcciones › Permisos › Cámara y Micrófono › Permitir.';
-  finLlamadaUI('No se ha podido conectar', motivo + ' · ' + ayuda, url && tok ? `<a class="btn" style="max-width:280px" href="${esc(url)}?t=${encodeURIComponent(tok)}" target="_blank" rel="noopener" onclick="const c=$('llamada');if(c)c.remove()">Abrir la llamada en el navegador</a>` : '', 9000);
+  const permiso = /permiso|NotAllowed|cámara/i.test(motivo);
+  const ayuda = !permiso ? '' : ios ? ' · En el iPhone: Ajustes › Apps › Safari › Cámara y Micrófono › Permitir. Después cierra la app del todo y ábrela.' : ' · Toca el candado de la barra de direcciones › Permisos › Cámara y Micrófono › Permitir.';
+  finLlamadaUI('No se ha podido conectar', motivo + ayuda, '', 9000);
 }
 function unirse(url, token) {
-  LL.url = url; LL.token = token;
-  permisoMedia().catch((e) => { throw new Error('Sin permiso de cámara o micrófono (' + (e && e.name || 'error') + ')'); }).then(cargarDaily).then(() => {
-    if (!LL.vivo) return;
+  Promise.all([LL.media.catch((e) => { throw new Error('Sin permiso de cámara o micrófono (' + (e && e.name || 'error') + ')'); }), cargarDaily().catch(() => { throw new Error('No se ha podido cargar la llamada. Revisa la conexión.'); })]).then(([st]) => {
+    if (!LL.vivo) { st.getTracks().forEach((t) => t.stop()); return; }
     let v = $('ll-video'); if (!v) { v = document.createElement('div'); v.id = 'll-video'; document.body.appendChild(v); }
-    v.innerHTML = '<button class="ll-b rojo ll-colgar" onclick="colgarYo()" aria-label="Colgar">📞</button>';
-    const f = window.DailyIframe.createFrame(v, { iframeStyle: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: '0' }, showLeaveButton: false, showFullscreenButton: false, lang: 'es' });
-    LL.frame = f;
-    f.on('joined-meeting', () => { if (Object.keys(f.participants()).length > 1) conectado(); });
-    f.on('participant-joined', () => conectado());
-    f.on('participant-left', () => { setTimeout(() => { if (LL.frame === f && Object.keys(f.participants()).length <= 1 && LL.estado === 'curso') colgarYo(); }, 800); });
-    f.on('left-meeting', () => { if (LL.frame === f) colgarYo(); });
-    f.on('camera-error', (e) => { LL.err = (e && e.error && (e.error.type || e.error.msg)) || 'cámara'; });
-    f.on('error', (e) => { if (LL.frame === f) fallaLlamada('Error de la llamada: ' + ((e && (e.errorMsg || (e.error && e.error.msg))) || 'desconocido')); });
-    f.join({ url, token }).catch((e) => fallaLlamada('Daily: ' + ((e && (e.errorMsg || e.message)) || String(e)) + (LL.err ? ' · ' + LL.err : '')));
-  }).catch((e) => fallaLlamada(e && e.message ? e.message : 'No se ha podido cargar la llamada'));
+    v.innerHTML = `<video id="ll-rem" autoplay playsinline></video><audio id="ll-aud" autoplay></audio><div id="ll-espera">${caraLlamada(LL.con)}<p>${esc(nombreVer(LL.con))}</p></div><video id="ll-yo" autoplay playsinline muted></video><div class="ll-tiempo" id="ll-t">00:00</div>
+      <div class="ll-ctrl"><button class="ll-c" id="ll-mic" onclick="llMic()" aria-label="Micrófono">🎙️</button><button class="ll-c" id="ll-cam" onclick="llCam()" aria-label="Cámara">📷</button><button class="ll-c" onclick="llGirar()" aria-label="Girar cámara">🔄</button><button class="ll-b rojo" onclick="colgarYo()" aria-label="Colgar">📞</button></div>`;
+    const yo = $('ll-yo'); yo.srcObject = st; yo.play().catch(() => {}); if (LL.sinCamara) yo.style.display = 'none';
+    const a = st.getAudioTracks()[0], vt = st.getVideoTracks()[0];
+    const co = window.DailyIframe.createCallObject({ audioSource: a || true, videoSource: vt || false, subscribeToTracksAutomatically: true });
+    LL.co = co;
+    const pista = (e) => {
+      if (!e || !e.participant || e.participant.local || !e.track) return;
+      if (e.track.kind === 'video') { const r = $('ll-rem'); r.srcObject = new MediaStream([e.track]); r.play().catch(() => {}); $('ll-espera').style.display = 'none'; }
+      if (e.track.kind === 'audio') { const au = $('ll-aud'); au.srcObject = new MediaStream([e.track]); au.play().catch(() => {}); }
+      conectado();
+    };
+    co.on('track-started', pista);
+    co.on('track-stopped', (e) => { if (e && e.participant && !e.participant.local && e.track && e.track.kind === 'video') $('ll-espera').style.display = ''; });
+    co.on('participant-joined', () => conectado());
+    co.on('participant-left', () => setTimeout(() => { if (LL.co === co && LL.estado === 'curso' && Object.keys(co.participants()).length <= 1) colgarYo(); }, 800));
+    co.on('left-meeting', () => { if (LL.co === co) colgarYo(); });
+    co.on('error', (e) => { if (LL.co === co) fallaLlamada('Se ha cortado: ' + ((e && (e.errorMsg || (e.error && e.error.msg))) || 'error de conexión')); });
+    co.join({ url, token }).then(() => { if (Object.keys(co.participants()).length > 1) conectado(); }).catch((e) => fallaLlamada('Daily: ' + ((e && (e.errorMsg || e.message)) || String(e))));
+  }).catch((e) => fallaLlamada(e && e.message ? e.message : 'No se ha podido abrir la llamada'));
 }
-function conectado() { if (!LL.vivo || LL.estado === 'curso') return; timbre(); LL.estado = 'curso'; const c = $('llamada'); if (c) c.className = 'll-capa oculta'; }
+function llMic() { if (!LL.co) return; const on = !LL.co.localAudio(); LL.co.setLocalAudio(on); $('ll-mic').classList.toggle('off', !on); }
+function llCam() { if (!LL.co) return; const on = !LL.co.localVideo(); LL.co.setLocalVideo(on); $('ll-cam').classList.toggle('off', !on); $('ll-yo').style.visibility = on ? '' : 'hidden'; }
+function llGirar() {
+  if (!LL.co || LL.sinCamara) return; LL.cara = LL.cara === 'environment' ? 'user' : 'environment';
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: LL.cara, width: { ideal: 640 }, height: { ideal: 480 } } }).then((st) => {
+    const nt = st.getVideoTracks()[0], vieja = LL.stream && LL.stream.getVideoTracks()[0];
+    LL.co.setInputDevicesAsync({ videoSource: nt }).then(() => { if (vieja) { vieja.stop(); LL.stream.removeTrack(vieja); } LL.stream.addTrack(nt); const yo = $('ll-yo'); yo.srcObject = LL.stream; yo.style.transform = LL.cara === 'user' ? '' : 'none'; });
+  }).catch(() => toast('No se ha podido girar la cámara'));
+}
+function conectado() {
+  if (!LL.vivo || LL.estado === 'curso') return;
+  timbre(); LL.estado = 'curso'; LL.t0 = Date.now(); const c = $('llamada'); if (c) c.className = 'll-capa oculta';
+  clearInterval(LL.reloj); LL.reloj = setInterval(() => { const s = Math.floor((Date.now() - LL.t0) / 1000), el = $('ll-t'); if (el) el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); if (s === 28 * 60) toast('Quedan 2 minutos de llamada'); if (s >= 30 * 60) { colgarYo(); toast('Las llamadas duran como mucho 30 minutos. Podéis volver a llamar.'); } }, 1000);
+}
 function colgarYo() {
   if (!LL.vivo) return;
   const id = LL.id, era = LL.estado; if (id) rapido('colgar', { id }, null, () => {});
   finLlamadaUI(era === 'entrante' ? 'Llamada rechazada' : era === 'saliente' ? 'Llamada cancelada' : 'Llamada terminada', '');
 }
 function finLlamadaUI(txt, sub, botones, ms) {
-  timbre(); const f = LL.frame; LL.frame = null; LL.vivo = false; LL.ultima = LL.id; LL.estado = 'fin';
-  if (f) { try { f.leave().catch(() => {}).finally(() => { try { f.destroy(); } catch (e) {} }); } catch (e) { try { f.destroy(); } catch (e2) {} } }
+  timbre(); clearInterval(LL.reloj); const co = LL.co; LL.co = null; LL.vivo = false; LL.ultima = LL.id; LL.estado = 'fin';
+  if (co) { try { co.leave().catch(() => {}).finally(() => { try { co.destroy(); } catch (e) {} }); } catch (e) { try { co.destroy(); } catch (e2) {} } }
+  const parar = (st) => { try { st.getTracks().forEach((t) => t.stop()); } catch (e) {} };
+  if (LL.stream) parar(LL.stream); if (LL.media) LL.media.then(parar).catch(() => {});
   const v = $('ll-video'); if (v) v.remove();
-  pantallaLlamada(txt, sub, (botones || '') + (ms ? '<button class="btn sec" style="max-width:280px;margin-top:10px" onclick="const c=$(\'llamada\');if(c)c.remove()">Cerrar</button>' : ''), LL.con); sonido('pop');
-  const c0 = $('llamada'); if (c0 && ms) c0.querySelector('.ll-bots').style.flexDirection = 'column';
+  pantallaLlamada(txt, sub, (botones || '') + (ms ? '<button class="btn sec" style="max-width:280px" onclick="const c=$(\'llamada\');if(c)c.remove()">Cerrar</button>' : ''), LL.con); sonido('pop');
   setTimeout(() => { const c = $('llamada'); if (c && !LL.vivo) c.remove(); cargarWalkie(); }, ms || 2000);
 }
 function invitar(id) {

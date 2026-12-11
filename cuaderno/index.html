@@ -81,7 +81,9 @@ img.av{display:block}
    Los datos de la clase (alumnos, lista, notas, evaluaciones) se guardan SOLO en este dispositivo.
    Lo único que sale de aquí es lo de los alumnos cuyas familias han dado acceso (en el piloto, Ava). */
 const API = (window.FM_CONFIG || {}).API_URL;
-const VERSION_CUADERNO = '1.6 piloto';
+function nombreApp() { try { return localStorage.getItem('cuaderno_app') || 'Cuaderno escolar'; } catch (e) { return 'Cuaderno escolar'; } }
+function centroApp() { try { return localStorage.getItem('cuaderno_centro') || ''; } catch (e) { return ''; } }
+const VERSION_CUADERNO = '1.7 piloto';
 /* Instalar como app (ordenador, tablet o móvil): sin barra del navegador, con su icono */
 let INSTALAR = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INSTALAR = e; if (sessionStorage.getItem('cuaderno_abierto')) pintar(); });
@@ -226,10 +228,11 @@ function arrancar() {
   pintarAcceso();
 }
 function pintarAlta() {
-  const q = new URLSearchParams(location.search);
-  $('raiz').innerHTML = `<div class="login card"><div class="marca"><div class="logo">${ICONO.libro}</div><div><b>Cuaderno de clase</b><small>Piloto · curso 2026-2027</small></div></div>
-  <p class="sub">Bienvenida. En un minuto lo tienes listo: tu nombre, el código de invitación que te han dado y tu propia contraseña.</p>
-  <label class="lab">Tu nombre</label><input class="campo" id="al-n" value="${esc(q.get('n') || 'Covadonga')}">
+  const q = new URLSearchParams(location.search), app = q.get('app') || 'Cuaderno escolar', centro = q.get('centro') || '';
+  try { if (centro) localStorage.setItem('cuaderno_centro', centro); if (q.get('app')) localStorage.setItem('cuaderno_app', app); } catch (e) {}
+  $('raiz').innerHTML = `<div class="login card"><div class="marca"><div class="logo">${ICONO.libro}</div><div><b>${esc(app)}</b><small>${esc(centro || 'Curso 2026-2027')}</small></div></div>
+  <p class="sub">Bienvenido/a. En un minuto lo tienes listo: tu nombre, el código de invitación${q.get('c') ? ' (ya viene puesto)' : ''} y tu propia contraseña.</p>
+  <label class="lab">Tu nombre</label><input class="campo" id="al-n" placeholder="Cómo quieres que te vean las familias">
   <label class="lab">Código de invitación (te lo da la familia)</label><input class="campo" id="al-c" inputmode="numeric" placeholder="Ej. 482913" value="${esc(q.get('c') || '')}">
   <label class="lab">Tu correo (puedes cambiarlo cuando quieras)</label><input class="campo" id="al-e" type="email" placeholder="tu@correo">
   <label class="lab">Crea tu contraseña</label><input class="campo" id="al-p" type="password" placeholder="Mínimo 6 caracteres">
@@ -249,7 +252,7 @@ async function crearCuenta() {
 }
 function pintarAcceso() {
   const pf = (ENV && ENV.perfil) || (D && D.perfil) || { nombre: '' };
-  $('raiz').innerHTML = `<div class="login card"><div class="marca"><div class="logo">${ICONO.libro}</div><div><b>Hola${pf.nombre ? ', ' + esc(pf.nombre) : ''}</b><small>Cuaderno de clase${pf.curso ? ' · ' + esc(pf.curso) : ''}</small></div></div><label class="lab">Contraseña</label><input class="campo" id="ac-p" type="password" onkeydown="if(event.key==='Enter')entrar()"><button class="btn" onclick="entrar()">Abrir</button> <a href="#" class="sub" style="margin-left:10px" onclick="formRecuperar();return false">¿Has olvidado la contraseña?</a></div>`;
+  $('raiz').innerHTML = `<div class="login card"><div class="marca"><div class="logo">${ICONO.libro}</div><div><b>Bienvenido/a</b><small>${esc(nombreApp())}${centroApp() ? ' · ' + esc(centroApp()) : ''}</small></div></div><label class="lab">Contraseña</label><input class="campo" id="ac-p" type="password" onkeydown="if(event.key==='Enter')entrar()"><button class="btn" onclick="entrar()">Abrir</button> <a href="#" class="sub" style="margin-left:10px" onclick="formRecuperar();return false">¿Has olvidado la contraseña?</a></div>`;
   setTimeout(() => $('ac-p') && $('ac-p').focus(), 100);
 }
 async function entrar() {
@@ -564,7 +567,7 @@ function vAjustes() {
   h += tarjetaInstalar();
   h += `<div class="card"><h2>🔐 Seguridad</h2><p class="sub">Tu cuaderno está cifrado con tu contraseña. Nadie más puede leerlo, tampoco el informático.</p><label class="lab">Contraseña actual</label><input class="campo" id="pw0" type="password" autocomplete="current-password"><label class="lab">Contraseña nueva</label><input class="campo" id="pw" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password"><button class="btn sec" onclick="cambiarPw()">Cambiar contraseña</button> <button class="btn sec" onclick="nuevoCodigoRec()">Nuevo código de recuperación</button><label class="lab" style="display:block;margin-top:12px">Cerrar solo si no lo uso en</label><select class="campo" onchange="D.perfil.bloqueoMin=this.value;guardar()">${[5, 10, 20, 60].map((m) => `<option value="${m}" ${(Number(D.perfil.bloqueoMin) || 20) === m ? 'selected' : ''}>${m} minutos</option>`).join('')}</select><button class="btn sec" onclick="bloquear()">🔒 Cerrar ahora</button></div>`;
   h += `<div class="card"><h2>Copia de seguridad</h2><p class="sub">Tus datos están solo en este dispositivo. Descarga una copia (va cifrada) de vez en cuando, o para pasarla al móvil o al portátil. Se abre con tu contraseña.</p><button class="btn" onclick="exportar()">⬇ Descargar copia</button> <label class="btn sec">⬆ Cargar copia<input type="file" accept=".json" style="display:none" onchange="importar(this)"></label></div>`;
-  h += `<div class="card"><h2>Privacidad</h2><p class="sub">Lo de las familias (contactos, fichas, mensajes) <b>no se guarda nunca en este dispositivo</b>: se consulta al momento y desaparece al cerrar el cuaderno o si la familia cambia el código. Alumnos, lista, notas privadas y evaluaciones son tuyos, van cifrados y no salen de este dispositivo. De los alumnos cuya familia te da acceso (en este piloto, Ava) solo ves sus fichas, en qué falla y los deberes hechos en casa. Para usarlo con toda la clase, el centro tiene que dar su visto bueno.</p><button class="btn mal" onclick="if(confirm('Se borra todo el cuaderno de este dispositivo. ¿Seguro?')){localStorage.removeItem(CLAVE);localStorage.removeItem(CLAVE2);sessionStorage.clear();location.reload()}">Borrar todo de este dispositivo</button></div></div>`;
+  h += `<div class="card"><h2>Privacidad</h2><p class="sub">Lo de las familias (contactos, fichas, mensajes) <b>no se guarda nunca en este dispositivo</b>: se consulta al momento y desaparece al cerrar el cuaderno o si la familia cambia el código. Alumnos, lista, notas privadas y evaluaciones son tuyos, van cifrados y no salen de este dispositivo. De los alumnos cuya familia te da acceso (en este piloto, Ava) solo ves sus fichas, en qué falla y los deberes hechos en casa. Para usarlo con toda la clase, el centro tiene que dar su visto bueno.</p><button class="btn mal" onclick="if(confirm('Se borra todo el cuaderno de este dispositivo. ¿Seguro?')){localStorage.removeItem(CLAVE);localStorage.removeItem(CLAVE2);localStorage.removeItem('cuaderno_centro');localStorage.removeItem('cuaderno_app');sessionStorage.clear();location.reload()}">Borrar todo de este dispositivo</button></div></div>`;
   return h;
 }
 function guardaPerfil() { const p = D.perfil; p.nombre = $('pf-n').value.trim() || p.nombre; p.email = $('pf-e').value.trim(); p.curso = $('pf-c').value.trim() || p.curso; p.asignaturas = $('pf-a').value.split(',').map((x) => x.trim()).filter(Boolean); D.escala = $('pf-x').value; guardar(); toast('Guardado'); pintar(); }

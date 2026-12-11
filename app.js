@@ -34,7 +34,7 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.22';
+const SERVIDOR_ESPERADO = '3.23';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -79,6 +79,10 @@ function pildora(t, ok) {
 const SIN_PILDORA = ['estado', 'usuarios', 'cal', 'voz', 'ahora', 'leerExtracto', 'asesor', 'lumi', 'avisosLeidos', 'novedadesVistas', 'probarIA', 'dinMes'];
 S.envios = {};
 function call(action, p, cb, silencioso) {
+  if (S.comoAva) {
+    if (action === 'estado') action = 'verComoAva';
+    else if (['voz', 'verComoAva'].indexOf(action) < 0) { if (action !== 'ahora') toast('👀 Modo prueba: no se guarda nada'); if (cb && action !== 'lumi') setTimeout(() => cb(S.d), 0); return; }
+  }
   const firma = action + JSON.stringify(p || {});
   if (!silencioso && SIN_PILDORA.indexOf(action) < 0) {
     if (S.envios[firma] && Date.now() - S.envios[firma] < 2500) return; /* doble toque: no se envía dos veces */
@@ -105,7 +109,7 @@ function call(action, p, cb, silencioso) {
     .catch((e) => { barra(false); delete S.envios[firma]; if ($('guardando')) $('guardando').className = ''; if (!silencioso) toast('Sin conexión. Inténtalo otra vez.'); });
 }
 function act(a, p, msg, efecto) { call(a, p, (r) => { S.d = r; render(); if (msg) toast(msg); if (efecto) efecto(); }); }
-function refrescar(silencioso) { call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
+function refrescar(silencioso) { if (S.comoAva) return; call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
 
 function modal(h) { S.modalGen = (S.modalGen || 0) + 1; $('modal').innerHTML = '<div class="mbox">' + h + '</div>'; $('modal').className = 'show'; }
 /* Se oculta al momento, pero el contenido se borra un instante después: así los botones "Guardar" que cierran y luego leen lo escrito siempre envían bien los datos */
@@ -667,8 +671,12 @@ function claseAhora(hc) {
   return null;
 }
 function tarjetaColeAhora(x) {
-  const c = claseAhora(x.cole), av = x.cole && x.cole.avisoHoy, mh = x.cole && x.cole.menuHoy;
-  if (!c && !av && !mh) return '';
+  const c0 = claseAhora(x.cole), av = x.cole && x.cole.avisoHoy, mh = x.cole && x.cole.menuHoy, acts = x.actividadesHoy || [];
+  const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), aM = (h) => { const q = String(h || '0:0').split(':'); return +q[0] * 60 + +q[1]; };
+  const actAhora = acts.find((a) => m >= aM(a.inicio) && m < aM(a.fin)), c = actAhora ? { asig: actAhora.nombre + (actAhora.lugar === 'cole' ? ' (en el cole)' : actAhora.donde ? ' · ' + actAhora.donde : ''), prof: '', fin: actAhora.fin } : c0;
+  const resto = acts.filter((a) => aM(a.fin) > m && a !== actAhora);
+  if (!c && !av && !mh && !resto.length) return '';
+  if (resto.length) return `<div class="cole-ahora" onclick="S.avaSec='cole';render()">🏫 <span>${c ? `Ahora: <b>${esc(c.asig)}</b>${c.prof ? ' con ' + esc(c.prof) : ''} · hasta las ${esc(c.fin)}<br>` : ''}🩰 Hoy: ${resto.map((a) => `<b>${esc(a.nombre)}</b> ${esc(a.inicio)}–${esc(a.fin)}${a.necesitaRecoger && a.recogeNombre ? ' (la recoge ' + esc(a.recogeNombre) + ')' : ''}`).join(' · ')}${av ? `<br>📌 ${esc(av.texto)}` : ''}${mh ? `<br>🍽️ Hoy come: ${esc(mh)}` : ''}</span><b>›</b></div>`;
   return `<div class="cole-ahora" onclick="S.avaSec='cole';render()">🏫 <span>${c ? `Ahora en el cole: <b>${esc(c.asig)}</b>${c.prof ? ' con ' + esc(c.prof) : ''} · hasta las ${esc(c.fin)}` : ''}${av ? `${c ? '<br>' : ''}📌 ${esc(av.texto)}` : ''}${mh ? `${c || av ? '<br>' : ''}🍽️ Hoy come: ${esc(mh)}` : ''}</span><b>›</b></div>`;
 }
 function panelColeFicha(x) {
@@ -758,7 +766,7 @@ function formApoyo(id) {
   <label class="lab">Qué puede hacer</label>${Object.keys(P).map((k) => `<label class="chk"><input type="checkbox" class="fa-perm" value="${k}" ${a.permisos.indexOf(k) >= 0 ? 'checked' : ''}> ${esc(P[k])}</label>`).join('')}
   <p class="nota">Siempre puede: ver qué toca con Ava, ideas, dejar mensajes a Ava (los dice Lumi), contaros qué tal el día y escribiros notas. Quitar estrellas, dinero y vuestras cosas: solo vosotros.</p>
   <div class="segm" id="fa-a"><button data-v="si" class="${a.activo ? 'on' : ''}" onclick="segm(this)">Activada</button><button data-v="no" class="${a.activo ? '' : 'on'}" onclick="segm(this)">Desactivada</button></div>
-  <button class="btn" data-id="${esc(id || '')}" onclick="guardaApoyo(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaApoyo(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${id ? `<button class="btn mal-b" data-id="${esc(id)}" onclick="eliminarApoyo(this.dataset.id)">🗑 Eliminar a ${esc(a.nombre)}</button>` : ''}`);
 }
 function guardaApoyo(id) {
   const p = { id, nombre: $('fa-n').value.trim(), relacion: $('fa-r').value, pin: $('fa-p').value.trim(), telefono: $('fa-t').value, activo: valSegm('fa-a') === 'si', permisos: [...document.querySelectorAll('.fa-perm:checked')].map((i) => i.value) };
@@ -912,17 +920,22 @@ function panelProfe(x) {
   if (sinLeer) setTimeout(() => call('profeLeidos', {}, () => {}, true), 1500);
   return h;
 }
+function enlaceInvitacion() {
+  const p = S.d.avaExtra.profe, es = S.d.avaExtra.escolar || {}, url = p.enlace || (location.origin + location.pathname.replace(/[^/]*$/, '') + 'cuaderno/');
+  return url + '?c=' + encodeURIComponent(p.codigo || '') + (es.centro ? '&centro=' + encodeURIComponent(es.centro) : '') + (es.nombre ? '&app=' + encodeURIComponent(es.nombre) : '');
+}
 function textoInvitacion() {
-  const p = S.d.avaExtra.profe, url = p.enlace || (location.origin + location.pathname.replace(/[^/]*$/, '') + 'cuaderno/');
-  return `Hola, ${p.nombre}. Te invitamos al Cuaderno de clase para seguir cómo va Ava con las fichas de casa y escribirnos cuando quieras.\n\n1) Abre: ${url}\n2) Pon tu nombre y este código de invitación: ${p.codigo}\n3) Crea tu propia contraseña.\n\nPuedes instalarlo como app en tu ordenador o móvil (te sale el botón "Instalar"). Lo de tu clase se guarda solo en tu dispositivo. Gracias. Enrique y María`;
+  const es = S.d.avaExtra.escolar || {};
+  return `Hola. Te invitamos al ${es.nombre || 'Cuaderno escolar'}${es.centro ? ' (' + es.centro + ')' : ''} para seguir cómo va nuestra hija y escribirnos cuando quieras.\n\n1) Abre este enlace (ya lleva el código dentro): ${enlaceInvitacion()}\n2) Pon tu nombre y crea tu propia contraseña.\n\nSi te pide código: ${S.d.avaExtra.profe.codigo}\nPuedes instalarlo como app en tu ordenador o móvil. Lo de tu clase se guarda solo en tu dispositivo y cifrado.`;
 }
 function compartirInvitacion() {
   const t = textoInvitacion();
-  modal(`<h3>📤 Invitación para ${esc(S.d.avaExtra.profe.nombre)}</h3><p class="nota">Mándasela por donde prefiráis. El código sirve solo para Ava y lo podéis cambiar cuando queráis.</p><textarea class="campo" rows="9" readonly>${esc(t)}</textarea><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">WhatsApp</a><a class="btn sec" href="mailto:?subject=${encodeURIComponent('Cuaderno de clase · invitación')}&body=${encodeURIComponent(t)}">Correo</a><button class="btn sec" onclick="navigator.clipboard.writeText(textoInvitacion()).then(()=>toast('Copiado'))">Copiar</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
+  modal(`<h3>📤 Invitación para los profesores</h3><p class="nota">Un enlace con el código dentro. Se lo mandáis por WhatsApp o correo, o le enseñáis el QR para que lo escanee con el móvil.</p><div id="qr-inv" class="qr-inv"></div><div class="invita" style="margin:8px 0"><div><small>Enlace</small><b style="font-size:13px;letter-spacing:0;word-break:break-all">${esc(enlaceInvitacion())}</b></div></div><button class="btn sec" onclick="navigator.clipboard.writeText(enlaceInvitacion()).then(()=>toast('Enlace copiado'))">🔗 Copiar solo el enlace</button><textarea class="campo" rows="7" readonly>${esc(t)}</textarea><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">WhatsApp</a><a class="btn sec" href="mailto:?subject=${encodeURIComponent('Cuaderno de clase · invitación')}&body=${encodeURIComponent(t)}">Correo</a><button class="btn sec" onclick="navigator.clipboard.writeText(textoInvitacion()).then(()=>toast('Copiado'))">Copiar mensaje</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
+  pintarQR('qr-inv', enlaceInvitacion());
 }
 function formProfe() {
   const p = S.d.avaExtra.profe;
-  modal(`<h3>🍎 Acceso de los profesores</h3><p class="nota">Solo verá las fichas de Ava, en qué falla y los deberes hechos en casa. Podrá escribiros, mandar fichas y decir qué practicar.</p><label class="lab">Tutora o tutor</label><input class="campo" id="pr-n" value="${esc(p.nombre)}"><p class="nota">Es un solo código para todos los profesores de Ava. Si lo cambiáis (por ejemplo, porque cambia un profe), el anterior deja de valer y tendréis que mandar el nuevo.</p><label class="lab">Código (4 a 6 números)</label><input class="campo" id="pr-p" inputmode="numeric" maxlength="6" placeholder="${p.existe ? 'Ahora: ' + esc(p.codigo || '') + ' (vacío = no cambiar)' : 'Vacío = lo crea la app'}">${p.existe ? '<label class="chk"><input type="checkbox" id="pr-g"> Crear un código nuevo (el anterior deja de valer)</label>' : ''}<div class="segm" id="pr-a"><button data-v="si" class="${p.activo || !p.existe ? 'on' : ''}" onclick="segm(this)">Activado</button><button data-v="no" class="${p.activo || !p.existe ? '' : 'on'}" onclick="segm(this)">Desactivado</button></div><button class="btn" onclick="cerrarModal();act('profeGuardar',{nombre:$('pr-n').value,pin:$('pr-p').value,nuevoCodigo:!!($('pr-g')&&$('pr-g').checked),activo:valSegm('pr-a')==='si'},'✓ Guardado',()=>{if(S.d.avaExtra.profe.activo)compartirInvitacion()})">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  modal(`<h3>🍎 Acceso de los profesores</h3><p class="nota">Solo verá las fichas de Ava, en qué falla y los deberes hechos en casa. Podrá escribiros, mandar fichas y decir qué practicar.</p><label class="lab">Tutora o tutor</label><input class="campo" id="pr-n" value="${esc(p.nombre)}"><div class="fila2"><label>Nombre de la app<input class="campo" id="pr-app" value="${esc((S.d.avaExtra.escolar || {}).nombre || 'Cuaderno escolar')}"></label><label>Centro<input class="campo" id="pr-cen" value="${esc((S.d.avaExtra.escolar || {}).centro || '')}"></label></div><p class="nota" style="margin-top:0">Es lo único que verán al entrar: sin nombres de nadie.</p><p class="nota">Es un solo código para todos los profesores de Ava. Si lo cambiáis (por ejemplo, porque cambia un profe), el anterior deja de valer y tendréis que mandar el nuevo.</p><label class="lab">Código (4 a 6 números)</label><input class="campo" id="pr-p" inputmode="numeric" maxlength="6" placeholder="${p.existe ? 'Ahora: ' + esc(p.codigo || '') + ' (vacío = no cambiar)' : 'Vacío = lo crea la app'}">${p.existe ? '<label class="chk"><input type="checkbox" id="pr-g"> Crear un código nuevo (el anterior deja de valer)</label>' : ''}<div class="segm" id="pr-a"><button data-v="si" class="${p.activo || !p.existe ? 'on' : ''}" onclick="segm(this)">Activado</button><button data-v="no" class="${p.activo || !p.existe ? '' : 'on'}" onclick="segm(this)">Desactivado</button></div><button class="btn" onclick="call('nombreEscolar',{nombre:$('pr-app').value,centro:$('pr-cen').value},()=>{},true);cerrarModal();act('profeGuardar',{nombre:$('pr-n').value,pin:$('pr-p').value,nuevoCodigo:!!($('pr-g')&&$('pr-g').checked),activo:valSegm('pr-a')==='si'},'✓ Guardado',()=>{if(S.d.avaExtra.profe.activo)compartirInvitacion()})">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function verFichaProfe(id) {
   toast('Abriendo…');
@@ -1061,7 +1074,8 @@ function tabAva() {
   }
   if (S.avaSec === 'cole') return h + tarjetaColeAhora(x) + '<div class="cols"><div class="col">' + panelComunicados(x) + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + panelAccesoProfes(x) + panelHorarioCole(x) + panelMenu(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
   if (S.avaSec === 'aprende') {
-    h += '<div class="cols"><div class="col">' + panelJuegosAdulto(x.juegos) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x);
+    h += `<div class="prueba-ava"><div><b>👀 Ver la pantalla de Ava</b><small>Pruébalo todo como ella: fichas, juegos, Lumi… En modo prueba no cuenta nada ni se guarda.</small></div><button class="btn" onclick="entrarComoAva()">Abrir</button></div>`;
+    h += '<div class="cols"><div class="col">' + panelEvaluacion(x) + panelJuegosAdulto(x.juegos) + panelActividadAva(x) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x);
   if (d.dibujos.length) {
     h += `<div class="sec-t">Sus dibujos${x.carpetaDibujos ? ` <a class="mini gris" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/${esc(x.carpetaDibujos)}">Ver todos</a>` : ''}</div><div class="dibujos">`;
     h += d.dibujos.map((y, i) => `<button class="dibujo-btn" onclick="verDibujo(${i})"><img src="${esc(y.url)}" alt="Dibujo de Ava del ${esc(y.fecha)}" loading="lazy"><small>${esc(fechaCorta(y.fecha))}</small></button>`).join('') + '</div>';
@@ -1069,7 +1083,7 @@ function tabAva() {
     return h + '</div></div>';
   }
   if (S.avaSec === 'familia') {
-    h += '<div class="cols"><div class="col">' + panelApoyoAdulto(x) + panelEducaAdulto(x) + '</div><div class="col">';
+    h += '<div class="cols"><div class="col">' + panelActividades(x) + panelApoyoAdulto(x) + panelEducaAdulto(x) + '</div><div class="col">';
   h += '<div class="sec-t">Cumpleaños y fechas <button class="mini gris" onclick="formCumple()">+ Añadir</button></div>';
   h += (x.cumples || []).length ? '<ul class="lista">' + x.cumples.map((c) => `<li><span>${esc(c.nombre)}${c.relacion ? ' · ' + esc(c.relacion) : ''}<br><small class="nota">${esc(fechaCumple(c.fecha))}</small></span><button class="mas" data-id="${c.id}" onclick="formCumple(this.dataset.id)" aria-label="Editar">⋯</button></li>`).join('') + '</ul>' : '<div class="vacio">Añade el cumple de Ava, el vuestro, los abuelos… Lumi le dirá cuánto falta y le recordará felicitar.</div>';
 
@@ -2743,10 +2757,10 @@ function pGuardar() {
 
 /* ---------- qué está haciendo Ava (para que papá y mamá lo vean) ---------- */
 let AH = { p: '', d: '' };
-function avaAhora(pantalla, detalle) { if (!S.d || S.d.modo !== 'ava') return; AH = { p: pantalla, d: detalle || '' }; enviarAhora(); }
+function avaAhora(pantalla, detalle) { if (!S.d || S.d.modo !== 'ava' || S.comoAva) return; AH = { p: pantalla, d: detalle || '' }; enviarAhora(); }
 function enviarAhora() {
-  if (!API || API === 'PENDIENTE' || !S.user) return;
-  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'ahora', user: S.user, pin: '', p: { pantalla: AH.p, detalle: AH.d } }) }).catch(() => {});
+  if (!API || API === 'PENDIENTE' || !S.user || S.comoAva || S.user !== 'ava' || !S.token) return;
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo('ahora', { pantalla: AH.p, detalle: AH.d }) }).catch(() => {});
 }
 setInterval(() => { if (S.d && S.d.modo === 'ava' && !document.hidden && AH.p) enviarAhora(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (S.d && S.d.modo === 'ava') { if (document.hidden) { AH = { p: 'Tablet en reposo', d: '' }; enviarAhora(); } else render(); } });
@@ -2801,7 +2815,7 @@ function formEduca(id) {
   <label class="chk"><input type="checkbox" id="fe-vp" ${a.verProfe ? 'checked' : ''} onchange="$('fe-cp').disabled=!this.checked;if(!this.checked)$('fe-cp').checked=false"> La tutora puede ver que Ava tiene este apoyo (asignaturas y cuándo)</label>
   <label class="chk"><input type="checkbox" id="fe-cp" ${a.compartirProfe ? 'checked' : ''} ${a.verProfe ? '' : 'disabled'}> La tutora puede leer el resumen de las sesiones</label>
   <div class="segm" id="fe-a"><button data-v="si" class="${a.activo ? 'on' : ''}" onclick="segm(this)">Activado</button><button data-v="no" class="${a.activo ? '' : 'on'}" onclick="segm(this)">Desactivado</button></div>
-  <button class="btn" data-id="${esc(id || '')}" onclick="guardaEduca(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaEduca(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${id ? `<button class="btn mal-b" data-id="${esc(id)}" onclick="eliminarApoyo(this.dataset.id)">🗑 Eliminar a ${esc(a.nombre)}</button>` : ''}`);
 }
 function guardaEduca(id) {
   const p = { id, tipo: 'educativo', nombre: $('fe-n').value.trim(), relacion: $('fe-r').value, pin: $('fe-p').value.trim(), telefono: $('fe-t').value, cuando: $('fe-c').value.trim(), hasta: $('fe-h').value, activo: valSegm('fe-a') === 'si',
@@ -2857,4 +2871,91 @@ function panelAccesoProfes(x) {
   const ac = p.accesos || [];
   h += `<div class="lab" style="margin-top:10px">Quién ha entrado con este código</div>${ac.length ? ac.map((a) => `<div class="nota" style="margin:2px 0">👩‍🏫 <b>${esc(a.nombre)}</b> · último acceso ${esc(fechaCorta(a.ultimo))} ${esc(String(a.ultimo).slice(11, 16))}</div>`).join('') : '<p class="nota" style="margin:2px 0">Todavía no ha entrado nadie.</p>'}`;
   return h + `<p class="nota" style="margin:8px 0 0">Si alguien no debería tener acceso, cambiad el código: el anterior deja de valer al momento. Más adelante, la dirección del centro gestionará los accesos de cada profesor y aquí veréis quién los tiene.</p></div>`;
+}
+
+
+/* ===================== 3.23 · VER LA PANTALLA DE AVA (modo prueba), EVALUACIÓN, SU ACTIVIDAD Y ACTIVIDADES ===================== */
+function entrarComoAva() {
+  call('verComoAva', {}, (r) => {
+    S.dAdulto = S.d; S.comoAva = true; S.d = r;
+    let b = $('banda-prueba'); if (!b) { b = document.createElement('div'); b.id = 'banda-prueba'; document.body.appendChild(b); }
+    b.innerHTML = '👀 Estás viendo la pantalla de Ava · modo prueba, no cuenta nada <button onclick="salirComoAva()">Salir</button>'; b.className = 'show';
+    render(); window.scrollTo(0, 0);
+  });
+}
+function salirComoAva() {
+  S.comoAva = false; ['.pizarra', '.fichas'].forEach((q) => document.querySelectorAll(q).forEach((e) => e.remove()));
+  try { clearInterval(S.fTimer); pararVoz(); } catch (e) {}
+  const b = $('banda-prueba'); if (b) b.className = '';
+  if (S.dAdulto) S.d = S.dAdulto; S.dAdulto = null; document.body.className = document.body.className.replace(/\bmodo-ava\b/, '');
+  S.tab = 'ava'; S.avaSec = 'aprende'; render(); refrescar(true);
+}
+const SEM_COL = { verde: ['🟢', 'Lo domina'], amarillo: ['🟡', 'Va bien'], rojo: ['🔴', 'Le cuesta'], gris: ['⚪', 'Pocas fichas aún'] };
+function panelEvaluacion(x) {
+  const e = x.evaluacion; if (!e) return '';
+  let h = `<div class="sec-t">📊 Cómo va Ava (últimas 4 semanas)</div><div class="panel-j"><p class="eval-frase">${esc(e.frase)}</p>`;
+  ['Lengua', 'Matemáticas'].forEach((a) => {
+    const l = e.tipos.filter((t) => t.asig === a); if (!l.length) return;
+    h += `<div class="lab">${a === 'Lengua' ? '📖' : '🔢'} ${a}</div><div class="sema">${l.map((t) => `<div class="sema-i ${t.color}"><span>${SEM_COL[t.color][0]}</span><div><b>${esc(t.nombre)}</b><small>${SEM_COL[t.color][1]} · ${t.pct}% · nivel ${t.nivel}/${t.max}${t.fallos.length ? ' · falla: ' + esc(t.fallos.slice(0, 3).join(', ')) : ''}</small>${t.consejo ? `<small class="cons">💡 ${esc(t.consejo)}</small>` : ''}</div></div>`).join('')}</div>`;
+  });
+  const sm = e.semanas || [];
+  if (sm.some((w) => w.fichas)) {
+    h += `<div class="lab">Semana a semana</div><div class="semanas">${sm.map((w) => `<div class="sem-c"><div class="barras"><i class="bl" style="height:${w.lengua || 0}%" title="Lengua ${w.lengua === null ? '-' : w.lengua + '%'}"></i><i class="bm" style="height:${w.mates || 0}%" title="Mates ${w.mates === null ? '-' : w.mates + '%'}"></i></div><small>${esc(fechaCorta(w.desde))}</small><small>${w.fichas} fichas</small></div>`).join('')}</div><p class="nota" style="margin:4px 0 0"><span class="lg bl"></span> Lengua <span class="lg bm"></span> Matemáticas · % de aciertos a la primera</p>`;
+  }
+  return h + '</div>';
+}
+function panelActividadAva(x) {
+  const a = x.actividadAva; if (!a) return '';
+  let h = `<details class="det"><summary>🕒 Lo que ha hecho Ava${a.primeraHoy ? ' · hoy desde las ' + esc(a.primeraHoy) : ''}</summary><div class="panel-j" style="margin-top:8px">`;
+  if (a.ahora && a.ahora.haceSeg < 600) h += `<p class="nota" style="margin:0 0 6px">Ahora: <b>${esc(a.ahora.pantalla)}</b>${a.ahora.detalle ? ' · ' + esc(a.ahora.detalle) : ''} (${esc(a.ahora.hora)})</p>`;
+  h += (a.eventos || []).map((e) => `<div class="log-i"><span>${e.icono}</span><div>${esc(e.txt)}<small>${esc(fechaCorta(e.ts))} ${esc(String(e.ts).slice(11, 16))}</small></div></div>`).join('') || '<p class="nota">Todavía no hay actividad.</p>';
+  if ((a.dispositivos || []).length) h += `<div class="lab">Dispositivos de Ava</div>${a.dispositivos.map((d) => `<p class="nota" style="margin:2px 0">📱 ${esc(d.disp)} · último uso ${esc(fechaCorta(d.ultimo))} ${esc(String(d.ultimo).slice(11, 16))}</p>`).join('')}<p class="nota">Para quitar una tablet: Perfil › Seguridad.</p>`;
+  return h + '</div></details>';
+}
+const DIAS_L = [['L', 'Lun'], ['M', 'Mar'], ['X', 'Mié'], ['J', 'Jue'], ['V', 'Vie'], ['S', 'Sáb'], ['D', 'Dom']];
+function opcionesQuien(sel, conCole) {
+  const aps = ((S.d.avaExtra || {}).apoyos || []).filter((a) => a.activo && a.tipo !== 'educativo');
+  return `<option value="">— Sin asignar —</option>${conCole ? `<option value="cole" ${sel === 'cole' ? 'selected' : ''}>El cole se encarga</option>` : ''}<option value="enrique" ${sel === 'enrique' ? 'selected' : ''}>Papá</option><option value="maria" ${sel === 'maria' ? 'selected' : ''}>Mamá</option>${aps.map((a) => `<option value="${a.id}" ${sel === a.id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}`;
+}
+function panelActividades(x) {
+  const l = x.actividades || [], av = x.avisosActividades || [];
+  let h = `<div class="sec-t">🩰 Actividades de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Extraescolares y apoyos. Salen en el calendario, crean la tarea de llevarla o recogerla y la profe las ve en su ficha.</p>`;
+  if (av.length) h += av.map((a) => `<div class="aviso oro" style="margin:0 0 6px" data-id="${a.id}" onclick="formActividad(this.dataset.id)"><b>⚠️ ${esc(a.txt)}</b>${esc(fechaCorta(a.fecha))} · toca para asignar a alguien</div>`).join('');
+  h += l.map((a) => `<div class="act-i${a.activa ? '' : ' off'}" data-id="${a.id}" onclick="formActividad(this.dataset.id)"><span class="act-e">${a.tipo === 'apoyo' ? '🎓' : '🩰'}</span><div><b>${esc(a.nombre)}</b><small>${DIAS_L.filter((d) => a.dias.indexOf(d[0]) >= 0).map((d) => d[1]).join(', ')} · ${esc(a.inicio)}–${esc(a.fin)} · ${a.lugar === 'cole' ? 'en el cole' : esc(a.donde || 'fuera')}</small><small>${a.lugar === 'fuera' ? 'Lleva: ' + esc(a.llevaNombre || '¿?') + ' · ' : ''}Recoge: ${esc(a.recogeNombre || '¿?')}${a.precio ? ' · ' + euros(a.precio) + '/mes' : ''}</small></div><b>›</b></div>`).join('') || '<p class="nota">Todavía no hay actividades.</p>';
+  return h + `<button class="mini" onclick="formActividad('')">＋ Añadir actividad</button></div>`;
+}
+function formActividad(id) {
+  const x = S.d.avaExtra || {}, a = id ? (x.actividades || []).find((q) => q.id === id) : { nombre: '', tipo: 'extraescolar', dias: '', inicio: '16:00', fin: '17:00', lugar: 'cole', donde: '', lleva: 'cole', recoge: '', precio: 0, activa: true, apoyoId: '', nota: '', desde: '', hasta: '' };
+  if (!a) return;
+  const eds = (x.apoyos || []).filter((p) => p.tipo === 'educativo');
+  modal(`<h3>${id ? '🩰 ' + esc(a.nombre) : '🩰 Nueva actividad'}</h3>
+  <label class="lab">Qué es</label><input class="campo" id="ac-n" value="${esc(a.nombre)}" placeholder="Baile, inglés, natación, refuerzo…">
+  <div class="segm" id="ac-tp"><button data-v="extraescolar" class="${a.tipo !== 'apoyo' ? 'on' : ''}" onclick="segm(this)">🩰 Extraescolar</button><button data-v="apoyo" class="${a.tipo === 'apoyo' ? 'on' : ''}" onclick="segm(this)">🎓 Apoyo educativo</button></div>
+  <label class="lab">Días</label><div class="dias-sel" id="ac-d">${DIAS_L.map((d) => `<button class="${a.dias.indexOf(d[0]) >= 0 ? 'on' : ''}" data-v="${d[0]}" onclick="this.classList.toggle('on')">${d[1]}</button>`).join('')}</div>
+  <div class="fila2"><label>Empieza<input class="campo" type="time" id="ac-i" value="${esc(a.inicio)}"></label><label>Acaba<input class="campo" type="time" id="ac-f" value="${esc(a.fin)}"></label></div>
+  <label class="lab">Dónde</label><div class="segm" id="ac-l"><button data-v="cole" class="${a.lugar === 'cole' ? 'on' : ''}" onclick="segm(this)">🏫 En el cole</button><button data-v="fuera" class="${a.lugar !== 'cole' ? 'on' : ''}" onclick="segm(this)">📍 Fuera</button></div>
+  <input class="campo" id="ac-w" value="${esc(a.donde)}" placeholder="Sitio (si es fuera): Polideportivo, academia…">
+  <div class="fila2"><label>Quién la lleva<select class="campo" id="ac-ll">${opcionesQuien(a.lleva, true)}</select></label><label>Quién la recoge<select class="campo" id="ac-rr">${opcionesQuien(a.recoge, true)}</select></label></div>
+  <p class="nota" style="margin-top:0">Si es en el cole justo al salir de clase, el cole la lleva. Si tiene dos seguidas en el cole, solo hace falta recogerla de la última.</p>
+  ${eds.length ? `<label class="lab">Persona con acceso de apoyo educativo (opcional)</label><select class="campo" id="ac-ap"><option value="">—</option>${eds.map((p) => `<option value="${p.id}" ${a.apoyoId === p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select>` : '<input type="hidden" id="ac-ap" value="">'}
+  <div class="fila2"><label>Precio al mes (opcional)<input class="campo" id="ac-pr" inputmode="decimal" value="${a.precio || ''}"></label><label>Hasta (opcional)<input class="campo" type="date" id="ac-h" value="${esc(a.hasta)}"></label></div>
+  <input class="campo" id="ac-no" value="${esc(a.nota)}" placeholder="Nota (qué llevar, teléfono del monitor…)">
+  <label class="chk"><input type="checkbox" id="ac-on" ${a.activa ? 'checked' : ''}> Activa</label>
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaActividad(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${id ? `<button class="btn mal-b" data-id="${esc(id)}" onclick="preguntar('Borrar actividad','Se quita del calendario y de las tareas que aún no se han hecho.','Borrar',()=>act('borrarActividad',{id:'${esc(id)}'},'Actividad borrada'))">🗑 Borrar actividad</button>` : ''}`);
+}
+function guardaActividad(id) {
+  const p = { id, nombre: $('ac-n').value.trim(), tipo: valSegm('ac-tp'), dias: [...document.querySelectorAll('#ac-d button.on')].map((b) => b.dataset.v).join(''), inicio: $('ac-i').value, fin: $('ac-f').value, lugar: valSegm('ac-l'), donde: $('ac-w').value.trim(), lleva: $('ac-ll').value, recoge: $('ac-rr').value, apoyoId: $('ac-ap').value, precio: $('ac-pr').value, hasta: $('ac-h').value, nota: $('ac-no').value.trim(), activa: $('ac-on').checked };
+  if (!p.nombre) { toast('Pon qué actividad es'); return; }
+  if (!p.dias) { toast('Elige qué días'); return; }
+  cerrarModal(); act('actividad', p, '✓ Actividad guardada');
+}
+function eliminarApoyo(id) {
+  const a = ((S.d.avaExtra || {}).apoyos || []).find((p) => p.id === id); if (!a) return;
+  preguntar('Eliminar a ' + a.nombre, 'Ya no podrá entrar y desaparece de la lista. Lo que escribió (notas, informes, sesiones) se queda en el historial.', 'Eliminar', () => act('apoyoEliminar', { id }, a.nombre + ' eliminado'));
+}
+/* QR de la invitación: se dibuja en el propio móvil (el enlace no sale a ningún servicio de fuera) */
+function pintarQR(idEl, texto) {
+  const dib = () => { try { const q = qrcode(0, 'M'); q.addData(texto); q.make(); const el = $(idEl); if (el) el.innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (e) { const el = $(idEl); if (el) el.remove(); } };
+  if (window.qrcode) { dib(); return; }
+  const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; sc.onload = dib; sc.onerror = () => { const el = $(idEl); if (el) el.remove(); }; document.head.appendChild(sc);
 }

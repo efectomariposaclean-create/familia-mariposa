@@ -645,3 +645,4 @@ table.hor-c{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}ta
 body.letra-g .wrap.apoyo{font-size:118%}
 .invita{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#EEF4FF;border-radius:12px;padding:10px 12px;margin-bottom:10px}.invita small{display:block;font-size:12px;color:#5B6478}.invita b{font-size:24px;letter-spacing:3px;font-variant-numeric:tabular-nums}
 .pin-msg{background:#FDECEA;color:#A33A2E;border-radius:10px;padding:8px 12px;margin-top:10px;font-weight:600;font-size:14px;max-width:320px}.olvido{display:block;margin:14px auto 0;background:none;border:0;color:#5B4BB5;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.menu-hoy{background:#FFF6E5;border-radius:12px;padding:10px 12px;margin-bottom:8px}.menu-hoy small{display:block;font-size:12px;color:#8A6A2A;font-weight:700}.menu-hoy b{font-size:15px}.menu-l li{align-items:center}

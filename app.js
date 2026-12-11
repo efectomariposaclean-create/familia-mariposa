@@ -34,6 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
+const SERVIDOR_ESPERADO = '3.20';
+function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
   const u = navigator.userAgent;
@@ -415,6 +417,7 @@ function tabHoy() {
   if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Canjes bloqueados para toda la familia</b>Hay tareas pasadas de plazo: ${esc(d.bloqueos.join(', '))}. Ponedlas al día para volver a jugar cartas y canjear.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
 
+  if (versionMenor(d.version, SERVIDOR_ESPERADO)) h += `<div class="aviso rojo"><b>Falta actualizar el servidor</b>El servidor está en la versión ${esc(d.version || '?')} y la app espera la ${SERVIDOR_ESPERADO}. Pega el código nuevo en Apps Script y publica una Nueva versión: si no, partes nuevas (como el código de la profe) no funcionan.</div>`;
   h += tarjetaApoyoHoy();
   if (d.horarioFalta) h += `<div class="aviso oro"><b>🗓️ Pon tu horario de la semana que viene</b>Te faltan ${d.horarioFalta} ${d.horarioFalta === 1 ? 'día' : 'días'}. Así la app reparte bien las tareas.<button class="mini verde" style="margin-top:8px" onclick="S.tab='cal';S.calVista='horario';render()">Ponerlo ahora</button></div>`;
   (d.proximosCumples || []).forEach((p) => { h += `<div class="aviso oro"><b>🎂 ${p.faltan === 0 ? '¡Hoy es el cumple de ' + esc(p.nombre) + '!' : 'Cumple de ' + esc(p.nombre) + ' en ' + p.faltan + (p.faltan === 1 ? ' día' : ' días')}</b>${p.faltan === 0 ? 'No os olvidéis de felicitarle.' : '¿Regalo o plan pensado?'}</div>`; });
@@ -663,9 +666,9 @@ function claseAhora(hc) {
   return null;
 }
 function tarjetaColeAhora(x) {
-  const c = claseAhora(x.cole), av = x.cole && x.cole.avisoHoy;
-  if (!c && !av) return '';
-  return `<div class="cole-ahora" onclick="S.avaSec='cole';render()">🏫 <span>${c ? `Ahora en el cole: <b>${esc(c.asig)}</b>${c.prof ? ' con ' + esc(c.prof) : ''} · hasta las ${esc(c.fin)}` : ''}${av ? `${c ? '<br>' : ''}📌 ${esc(av.texto)}` : ''}</span><b>›</b></div>`;
+  const c = claseAhora(x.cole), av = x.cole && x.cole.avisoHoy, mh = x.cole && x.cole.menuHoy;
+  if (!c && !av && !mh) return '';
+  return `<div class="cole-ahora" onclick="S.avaSec='cole';render()">🏫 <span>${c ? `Ahora en el cole: <b>${esc(c.asig)}</b>${c.prof ? ' con ' + esc(c.prof) : ''} · hasta las ${esc(c.fin)}` : ''}${av ? `${c ? '<br>' : ''}📌 ${esc(av.texto)}` : ''}${mh ? `${c || av ? '<br>' : ''}🍽️ Hoy come: ${esc(mh)}` : ''}</span><b>›</b></div>`;
 }
 function panelColeFicha(x) {
   const c = x.cole; if (!c) return '';
@@ -695,6 +698,20 @@ function guardaColeFicha() {
   cerrarModal(); act('coleFicha', p, '✓ Ficha del cole guardada');
 }
 async function fotoCole(inp) { const f = inp.files[0]; if (!f) return; try { act('fotoCole', { data: await comprimirA(f, 240) }, '📷 Foto guardada'); } catch (e) { toast('No he podido abrir la foto'); } }
+function panelMenu(x) {
+  const c = x.cole; if (!c || c.menuSemana === undefined) return '';
+  let h = `<div class="sec-t">🍽️ Menú del comedor</div><div class="panel-j">`;
+  h += c.menuHoy ? `<div class="menu-hoy"><small>Hoy</small><b>${esc(c.menuHoy)}</b></div>` : '';
+  h += `<ul class="lista menu-l">${c.menuSemana.map((m) => `<li><span><b>${esc(m.txt)}</b><br><small class="nota">${esc(m.menu || 'Sin apuntar')}</small></span><button class="mini gris" data-f="${m.fecha}" data-m="${esc(m.menu)}" onclick="formMenuDia(this.dataset.f,this.dataset.m)">✏️</button></li>`).join('')}</ul>`;
+  h += `<label class="mini">📷 Subir la foto del menú del mes<input type="file" accept="image/*" style="display:none" onchange="subirMenu(this)"></label><p class="nota" style="margin:6px 0 0">Claude lo lee y lo apunta día a día. Lo veis en Hoy, lo ve quien cuida de Ava y Lumi se lo cuenta.</p></div>`;
+  return h;
+}
+async function subirMenu(inp) {
+  const f = inp.files[0]; if (!f) return;
+  modal(`<div style="text-align:center">${lumiImg(90, 'piensa')}<h3>Leyendo el menú…</h3><p class="nota">Unos segundos.</p></div>`);
+  try { const img = await comprimirA(f, 1800); call('leerMenu', { imagen: img }, (r) => { cerrarModal(); S.d = r; render(); toast(`🍽️ Menú apuntado: ${r.menuLeidos} días`); }, true); } catch (e) { cerrarModal(); toast('No he podido abrir la foto'); }
+}
+function formMenuDia(f, m) { modal(`<h3>Menú del ${esc(fechaLarga(f))}</h3><textarea class="campo" id="md-t" rows="3" placeholder="Primero · segundo · postre">${esc(m || '')}</textarea><button class="btn" onclick="cerrarModal();act('menuDia',{fecha:'${f}',texto:$('md-t').value.trim()},'Guardado')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`); }
 function panelComunicados(x) {
   const l = (x.cole && x.cole.comunicados) || []; if (!x.cole) return '';
   const TIPO = { deberes: '📚 Deberes', excursion: '🚌 Excursión', aviso: '📣 Aviso', temario: '📖 Por dónde van', ficha: '📎 Ficha' };
@@ -813,6 +830,7 @@ function renderApoyo() {
   if ((d.avisos || []).length) call('avisosLeidos', {}, () => {}, true);
   h += `<div class="ap-ahora">${lumiImg(80, 'hola')}<div><small>${d.conmigo ? 'Hoy Ava está contigo' : 'Con Ava ahora'}</small><b>${d.ahoraToca ? esc(d.ahoraToca.nombre) + (d.ahoraToca.hora ? ' · ' + esc(d.ahoraToca.hora) : '') : '¡Misiones de hoy hechas! 🎉'}</b><span>Ava tiene ${d.ava.saldo} ⭐ · al levantarse ${CA(d.ava.animoManana)} · por la tarde ${CA(d.ava.animoTarde)}</span></div></div>`;
   const hs = d.horas || {};
+  if (d.menuHoy) h += `<div class="ap-horas">🍽️ Hoy en el comedor: <b>${esc(d.menuHoy)}</b></div>`;
   h += `<div class="ap-horas">🛁 Ducha ${esc(hs.ducha || '')} · 🍽️ Cena ${esc(hs.cena || '')} · 🌙 A dormir ${esc(hs.dormir || '')}</div>`;
   h += '<div class="sec-t">Misiones de Ava hoy</div>';
   h += d.avaHoy.map((t) => `<div class="tarea${t.estado === 'aprobada' ? ' ok' : ''}"><span style="font-size:28px">${t.estado === 'aprobada' ? '✅' : emojiTarea(t.nombre)}</span><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${t.estado === 'esperando' ? 'Ava dice que la ha hecho' : t.estado === 'aprobada' ? 'Aprobada' : 'Pendiente'}${t.hora ? ' · ' + esc(t.hora) : ''}</div></div>${t.estado === 'esperando' && P('misiones') ? `<button class="mini verde" onclick="act('aprobarAva',{id:'${t.id}',ok:true},'¡Aprobada! +1 ⭐')">Aprobar</button><button class="mini gris" onclick="act('aprobarAva',{id:'${t.id}',ok:false},'Vuelve a pendiente')">No</button>` : ''}</div>`).join('') || '<div class="vacio">Hoy no hay misiones.</div>';
@@ -879,8 +897,9 @@ function panelProfe(x) {
   const sinLeer = (p.mensajes || []).filter((m) => m.de === 'profe' && !m.leidoFamilia).length;
   let h = `<div class="sec-t">🍎 Con la profe${sinLeer ? ` <span class="punto-r">${sinLeer}</span>` : ''}</div><div class="panel-j">`;
   if (p.ausenteHoy) h += `<div class="aviso oro" style="margin:0 0 8px"><b>Hoy ${esc(p.nombre)} no está en clase</b>${esc(p.ausenteHoy.texto || '')}</div>`;
-  if (!p.activo) return h + `<p class="nota" style="margin:0 0 8px">Piloto: ${esc(p.nombre)} podrá ver solo las fichas de Ava, en qué falla y los deberes hechos en casa. Nada más de la familia.</p><button class="mini" onclick="formProfe()">Activar el acceso de la profe</button></div>`;
-  h += `<div class="invita"><div><small>Código de invitación de ${esc(p.nombre)}</small><b>${esc(p.codigo || '—')}</b></div><div class="fila-b"><button class="mini" onclick="compartirInvitacion()">📤 Mandar invitación</button><button class="mini gris" onclick="formProfe()">Cambiar o desactivar</button></div></div>`;
+  if (p.codigo === undefined) h += '<div class="aviso rojo" style="margin:0 0 8px"><b>Actualiza el servidor</b>Para ver y cambiar el código de los profesores hace falta el servidor 3.20.</div>';
+  if (!p.activo) return h + `<p class="nota" style="margin:0 0 8px">Los profesores de Ava verán solo sus fichas, en qué falla, los deberes hechos en casa y la ficha para el cole. Nada más de la familia.</p>${p.existe && p.codigo ? `<p class="nota">Código guardado: <b>${esc(p.codigo)}</b> (ahora desactivado)</p>` : ''}<button class="mini" onclick="formProfe()">${p.existe ? 'Activar de nuevo' : 'Activar el acceso de los profesores'}</button></div>`;
+  h += `<div class="invita"><div><small>Código para los profesores de Ava</small><b>${esc(p.codigo || '—')}</b></div><div class="fila-b"><button class="mini" onclick="compartirInvitacion()">📤 Mandar invitación</button><button class="mini gris" onclick="formProfe()">Cambiar o desactivar</button></div></div>`;
   if (p.practica) h += `<div class="ap-con">📌 <b>Practicar en casa</b> (${esc(p.practica.de || p.nombre)}): ${esc(p.practica.texto)}${p.practica.tipos.length ? ' · Las fichas de Ava ya lo trabajan.' : ''}</div>`;
   if ((p.fichas || []).length) h += `<div class="docs" style="margin-bottom:8px">${p.fichas.slice(0, 6).map((f) => `<div class="doc"><button class="doc-b" data-id="${f.id}" onclick="verFichaProfe(this.dataset.id)">${f.tipo === 'application/pdf' ? '📄' : '📝'} ${esc(f.titulo)}${f.estado === 'hecha' ? ' ✅' : ''}</button>${f.estado === 'hecha' ? '' : `<label class="mini gris">📷 Hecha<input type="file" accept="image/*" style="display:none" data-id="${f.id}" onchange="fichaHechaFoto(this)"></label>`}</div>`).join('')}</div>`;
   h += `<div class="chat-ap">${(p.mensajes || []).slice(-6).map((m) => `<div class="ap-m ${m.de === 'profe' ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}${m.de !== 'profe' ? (m.leidoProfe ? ' · ✓✓ visto' : ' · enviado') : ''}</small></div>`).join('') || '<p class="nota">Sin mensajes.</p>'}</div><div class="fila2"><input class="campo" id="pf-t" placeholder="Escribir a ${esc(p.nombre)}… (contesta cuando puede)"><button class="btn" onclick="act('profeMensaje',{texto:$('pf-t').value},'Enviado')">Enviar</button></div></div>`;
@@ -897,7 +916,7 @@ function compartirInvitacion() {
 }
 function formProfe() {
   const p = S.d.avaExtra.profe;
-  modal(`<h3>🍎 Acceso de la profe</h3><p class="nota">Solo verá las fichas de Ava, en qué falla y los deberes hechos en casa. Podrá escribiros, mandar fichas y decir qué practicar.</p><label class="lab">Nombre</label><input class="campo" id="pr-n" value="${esc(p.nombre)}"><label class="lab">Código de invitación</label><input class="campo" id="pr-p" inputmode="numeric" maxlength="6" placeholder="${p.existe ? 'Ahora: ' + esc(p.codigo || '') + ' (vacío = no cambiar)' : 'Vacío = lo crea la app'}">${p.existe ? '<label class="chk"><input type="checkbox" id="pr-g"> Crear un código nuevo (el anterior deja de valer)</label>' : ''}<div class="segm" id="pr-a"><button data-v="si" class="${p.activo || !p.existe ? 'on' : ''}" onclick="segm(this)">Activado</button><button data-v="no" class="${p.activo || !p.existe ? '' : 'on'}" onclick="segm(this)">Desactivado</button></div><button class="btn" onclick="cerrarModal();act('profeGuardar',{nombre:$('pr-n').value,pin:$('pr-p').value,nuevoCodigo:!!($('pr-g')&&$('pr-g').checked),activo:valSegm('pr-a')==='si'},'✓ Guardado',()=>{if(S.d.avaExtra.profe.activo)compartirInvitacion()})">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  modal(`<h3>🍎 Acceso de los profesores</h3><p class="nota">Solo verá las fichas de Ava, en qué falla y los deberes hechos en casa. Podrá escribiros, mandar fichas y decir qué practicar.</p><label class="lab">Tutora o tutor</label><input class="campo" id="pr-n" value="${esc(p.nombre)}"><p class="nota">Es un solo código para todos los profesores de Ava. Si lo cambiáis (por ejemplo, porque cambia un profe), el anterior deja de valer y tendréis que mandar el nuevo.</p><label class="lab">Código (4 a 6 números)</label><input class="campo" id="pr-p" inputmode="numeric" maxlength="6" placeholder="${p.existe ? 'Ahora: ' + esc(p.codigo || '') + ' (vacío = no cambiar)' : 'Vacío = lo crea la app'}">${p.existe ? '<label class="chk"><input type="checkbox" id="pr-g"> Crear un código nuevo (el anterior deja de valer)</label>' : ''}<div class="segm" id="pr-a"><button data-v="si" class="${p.activo || !p.existe ? 'on' : ''}" onclick="segm(this)">Activado</button><button data-v="no" class="${p.activo || !p.existe ? '' : 'on'}" onclick="segm(this)">Desactivado</button></div><button class="btn" onclick="cerrarModal();act('profeGuardar',{nombre:$('pr-n').value,pin:$('pr-p').value,nuevoCodigo:!!($('pr-g')&&$('pr-g').checked),activo:valSegm('pr-a')==='si'},'✓ Guardado',()=>{if(S.d.avaExtra.profe.activo)compartirInvitacion()})">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function verFichaProfe(id) {
   toast('Abriendo…');
@@ -1033,7 +1052,7 @@ function tabAva() {
   h += '</ul></details>';
     return h + '</div></div>';
   }
-  if (S.avaSec === 'cole') return h + '<div class="cols"><div class="col">' + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + panelComunicados(x) + panelHorarioCole(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
+  if (S.avaSec === 'cole') return h + '<div class="cols"><div class="col">' + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + panelMenu(x) + panelComunicados(x) + panelHorarioCole(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
   if (S.avaSec === 'aprende') {
     h += '<div class="cols"><div class="col">' + panelJuegosAdulto(x.juegos) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x);
   if (d.dibujos.length) {

@@ -81,7 +81,7 @@ img.av{display:block}
    Los datos de la clase (alumnos, lista, notas, evaluaciones) se guardan SOLO en este dispositivo.
    Lo único que sale de aquí es lo de los alumnos cuyas familias han dado acceso (en el piloto, Ava). */
 const API = (window.FM_CONFIG || {}).API_URL;
-const VERSION_CUADERNO = '1.3 piloto';
+const VERSION_CUADERNO = '1.4 piloto';
 /* Instalar como app (ordenador, tablet o móvil): sin barra del navegador, con su icono */
 let INSTALAR = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INSTALAR = e; if (sessionStorage.getItem('cuaderno_abierto')) pintar(); });
@@ -204,8 +204,14 @@ function llamar(alumno, action, p) {
 function remotoDe(a) { return S.remoto && S.remoto[a.id]; }
 async function refrescarRemotos(silencio) {
   S.remoto = S.remoto || {};
-  for (const a of D.alumnos.filter((x) => x.conexion)) {
-    try { const r = await llamar(a, 'estado'); if (r && !r.error) S.remoto[a.id] = r; else if (r && r.error && !silencio) toast(nombreAl(a) + ': ' + r.error); } catch (e) {}
+  for (const a of D.alumnos.filter((x) => x.conexion && !x.conexion.caducado)) {
+    try {
+      const r = await llamar(a, 'estado');
+      if (r && !r.error) S.remoto[a.id] = r;
+      /* Si la familia ha cambiado el código o cerrado el acceso: no se vuelve a intentar solo (para no bloquear) */
+      else if (r && r.badPin) { a.conexion.caducado = true; delete S.remoto[a.id]; guardar(); toast('La familia de ' + nombreAl(a) + ' ha cambiado el código. Pídeles el nuevo.'); }
+      else if (r && r.error && !silencio) toast(nombreAl(a) + ': ' + r.error);
+    } catch (e) {}
   }
   pintar();
 }
@@ -487,8 +493,9 @@ function vFamilia(a) {
 }
 /* En casa: solo si la familia ha dado acceso (fichas, en qué falla y deberes) */
 function vCasa(a) {
-  if (!a.conexion) return `<div class="card"><h2>Conectar con la familia</h2><p class="sub">Si la familia usa la app en casa y te da un PIN, aquí verás cómo van sus fichas, en qué falla y los deberes. Podrás mandarle fichas y decir qué practicar. Solo lo escolar.</p><input class="campo" id="cx-p" inputmode="numeric" placeholder="PIN que te ha dado la familia"><button class="btn" onclick="conectar('${a.id}')">Conectar</button></div>`;
+  if (!a.conexion) return `<div class="card"><h2>Conectar con la familia</h2><p class="sub">Si la familia usa la app en casa y te da un código, aquí verás cómo van sus fichas, en qué falla y los deberes. Podrás mandarle fichas y decir qué practicar. Solo lo escolar.</p><input class="campo" id="cx-p" inputmode="numeric" placeholder="Código que te ha dado la familia"><button class="btn" onclick="conectar('${a.id}')">Conectar</button></div>`;
   const r = remotoDe(a);
+  if (a.conexion.caducado) return `<div class="card"><h2>🔑 La familia ha cambiado el código</h2><p class="sub">Para seguir viendo cómo va ${esc(nombreAl(a))} en casa, pídele a la familia el código nuevo y ponlo aquí.</p><input class="campo" id="cx-p" inputmode="numeric" placeholder="Código nuevo"><button class="btn" onclick="conectar('${a.id}')">Conectar</button> <button class="btn sec" onclick="desconectar('${a.id}')">Quitar conexión</button></div>`;
   if (!r) return `<div class="card"><p class="sub">Conectando con la familia…</p><button class="btn sec" onclick="refrescarRemotos()">Reintentar</button> <button class="btn sec" onclick="desconectar('${a.id}')">Desconectar</button></div>`;
   const dh = r.deberes.filter((x) => x.hecho).length;
   let h = `<div class="grid"><div class="card"><h2>Fichas en casa · 2 semanas</h2>${r.fichas.length ? r.fichas.map((x) => `<div style="display:flex;justify-content:space-between;font-size:14px"><span>${esc(x.nombre)}</span><b>${x.pct}% · nivel ${x.nivel}/${x.max}</b></div><div class="bar"><i style="width:${x.pct}%;background:${x.pct < 60 ? 'var(--mal)' : x.pct < 80 ? 'var(--warn)' : 'var(--ok)'}"></i></div>${x.fallos.length ? `<div style="margin:-4px 0 10px">${x.fallos.map((k) => `<span class="chip">${esc(k)}</span>`).join('')}</div>` : ''}`).join('') : '<p class="sub">Sin fichas estas dos semanas.</p>'}</div>`;

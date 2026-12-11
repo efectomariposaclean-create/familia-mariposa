@@ -28,6 +28,7 @@ function nombreDe(id) {
   if (!S.d) return id;
   if (S.d.yo && S.d.yo.id === id) return 'ti';
   if (S.d.otro && S.d.otro.id === id) return S.d.otro.nombre;
+  const ap = ((S.d.avaExtra || {}).apoyos || []).find((x) => x.id === id); if (ap) return ap.nombre;
   return { cuidadora: 'la cuidadora', juntos: 'los dos', familia: 'Familia', ava: 'Ava', reparto: 'sin asignar' }[id] || id;
 }
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
@@ -271,7 +272,7 @@ function renderAdulto() {
   setTimeout(avisarTarde, 1500);
   if ((d.novedades || []).length && !S.novVistas && !$('modal').classList.contains('show')) { S.novVistas = true; setTimeout(verNovedades, 400); }
 }
-function irTab(t) { S.tab = t; if (t === 'cal') S.cal = null; render(); window.scrollTo(0, 0); if (t === 'nos') { marcarLeidoPareja(); const z = $('pareja-msgs'); if (z) z.scrollTop = z.scrollHeight; } }
+function irTab(t) { S.tab = t; if (t === 'cal') S.cal = null; render(); window.scrollTo(0, 0); if (t === 'nos') call('visto', { que: 'pareja' }, () => {}, true); if (t === 'ava') call('visto', { que: 'apoyo' }, () => {}, true); if (t === 'nos') { marcarLeidoPareja(); const z = $('pareja-msgs'); if (z) z.scrollTop = z.scrollHeight; } }
 
 /* ----- HOY ----- */
 const ordenHora = (a, b) => { const x = aMin(a.hora), y = aMin(b.hora); return (x < 0 ? 9999 : x) - (y < 0 ? 9999 : y); };
@@ -358,6 +359,7 @@ function tabHoy() {
   if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Canjes bloqueados para toda la familia</b>Hay tareas pasadas de plazo: ${esc(d.bloqueos.join(', '))}. Ponedlas al día para volver a jugar cartas y canjear.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
 
+  h += tarjetaApoyoHoy();
   if (d.horarioFalta) h += `<div class="aviso oro"><b>🗓️ Pon tu horario de la semana que viene</b>Te faltan ${d.horarioFalta} ${d.horarioFalta === 1 ? 'día' : 'días'}. Así la app reparte bien las tareas.<button class="mini verde" style="margin-top:8px" onclick="S.tab='cal';S.calVista='horario';render()">Ponerlo ahora</button></div>`;
   (d.proximosCumples || []).forEach((p) => { h += `<div class="aviso oro"><b>🎂 ${p.faltan === 0 ? '¡Hoy es el cumple de ' + esc(p.nombre) + '!' : 'Cumple de ' + esc(p.nombre) + ' en ' + p.faltan + (p.faltan === 1 ? ' día' : ' días')}</b>${p.faltan === 0 ? 'No os olvidéis de felicitarle.' : '¿Regalo o plan pensado?'}</div>`; });
   if (d.planRopa && d.planRopa.hechas < d.planRopa.total && d.planRopa.total) { const pr = d.planRopa; h += `<div class="aviso azul plan-r"><b>🧺 Objetivo: ropa al día · ${pr.hechas}/${pr.total} pasos</b><span class="pbar"><i style="width:${Math.round(pr.hechas / pr.total * 100)}%"></i></span>5 lavadoras extra, una al día (lavadora → secadora → doblar y colocar). Cuando esté al día, la rutina queda en 4 lavadoras por semana.</div>`; }
@@ -588,12 +590,125 @@ function darEstrellas() {
   if (!m) { toast('Escribe el motivo'); return; }
   act('estrellaAva', { n, motivo: m }, n > 0 ? `+${n} ⭐ para Ava` : `${n} ⭐ a Ava`);
 }
-/* ----- persona de apoyo: notas y dudas ----- */
+/* ----- familia de apoyo (abuelos, cuidadora…) desde el móvil de papá y mamá ----- */
+const REL_EMO = { abuela: '👵', abuelo: '👴', cuidadora: '🧑‍🍼', familia: '🧑', tia: '👩', tio: '👨' };
+function emoRel(r) { return REL_EMO[String(r || '').toLowerCase()] || '🧑'; }
 function panelApoyoAdulto(x) {
-  if (!x.apoyo || !x.apoyo.activo) return '';
-  const ch = (x.apoyoChat || []).slice(-8);
-  return `<div class="sec-t">📝 Con ${esc(x.apoyo.nombre)}</div><div class="panel-j"><div class="chat-ap">${ch.map((m) => `<div class="ap-m ${m.de === 'apoyo' ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') || '<p class="nota">Todavía no hay notas.</p>'}</div><div class="fila2"><input class="campo" id="ap-t" placeholder="Contestar a ${esc(x.apoyo.nombre)}…"><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Enviado')">Enviar</button></div></div>`;
+  const aps = x.apoyos || [], con = x.avaCon, inf = x.informes || [];
+  let h = `<div class="sec-t">👵 Familia de apoyo</div><div class="panel-j">`;
+  h += `<div class="ap-lista">${aps.map((a) => `<button class="ap-p${a.activo ? '' : ' off'}" data-id="${a.id}" onclick="formApoyo(this.dataset.id)"><span class="ap-e">${emoRel(a.relacion)}</span><b>${esc(a.nombre)}</b><small>${a.activo ? (a.permisos.length ? a.permisos.length + ' permisos' : 'solo notas') : a.tienePin ? 'desactivado' : 'sin activar'}</small></button>`).join('')}<button class="ap-p mas-p" onclick="formApoyo('')"><span class="ap-e">＋</span><b>Añadir</b><small>persona</small></button></div>`;
+  h += `<div class="ap-con">${con ? `🧳 Ava está con <b>${esc(con.nombre)}</b>${con.hasta !== con.desde ? ' hasta el ' + esc(fechaCorta(con.hasta)) : ' hoy'}. A las 20:15 le recordamos que os cuente qué tal. <button class="mini gris" onclick="act('avaCon',{},'Vuelve con vosotros')">Ya está con nosotros</button>` : `¿Ava se queda con alguien (una tarde, unos días)? <button class="mini" onclick="formAvaCon()">🧳 Ava está con…</button>`}</div>`;
+  if (inf.length) h += `<div class="ap-inf">${inf.slice(0, 3).map((i) => `<div><b>${esc(i.nombre)}</b> · ${esc(fechaCorta(i.fecha))}: ${esc(textoInforme(i))}</div>`).join('')}</div>`;
+  const ch = (x.apoyoChat || []).slice(-6);
+  h += `<div class="chat-ap">${ch.map((m) => `<div class="ap-m ${['enrique', 'maria'].indexOf(m.de) < 0 ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') || '<p class="nota">Todavía no hay notas.</p>'}</div><div class="fila2"><input class="campo" id="ap-t" placeholder="Escribir a la familia de apoyo…"><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Enviado')">Enviar</button></div></div>`;
+  return h;
 }
+const COMIDA_T = { bien: 'comió bien', regular: 'comió regular', poco: 'comió poco' }, ANIMO_T = { feliz: 'muy contenta 😄', normal: 'tranquila 🙂', rara: 'un poco rara 😕', mal: 'le ha costado 😣' }, HIZO_T = { deberes: '📚 deberes', leer: '📖 leer', parque: '🛝 parque', juego: '🧸 jugar', siesta: '😴 siesta', banio: '🛁 baño', pantalla: '📺 pantalla', recoger: '🧺 recoger' };
+function textoInforme(i) { return [COMIDA_T[i.comida], ANIMO_T[i.animo], (i.hizo || []).map((k) => HIZO_T[k]).join(', '), i.nota].filter(Boolean).join(' · '); }
+function formApoyo(id) {
+  const x = S.d.avaExtra || {}, a = id ? (x.apoyos || []).find((p) => p.id === id) : { nombre: '', relacion: '', permisos: ['misiones', 'juegos'], activo: true }, P = x.permisosApoyo || {};
+  modal(`<h3>${id ? emoRel(a.relacion) + ' ' + esc(a.nombre) : 'Nueva persona de apoyo'}</h3><label class="lab">Nombre (así la llama Ava)</label><input class="campo" id="fa-n" value="${esc(a.nombre)}" placeholder="Abuela Pilar">
+  <label class="lab">Quién es</label><select class="campo" id="fa-r">${[['abuela', 'Abuela'], ['abuelo', 'Abuelo'], ['cuidadora', 'Cuidadora'], ['tia', 'Tía'], ['tio', 'Tío'], ['familia', 'Otra familia']].map((o) => `<option value="${o[0]}" ${a.relacion === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
+  <label class="lab">PIN para entrar</label><input class="campo" id="fa-p" inputmode="numeric" maxlength="6" placeholder="${a.tienePin ? 'Déjalo vacío para no cambiarlo' : '4 números'}">
+  <label class="lab">Teléfono (opcional)</label><input class="campo" id="fa-t" inputmode="tel" value="${esc(a.telefono || '')}">
+  <label class="lab">Qué puede hacer</label>${Object.keys(P).map((k) => `<label class="chk"><input type="checkbox" class="fa-perm" value="${k}" ${a.permisos.indexOf(k) >= 0 ? 'checked' : ''}> ${esc(P[k])}</label>`).join('')}
+  <p class="nota">Siempre puede: ver qué toca con Ava, ideas, dejar mensajes a Ava (los dice Lumi), contaros qué tal el día y escribiros notas. Quitar estrellas, dinero y vuestras cosas: solo vosotros.</p>
+  <div class="segm" id="fa-a"><button data-v="si" class="${a.activo ? 'on' : ''}" onclick="segm(this)">Activada</button><button data-v="no" class="${a.activo ? '' : 'on'}" onclick="segm(this)">Desactivada</button></div>
+  <button class="btn" data-id="${esc(id || '')}" onclick="guardaApoyo(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaApoyo(id) {
+  const p = { id, nombre: $('fa-n').value.trim(), relacion: $('fa-r').value, pin: $('fa-p').value.trim(), telefono: $('fa-t').value, activo: valSegm('fa-a') === 'si', permisos: [...document.querySelectorAll('.fa-perm:checked')].map((i) => i.value) };
+  if (!p.nombre) { toast('Pon el nombre'); return; }
+  cerrarModal(); act('apoyoGuardar', p, '✓ Guardado');
+}
+function formAvaCon() {
+  const aps = ((S.d.avaExtra || {}).apoyos || []).filter((a) => a.activo);
+  if (!aps.length) { toast('Primero activa a alguien de la familia de apoyo'); return; }
+  modal(`<h3>🧳 Ava está con…</h3><select class="campo" id="ac-q">${aps.map((a) => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('')}</select><div class="fila2"><div><label class="lab">Desde</label><input class="campo" type="date" id="ac-d" value="${S.d.fecha}"></div><div><label class="lab">Hasta</label><input class="campo" type="date" id="ac-h" value="${S.d.fecha}"></div></div><p class="nota">Cada noche le recordamos que os cuente qué tal con 3 toques, y os llega en el resumen.</p><button class="btn" onclick="cerrarModal();act('avaCon',{id:$('ac-q').value,desde:$('ac-d').value,hasta:$('ac-h').value},'Anotado')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+/* ----- ficha de Ava: salud, emergencias y documentos privados ----- */
+function panelFichaAva(x) {
+  const f = x.fichaAva; if (!f) return '';
+  const llenos = f.campos.filter((c) => f.datos[c[0]]);
+  return `<div class="sec-t">🩺 Ficha de Ava</div><div class="panel-j">${llenos.length ? `<div class="fi-d">${llenos.slice(0, 4).map((c) => `<div><small>${esc(c[1])}</small><b>${esc(f.datos[c[0]])}</b></div>`).join('')}</div>` : '<p class="nota" style="margin:0 0 8px">Tarjeta sanitaria, alergias, pediatra, emergencias… para no tener que darlo cada vez.</p>'}
+  <div class="fila-b"><button class="mini" onclick="formFichaAva()">✏️ ${llenos.length ? 'Ver y editar' : 'Rellenar'}</button><label class="mini gris">📎 Subir documento<input type="file" accept="image/*,application/pdf" style="display:none" onchange="subeDoc(this)"></label></div>
+  ${f.docs.length ? `<div class="docs">${f.docs.map((d) => `<div class="doc"><button class="doc-b" data-id="${d.id}" onclick="verDoc(this.dataset.id)">${d.tipo === 'application/pdf' ? '📄' : '🪪'} ${esc(d.nombre)}</button><button class="mini gris" data-id="${d.id}" onclick="preguntar('Borrar documento','Se borra de la app y de vuestro Drive.','Borrar',()=>act('borrarDoc',{id:'${d.id}'},'Borrado'))">✕</button></div>`).join('')}</div>` : ''}
+  <p class="nota" style="margin:6px 0 0">🔒 Los documentos son privados: no tienen enlace público. Solo los veis vosotros y quien tenga permiso; si alguien los abre, os avisamos.</p></div>`;
+}
+function formFichaAva() {
+  const f = (S.d.avaExtra || {}).fichaAva;
+  modal(`<h3>🩺 Ficha de Ava</h3>${f.campos.map((c) => `<label class="lab">${esc(c[1])}</label>${['emergencias', 'notas', 'recoger'].indexOf(c[0]) >= 0 ? `<textarea class="campo" rows="2" id="fv-${c[0]}">${esc(f.datos[c[0]] || '')}</textarea>` : `<input class="campo" id="fv-${c[0]}" value="${esc(f.datos[c[0]] || '')}">`}`).join('')}<button class="btn" onclick="guardaFichaAva()">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaFichaAva() { const f = S.d.avaExtra.fichaAva, p = {}; f.campos.forEach((c) => { p[c[0]] = $('fv-' + c[0]).value.trim(); }); cerrarModal(); act('fichaAva', p, '✓ Ficha guardada'); }
+async function subeDoc(inp) {
+  const fl = inp.files[0]; if (!fl) return;
+  const nombre = prompt('¿Qué es? (Ej. Tarjeta sanitaria, DNI por delante)', fl.name.replace(/\.[^.]+$/, '')); if (nombre === null) return;
+  toast('Subiendo…');
+  try {
+    const data = fl.type === 'application/pdf' ? await new Promise((ok, ko) => { if (fl.size > 4e6) { ko(); return; } const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(fl); }) : await comprimirA(fl, 1600);
+    act('subirDoc', { nombre, data }, '🔒 Documento guardado');
+  } catch (e) { toast('No he podido subirlo (máx. 4 MB)'); }
+}
+function verDoc(id) {
+  toast('Abriendo…');
+  call('verDoc', { id }, (r) => {
+    if (!r || !r.data) return;
+    if (r.tipo === 'application/pdf') { const w = window.open(); if (w) w.document.write(`<title>${esc(r.nombre)}</title><iframe src="${r.data}" style="border:0;width:100%;height:100vh"></iframe>`); return; }
+    modal(`<h3>${esc(r.nombre)}</h3><img src="${r.data}" class="li-grande" alt=""><button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
+  }, true);
+}
+/* ----- resumen de la familia de apoyo en Hoy ----- */
+function tarjetaApoyoHoy() {
+  const a = S.d.apoyoHoy; if (!a || (!a.partes.length && !a.con)) return '';
+  return `<div class="ap-hoy" onclick="S.tab='ava';render()">👵 <span>${a.con ? `Ava está con <b>${esc(a.con.nombre)}</b>. ` : ''}${a.partes.map(esc).join(' · ') || 'Hoy todavía no han contado nada.'}</span><b>›</b></div>`;
+}
+/* ----- fichas para imprimir (apoyo en papel) ----- */
+function imprimirFichas() {
+  const niv = (S.d.avaExtra || {}).fichasNivel || {}, rep = {}, tipos = ['contar', 'sumar', 'siguiente', 'bd', 'leer', 'formas', 'reloj', 'decenas'];
+  ((S.d.avaExtra || {}).fichas || []).forEach((f) => { rep[f.tipo] = (f.fallos || []).map((x) => x[0] || x); });
+  const bloque = (t) => { const nv = niv[t] || 1, qs = []; const usados = new Set(); let k = 0; while (qs.length < 6 && k++ < 60) { let q; try { q = genPregunta(t, nv); } catch (e) { break; } if (usados.has(q.clave)) continue; usados.add(q.clave); qs.push(q); } return qs; };
+  const pinta = (t, q) => {
+    if (t === 'leer') return `<div class="pq"><span class="big">${esc(q.clave)}</span><span class="ops">${q.ops.map((o) => `<span>${o}</span>`).join('')}</span><small>Rodea el dibujo</small></div>`;
+    if (t === 'bd') return `<div class="pq">${q.ver}<span class="ops">${q.ops.map((o) => `<span class="cir">${o}</span>`).join('')}</span></div>`;
+    const ver = q.ver === '🔊' ? `<span class="big">${esc(q.voz)}</span>` : q.ver;
+    return `<div class="pq">${ver}<span class="ops">${q.lab ? q.ops.map((o) => q.lab[o]).join('') : q.ops.map((o) => `<span class="cir">${esc(o)}</span>`).join('')}</span></div>`;
+  };
+  const nombres = { contar: '¿Cuántos hay? Rodea el número', sumar: 'Calcula y rodea el resultado', siguiente: '¿Qué número va?', bd: '¿Con qué letra empieza?', leer: 'Lee y rodea el dibujo', formas: 'Rodea la forma que se dice', reloj: '¿Qué hora es?', decenas: '¿Qué número es? (cada barra vale 10)' };
+  let html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Fichas de Ava</title><style>body{font-family:Arial,sans-serif;margin:18px;color:#222}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:18px 0 8px;border-bottom:2px solid #7C5CFF;padding-bottom:3px;page-break-after:avoid}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pq{border:1.5px solid #bbb;border-radius:10px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px;page-break-inside:avoid;min-height:120px}.big{font-size:26px;font-weight:700;text-align:center}.palabra{font-size:28px;font-weight:700}.emoji{font-size:40px}.contar{font-size:26px;line-height:1.2;text-align:center}.ops{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:26px}.cir{border:1.5px dashed #999;border-radius:50%;min-width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;font-size:20px}.forma-svg{width:54px;height:54px}.reloj-svg{width:120px;height:120px}.decenas{display:flex;gap:4px;align-items:flex-end}.dbarra{display:inline-block;width:12px;height:100px;border:2px solid #333;background:repeating-linear-gradient(to top,#fff 0 8px,#333 8px 10px)}.duni{display:flex;flex-wrap:wrap;width:34px;gap:2px;margin-left:6px}.duni i{width:12px;height:9px;border:2px solid #333}.puntos-s{font-size:18px;letter-spacing:2px}small{color:#666}.pie{margin-top:16px;font-size:12px;color:#666}@media print{button{display:none}}</style></head><body><button onclick="print()" style="font-size:18px;padding:8px 16px;margin-bottom:10px">🖨 Imprimir</button><h1>Fichas de Ava · ${esc(diaLargo(S.d.fecha))}</h1><small>Hechas según su nivel en la app. Para hacer juntos, sin prisa: ¡cada ficha bien hecha, una pegatina!</small>`;
+  tipos.forEach((t) => { const qs = bloque(t); if (!qs.length) return; html += `<h2>${esc(nombres[t])} · nivel ${niv[t] || 1}</h2><div class="g">${qs.map((q) => pinta(t, q)).join('')}</div>`; });
+  html += `<p class="pie">Familia Mariposa · Lo que más le cuesta ahora: ${esc(Object.keys(rep).slice(0, 3).map((t) => nombreFichaA(t)).join(', ') || 'nada en especial')}.</p></body></html>`;
+  const w = window.open('', '_blank'); if (!w) { toast('Permite las ventanas emergentes para imprimir'); return; }
+  w.document.write(html); w.document.close();
+}
+
+/* ----- pantalla de la familia de apoyo (abuelos, cuidadora…) ----- */
+function renderApoyo() {
+  const d = S.d, CA = (e) => (CARAS.find((c) => c[0] === e) || [])[2] || '—', P = (k) => (d.permisos || []).indexOf(k) >= 0;
+  let h = `<div class="wrap apoyo"><header><div><div class="fecha">${esc(d.fechaTxt)}</div><h1>${emoRel(d.yo.relacion)} Hola, ${esc(d.yo.nombre)}</h1></div><button class="pbtn" onclick="salir()">Salir</button></header>`;
+  (d.avisos || []).forEach((a) => { h += `<div class="aviso oro"><b>${esc(a.asunto)}</b>${esc(a.texto)}</div>`; });
+  if ((d.avisos || []).length) call('avisosLeidos', {}, () => {}, true);
+  h += `<div class="ap-ahora">${lumiImg(80, 'hola')}<div><small>${d.conmigo ? 'Hoy Ava está contigo' : 'Con Ava ahora'}</small><b>${d.ahoraToca ? esc(d.ahoraToca.nombre) + (d.ahoraToca.hora ? ' · ' + esc(d.ahoraToca.hora) : '') : '¡Misiones de hoy hechas! 🎉'}</b><span>Ava tiene ${d.ava.saldo} ⭐ · al levantarse ${CA(d.ava.animoManana)} · por la tarde ${CA(d.ava.animoTarde)}</span></div></div>`;
+  const hs = d.horas || {};
+  h += `<div class="ap-horas">🛁 Ducha ${esc(hs.ducha || '')} · 🍽️ Cena ${esc(hs.cena || '')} · 🌙 A dormir ${esc(hs.dormir || '')}</div>`;
+  h += '<div class="sec-t">Misiones de Ava hoy</div>';
+  h += d.avaHoy.map((t) => `<div class="tarea${t.estado === 'aprobada' ? ' ok' : ''}"><span style="font-size:28px">${t.estado === 'aprobada' ? '✅' : emojiTarea(t.nombre)}</span><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${t.estado === 'esperando' ? 'Ava dice que la ha hecho' : t.estado === 'aprobada' ? 'Aprobada' : 'Pendiente'}${t.hora ? ' · ' + esc(t.hora) : ''}</div></div>${t.estado === 'esperando' && P('misiones') ? `<button class="mini verde" onclick="act('aprobarAva',{id:'${t.id}',ok:true},'¡Aprobada! +1 ⭐')">Aprobar</button><button class="mini gris" onclick="act('aprobarAva',{id:'${t.id}',ok:false},'Vuelve a pendiente')">No</button>` : ''}</div>`).join('') || '<div class="vacio">Hoy no hay misiones.</div>';
+  if (d.consejos && d.consejos.length) h += `<div class="sec-t">📚 Para ayudarla con los deberes</div><div class="panel-j"><ul class="lista-n">${d.consejos.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`;
+  h += `<div class="sec-t">💡 Ideas para hoy (sin pantallas)</div><div class="panel-j"><ul class="lista-n">${d.ideas.juego.map((i) => `<li>🎲 ${esc(i)}</li>`).join('')}<li>📖 ${esc(d.ideas.cuento)}</li><li>🧺 Recoger juguetes jugando: ¿quién guarda más en un minuto?</li></ul></div>`;
+  if (d.juegos) h += `<div class="sec-t">🎮 Juegos de la tablet</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">${d.juegos.quedanSeg > 0 ? `Está jugando: quedan ${Math.ceil(d.juegos.quedanSeg / 60)} min` : `Hoy ha usado ${d.juegos.veces} de ${d.juegos.max} ratos`}. Papá y mamá verán que se los has dado.</p><div class="fila-b"><button class="mini verde" onclick="act('juegosRegalo',{minutos:10},'¡10 minutos de juegos!')">🎁 10 min</button><button class="mini verde" onclick="act('juegosRegalo',{minutos:20},'¡20 minutos de juegos!')">🎁 20 min</button></div></div>`;
+  if (P('estrellas')) h += `<div class="sec-t">⭐ Dar una estrella</div><div class="panel-j"><input class="campo" id="ap-mot" placeholder="¿Por qué? Ej. ha recogido sola"><button class="btn" onclick="act('estrellaAva',{n:1,motivo:$('ap-mot').value},'⭐ Estrella para Ava')">Dar 1 estrella</button></div>`;
+  h += `<div class="sec-t">💌 Mensaje para Ava (se lo dice Lumi)</div><div class="panel-j"><div class="fila-b">${['¡Te quiero mucho, cariño!', '¡Qué bien lo has hecho hoy!', 'Te mando un beso enorme', '¡Tengo ganas de verte!'].map((t) => `<button class="mini gris" data-t="${esc(t)}" onclick="act('mensajeLumi',{texto:this.dataset.t},'💌 Lumi se lo dirá')">${esc(t)}</button>`).join('')}</div><div class="fila2"><input class="campo" id="ap-lumi" placeholder="O escribe el tuyo…"><button class="lis-mic mic" onclick="dictar('ap-lumi')" aria-label="Dictar">🎤</button><button class="btn" onclick="if($('ap-lumi').value.trim())act('mensajeLumi',{texto:$('ap-lumi').value},'💌 Lumi se lo dirá')">Enviar</button></div>${(d.misMensajesLumi || []).length ? `<p class="nota" style="margin:6px 0 0">${d.misMensajesLumi.map((m) => `“${esc(m.texto)}” ${m.leido ? '✓ Ava lo ha escuchado' : '· pendiente'}`).join('<br>')}</p>` : ''}</div>`;
+  h += `<div class="sec-t">🧸 ¿Qué tal el día? ${d.informeHoy ? '<span>✓ contado</span>' : ''}</div><div class="panel-j inf${d.conmigo && !d.informeHoy ? ' destaca' : ''}">${d.informeHoy ? `<p style="margin:0">Hoy has contado: ${esc(textoInforme(d.informeHoy))}. ¡Gracias!</p>` : formInforme()}</div>`;
+  if (d.ficha) h += `<div class="sec-t">🩺 Ficha de Ava</div><div class="panel-j"><div class="fi-d">${d.ficha.campos.filter((c) => d.ficha.datos[c[0]]).map((c) => `<div><small>${esc(c[1])}</small><b>${esc(d.ficha.datos[c[0]])}</b></div>`).join('') || '<p class="nota">Papá y mamá todavía no la han rellenado.</p>'}</div>${d.ficha.docs.length ? `<div class="docs">${d.ficha.docs.map((x) => `<button class="doc-b" data-id="${x.id}" onclick="verDoc(this.dataset.id)">🪪 ${esc(x.nombre)}</button>`).join('')}</div>` : ''}</div>`;
+  h += `<div class="sec-t">📝 Notas para papá y mamá</div><div class="panel-j"><div class="chat-ap">${(d.chat || []).slice(-10).map((m) => `<div class="ap-m ${m.de === d.yo.id ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('')}</div>${(d.vistoPor || []).length ? `<p class="nota" style="margin:2px 0 6px">✓✓ Visto por ${d.vistoPor.map((v) => esc(v.nombre)).join(' y ')}</p>` : ''}<textarea class="campo" id="ap-t" rows="2" placeholder="Una duda, algo que ha pasado…"></textarea><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Nota enviada a papá y mamá')">Enviar nota</button></div></div>`;
+  $('app').innerHTML = h;
+}
+S.inf = { hizo: [] };
+function formInforme() {
+  const b = (grupo, mapa) => Object.keys(mapa).map((k) => `<button class="inf-b${S.inf[grupo] === k || (grupo === 'hizo' && S.inf.hizo.indexOf(k) >= 0) ? ' on' : ''}" onclick="infToca('${grupo}','${k}')">${esc(mapa[k])}</button>`).join('');
+  return `<p class="nota" style="margin:0 0 6px">Tres toques y les llega a papá y mamá.</p><div class="inf-g"><small>Comida</small><div>${b('comida', { bien: '😋 Bien', regular: '😐 Regular', poco: '🙅 Poco' })}</div></div><div class="inf-g"><small>Cómo ha estado</small><div>${b('animo', { feliz: '😄 Feliz', normal: '🙂 Tranquila', rara: '😕 Rara', mal: '😣 Ha costado' })}</div></div><div class="inf-g"><small>Qué ha hecho</small><div>${b('hizo', HIZO_T)}</div></div><input class="campo" id="inf-n" placeholder="Algo más (opcional)" value="${esc(S.inf.nota || '')}" oninput="S.inf.nota=this.value"><button class="btn" onclick="enviaInforme()">Contárselo</button>`;
+}
+function infToca(g, k) { if (g === 'hizo') { const i = S.inf.hizo.indexOf(k); if (i >= 0) S.inf.hizo.splice(i, 1); else S.inf.hizo.push(k); } else S.inf[g] = S.inf[g] === k ? '' : k; sonido('pop'); const z = document.querySelector('.panel-j.inf'); if (z) z.innerHTML = formInforme(); }
+function enviaInforme() { if (!S.inf.comida && !S.inf.animo && !S.inf.hizo.length) { toast('Toca al menos una cosa'); return; } const p = Object.assign({}, S.inf); S.inf = { hizo: [] }; act('informe', p, '🧸 ¡Gracias! Ya lo saben'); }
 
 /* ----- control de los juegos de Ava desde el móvil ----- */
 function panelJuegosAdulto(j) {
@@ -625,22 +740,12 @@ function guardaMusica() {
 function probarVoz(v) { S.vozPrueba = v; const ant = S.d.vozNatural; S.d.vozNatural = true; hablar('¡Hola, Ava! Soy Lumi. ¡Qué bien lo has hecho hoy! ¿Jugamos?', 'alegre'); S.d.vozNatural = ant; setTimeout(() => { S.vozPrueba = ''; }, 500); }
 function ajJ(p, msg) { act('juegosAjuste', p, msg); }
 
-/* ----- pantalla de la persona de apoyo ----- */
-function renderApoyo() {
-  const d = S.d, CA = (e) => (CARAS.find((c) => c[0] === e) || [])[2] || '—';
-  let h = `<div class="wrap"><header><div><div class="fecha">${esc(d.fechaTxt)}</div><h1>Hola, ${esc(d.yo.nombre)}</h1></div><button class="pbtn" onclick="salir()">Salir</button></header>`;
-  h += `<p class="nota">Ava tiene <b>${d.ava.saldo} ⭐</b> · Al levantarse ${CA(d.ava.animoManana)} · Por la tarde ${CA(d.ava.animoTarde)}</p>`;
-  h += '<div class="sec-t">Misiones de Ava hoy</div>';
-  h += d.avaHoy.map((t) => `<div class="tarea${t.estado === 'aprobada' ? ' ok' : ''}"><span style="font-size:28px">${t.estado === 'aprobada' ? '✅' : emojiTarea(t.nombre)}</span><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${t.estado === 'esperando' ? 'Ava dice que la ha hecho' : t.estado === 'aprobada' ? 'Aprobada' : 'Pendiente'}</div></div>${t.estado === 'esperando' ? `<button class="mini verde" onclick="act('aprobarAva',{id:'${t.id}',ok:true},'¡Aprobada! +1 ⭐')">Aprobar</button><button class="mini gris" onclick="act('aprobarAva',{id:'${t.id}',ok:false},'Vuelve a pendiente')">No</button>` : ''}</div>`).join('') || '<div class="vacio">Hoy no hay misiones.</div>';
-  h += '<div class="sec-t">Notas y dudas para papá y mamá</div><div class="panel-j"><div class="chat-ap">' + (d.chat || []).slice(-12).map((m) => `<div class="ap-m ${m.de === d.yo.id ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') + `</div><textarea class="campo" id="ap-t" rows="3" placeholder="Ha comido bien, se ha dormido a las…, tengo una duda…"></textarea><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Nota enviada a papá y mamá')">Enviar nota</button></div></div>`;
-  $('app').innerHTML = h;
-}
 
 /* ----- avisos (campanita) y novedades ----- */
 function verAvisos() {
   const av = S.d.avisos || [];
   let h = '<h3>Avisos</h3>';
-  h += av.length ? '<div class="avisos-l">' + av.map((a) => `<div class="av-item${a.leido ? '' : ' nuevo'}"><b>${esc(a.asunto)}</b><small>${esc(a.ts)}</small><p>${esc(a.texto).replace(/\n/g, '<br>')}</p></div>`).join('') + '</div>' : '<div class="vacio">No tienes avisos.</div>';
+  h += av.length ? '<div class="avisos-l">' + av.map((a) => `<div class="av-item${a.leido ? '' : ' nuevo'}"><b>${esc(a.asunto)}</b><small>${esc(a.ts)}${a.otroVisto === 'si' ? ' · <span class="visto">✓✓ ' + esc(S.d.otro.nombre) + ' lo ha visto</span>' : a.otroVisto === 'no' ? ' · ' + esc(S.d.otro.nombre) + ' aún no lo ha visto' : ''}</small><p>${esc(a.texto).replace(/\n/g, '<br>')}</p></div>`).join('') + '</div>' : '<div class="vacio">No tienes avisos.</div>';
   h += `<p class="nota">Por correo te llega ${S.d.modoAvisos === 'todo' ? '<b>todo</b>' : 'solo <b>lo urgente</b> (alertas de Lumi y mensajes de Ava)'}. Lo cambias en tu perfil.</p><button class="btn" onclick="cerrarModal();render()">Cerrar</button>`;
   modal(h);
   if (av.some((a) => !a.leido)) call('avisosLeidos', {}, (r) => { S.d = r; }, true);
@@ -749,6 +854,8 @@ function tabAva() {
   h += panelJuegosAdulto(x.juegos);
   h += panelMusicaAdulto(x);
   h += panelApoyoAdulto(x);
+  h += panelFichaAva(x);
+  h += `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>`;
   h += `<div class="sec-t">Mensajes</div><button class="btn" onclick="formMensajeAva()">💌 Mensaje para Ava (Lumi se lo dice)</button>`;
   const msgs = (x.mensajes || []).slice(0, 8);
   if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
@@ -1287,7 +1394,8 @@ const TIPOS_PLAN = [['viaje', 'Viaje'], ['plan', 'Plan'], ['compra', 'Compra'], 
 function tabNosotros() {
   const d = S.d;
   let h = '<div class="cols"><div class="col"><div class="sec-t">Nuestro chat</div><div class="pareja" id="pareja-msgs">';
-  (d.pareja || []).forEach((m) => { const mio = m.de === d.yo.id; h += `<div class="pm ${mio ? 'mio' : ''}" style="${mio ? 'background:' + claro(d.yo.color) : ''}"><b>${esc(mio ? 'Tú' : quienTxt(m.de))}</b> ${esc(m.texto)}<small>${esc(m.ts.slice(5))}</small></div>`; });
+  const ultMio = (d.pareja || []).filter((m) => m.de === d.yo.id).pop(), vO = (d.vistoOtro || {}).pareja || '';
+  (d.pareja || []).forEach((m) => { const mio = m.de === d.yo.id; h += `<div class="pm ${mio ? 'mio' : ''}" style="${mio ? 'background:' + claro(d.yo.color) : ''}"><b>${esc(mio ? 'Tú' : quienTxt(m.de))}</b> ${esc(m.texto)}<small>${esc(m.ts.slice(5))}${ultMio === m ? (vO >= m.ts ? ' · <span class="visto">✓✓ Visto</span>' : ' · ✓ Enviado') : ''}</small></div>`; });
   if (!(d.pareja || []).length) h += `<div class="nota" style="text-align:center;padding:20px">Aquí podéis hablar ${esc(d.yo.nombre)} y ${esc(d.otro.nombre)}. Cada mensaje le llega al otro por correo.</div>`;
   h += `</div><div class="chat-input"><input id="pj-t" class="campo" placeholder="Escribe a ${esc(d.otro.nombre)}…" onkeydown="if(event.key==='Enter')enviaPareja()"><button class="mini gris" onclick="dictar('pj-t')" aria-label="Dictar">🎤</button><button class="mini" onclick="enviaPareja()">Enviar</button></div>`;
   h += '<div class="sec-t">Notas pendientes <button class="mini gris" onclick="formNota()">+ Nota</button></div><ul class="lista">';
@@ -1372,8 +1480,7 @@ function perfil() {
   h += '</div><div class="sec-t">Cambiar mi PIN</div><div class="fila2"><input class="campo" id="pa" type="password" inputmode="numeric" maxlength="4" placeholder="PIN actual"><input class="campo" id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN nuevo"></div><button class="btn" onclick="cambiaPin()">Guardar PIN</button>';
   h += `<button class="btn sec" onclick="modal(tabReglas()+'<button class=&quot;btn&quot; onclick=&quot;cerrarModal()&quot;>Cerrar</button>')">Cómo se juega</button>`;
   h += `<div class="sec-t">Mis avisos</div><p class="nota">Todo llega a la campanita 🔔. Por correo, elige qué quieres recibir y pon tu correo propio si no queréis compartir uno.</p><input class="campo" id="mi-email" type="email" placeholder="tu@correo.com" value="${esc(S.d.miEmail || '')}"><div class="segm" id="mi-modo">${[['urgente', 'Por correo solo lo urgente'], ['todo', 'Todo por correo']].map((x) => `<button data-v="${x[0]}" class="${(S.d.modoAvisos || 'urgente') === x[0] ? 'on' : ''}" onclick="segm(this)">${x[1]}</button>`).join('')}</div><button class="btn sec" onclick="guardarAvisos()">Guardar avisos</button>`;
-  const ap = (S.d.avaExtra || {}).apoyo || {};
-  h += `<div class="sec-t">Persona de apoyo</div><p class="nota">Para la cuidadora, los abuelos…: entra con su PIN, aprueba las misiones de Ava y os deja notas o dudas que os llegan a la campanita.</p><input class="campo" id="ap-n" placeholder="Nombre (Abuela, Cuidadora…)" value="${esc(ap.nombre || '')}"><input class="campo" id="ap-p" inputmode="numeric" maxlength="6" placeholder="${ap.nombre ? 'PIN (déjalo vacío para no cambiarlo)' : 'PIN de 4 números'}"><div class="segm" id="ap-a">${[['si', 'Activada'], ['no', 'Desactivada']].map((v) => `<button data-v="${v[0]}" class="${(ap.activo ? 'si' : 'no') === v[0] ? 'on' : ''}" onclick="segm(this)">${v[1]}</button>`).join('')}</div><button class="btn sec" onclick="act('apoyoGuardar',{nombre:$('ap-n').value,pin:$('ap-p').value,activo:(document.querySelector('#ap-a .on')||{}).dataset?.v==='si'},'Persona de apoyo guardada')">Guardar persona de apoyo</button>`;
+  h += `<div class="sec-t">Familia de apoyo</div><p class="nota">Abuelos, cuidadora… se gestionan en la pestaña Ava.</p><button class="btn sec" onclick="cerrarModal();S.tab='ava';render()">Ir a la familia de apoyo</button>`;
   h += `<div class="sec-t">Pruebas y empezar de verdad</div><button class="btn sec" onclick="cerrarModal();preguntar('¿Monedas de prueba?','Se dan 100 monedas a cada uno y 20 estrellas a Ava para probar cartas, rasca y gana, canjes y juegos. Cuando empecéis de verdad, se borran.','Dar monedas de prueba',()=>act('prueba',{},'¡+100 monedas para probar!',()=>{sonido('premio');confeti()}))">🧪 Dar 100 monedas de prueba a cada uno</button><button class="btn sec" onclick="formReiniciar()">🚀 Empezar de verdad (poner todo a cero)</button>`;
   h += '<button class="btn sec" onclick="salir()">Cambiar de usuario</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
   h += `<p class="nota" style="text-align:center;margin-top:10px">Familia Mariposa · versión ${esc(S.d.version || '')}</p>`;
@@ -1578,7 +1685,7 @@ function renderAva() {
     h += `<div class="contacto">${avatar(c, 56)}<b>${c.id === 'enrique' ? 'Papá' : (c.id === 'maria' ? 'Mamá' : esc(c.nombre))}</b><div class="cbots">${num ? `<a class="cbot wa" href="https://wa.me/${num}" target="_blank" rel="noopener" aria-label="WhatsApp">📞</a>` : ''}<button class="cbot" data-id="${c.id}" onclick="escribirA(this.dataset.id)" aria-label="Escribir">✉️</button></div></div>`;
   });
   h += '</div></div></div><div class="alado">';
-  if (d.mensajes && d.mensajes.length) h += '<div class="panel" style="background:#FFF0F6"><h3>💌 Mensaje de ' + esc(d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá') + '</h3><p style="margin:0;font-size:18px">' + esc(d.mensajes[0].texto) + '</p><button class="pbtn" style="margin-top:8px" data-id="' + d.mensajes[0].id + '" onclick="leerMensaje(this.dataset.id)">🔊 Escuchar otra vez</button></div>';
+  if (d.mensajes && d.mensajes.length) h += '<div class="panel" style="background:#FFF0F6"><h3>💌 Mensaje de ' + esc(d.mensajes[0].deNombre || (d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá')) + '</h3><p style="margin:0;font-size:18px">' + esc(d.mensajes[0].texto) + '</p><button class="pbtn" style="margin-top:8px" data-id="' + d.mensajes[0].id + '" onclick="leerMensaje(this.dataset.id)">🔊 Escuchar otra vez</button></div>';
   const prox = (d.proximos || []).slice(0, 3);
   if (prox.length) {
     h += '<div class="panel"><h3>⏳ ¿Cuánto falta?</h3>';
@@ -1631,7 +1738,7 @@ function avaAlAbrir() {
     setTimeout(() => {
       if (fiesta) { melodia(); confeti(80); }
       let t = saludoLumi(d);
-      if (d.mensajes && d.mensajes.length) t += ` ¡Y tienes un mensaje de ${d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá'}! Dice: ${d.mensajes[0].texto}`;
+      if (d.mensajes && d.mensajes.length) t += ` ¡Y tienes un mensaje de ${d.mensajes[0].deNombre || (d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá')}! Dice: ${d.mensajes[0].texto}`;
       lumiDice(t);
       if (d.mensajes && d.mensajes.length) call('leido', { id: d.mensajes[0].id }, (r) => { S.d = r; }, true);
     }, 600);

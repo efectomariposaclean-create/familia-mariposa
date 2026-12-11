@@ -614,3 +614,20 @@ nav .tabs button,nav button{min-width:0}
 .chk{display:flex;gap:8px;align-items:center;margin:10px 0;font-weight:600}
 .etq.verde{background:#EAF7EC;color:#2F7A3E}
 nav.abajo div{grid-template-columns:repeat(7,1fr)}nav.abajo button{font-size:10.5px;padding:0}@media(max-width:380px){nav.abajo button{font-size:9.5px}}
+/* ===== 3.15 familia de apoyo ===== */
+.ap-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:10px}
+.ap-p{border:1px solid #E1DEEC;background:#fff;border-radius:14px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;cursor:pointer}.ap-p.off{opacity:.5}.ap-p .ap-e{font-size:30px}.ap-p b{font-size:13.5px;text-align:center}.ap-p small{font-size:11px;color:#7A7391}.ap-p.mas-p{border-style:dashed}
+.ap-con{background:#F2F5FF;border-radius:12px;padding:10px;font-size:13.5px;margin-bottom:10px;line-height:1.6}
+.ap-inf{display:flex;flex-direction:column;gap:6px;font-size:13.5px;background:#FFF8EC;border-radius:12px;padding:10px;margin-bottom:10px}
+.ap-hoy{display:flex;align-items:center;gap:10px;background:#FFF8EC;border:1px solid #F3DDB0;border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:14px;cursor:pointer}.ap-hoy span{flex:1}
+.fi-d{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.fi-d small{display:block;font-size:11px;color:#7A7391}.fi-d b{font-size:14px;white-space:pre-wrap}
+.docs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.doc{display:flex;gap:4px;align-items:center}.doc-b{border:1px solid #D9D3EA;background:#fff;border-radius:10px;padding:7px 10px;font:inherit;font-weight:600;cursor:pointer}
+.visto{color:#2F7A3E;font-weight:700}
+.wrap.apoyo{max-width:720px}
+.ap-ahora{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#F1EDFF,#FFF0F6);border-radius:18px;padding:12px 14px;margin:6px 0 8px}.ap-ahora small{display:block;color:#7A7391;font-size:12px}.ap-ahora b{display:block;font-size:20px;margin:2px 0}.ap-ahora span{font-size:13px;color:#5B5675}
+.ap-horas{font-size:13.5px;color:#5B5675;margin-bottom:6px}
+.inf-g{margin-bottom:8px}.inf-g small{display:block;font-weight:700;color:#5B4BB5;margin-bottom:4px}.inf-g div{display:flex;flex-wrap:wrap;gap:6px}
+.inf-b{border:1.5px solid #E1DEEC;background:#fff;border-radius:18px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}.inf-b.on{background:#7C5CFF;color:#fff;border-color:#7C5CFF}
+.panel-j.destaca{box-shadow:0 0 0 3px #FFC23D}
+.sec-t span{font-size:12px;color:#2F7A3E}
+.wrap.apoyo{padding:14px 14px 40px;margin:0 auto}.wrap.apoyo header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}.wrap.apoyo header h1{font-size:24px;margin:2px 0 0}

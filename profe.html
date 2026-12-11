@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cuaderno de clase · demostración</title>
+<style>
+:root{--a:#2E6F95;--b:#F4F7FA;--t:#1F2A37;--s:#6B7A8C}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--b);color:var(--t)}
+header{background:#fff;border-bottom:1px solid #E3E8EE;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--a);display:flex;align-items:center;justify-content:center}
+header b{font-size:17px}header small{display:block;color:var(--s);font-size:12px}
+.demo{background:#FFF6DB;color:#7A5A00;font-size:13px;padding:8px 16px;text-align:center}
+main{max-width:980px;margin:0 auto;padding:14px;display:grid;grid-template-columns:260px 1fr;gap:14px}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #E3E8EE;border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:15px;margin:0 0 10px}h3{font-size:13px;color:var(--s);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px}
+.buscar{width:100%;padding:9px 12px;border:1px solid #D5DCE4;border-radius:10px;font:inherit;margin-bottom:8px}
+.al{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer}.al.on{background:#EAF2F8}.al .av{width:34px;height:34px;border-radius:50%;background:#FFD7E5;display:flex;align-items:center;justify-content:center;font-weight:700}.al small{display:block;color:var(--s);font-size:12px}.al.bloq{opacity:.45;cursor:default}
+.bar{height:10px;border-radius:6px;background:#E8EDF2;overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}
+.fila{display:flex;justify-content:space-between;font-size:14px;margin:8px 0 4px}
+.chip{display:inline-block;background:#FFF0F0;color:#A33;border-radius:12px;padding:4px 10px;font-size:13px;margin:3px 4px 0 0}
+.casa{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.casa div{background:var(--b);border-radius:10px;padding:10px;text-align:center;font-size:13px}.casa b{display:block;font-size:22px}
+button,.btn{background:var(--a);color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}.sec{background:#E8EDF2;color:var(--t)}
+textarea{width:100%;border:1px solid #D5DCE4;border-radius:10px;padding:10px;font:inherit;min-height:70px}
+.subir{display:block;border:2px dashed #B9C7D4;border-radius:12px;padding:16px;text-align:center;color:var(--s);cursor:pointer}
+.priv{background:#F5F2FF;border-color:#DED5FF}
+.nota{font-size:12.5px;color:var(--s)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1F2A37;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.3s}.toast.on{opacity:1}
+</style></head><body>
+<header><div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM19 17v4H6"/><path d="M9 7h6M9 11h4"/></svg></div><div><b>Cuaderno de clase</b><small>1º de Primaria · Tutora</small></div></header>
+<div class="demo">Demostración con datos de ejemplo. En la versión real solo verías a los alumnos cuyas familias te invitan, y solo lo escolar.</div>
+<main>
+<aside>
+ <div class="card"><input class="buscar" placeholder="🔍 Buscar alumno…"><div class="al on"><span class="av">A</span><div><b>Ava M.</b><small>familia conectada</small></div></div><div class="al bloq"><span class="av" style="background:#DDEBFF">L</span><div><b>Lucas R.</b><small>sin invitar</small></div></div><div class="al bloq"><span class="av" style="background:#E2F5E5">N</span><div><b>Nora G.</b><small>sin invitar</small></div></div></div>
+ <div class="card priv"><h2>🔒 Mis notas privadas</h2><p class="nota">Solo las ves tú. Para no olvidar nada en la reunión con la familia.</p><textarea id="np" placeholder="Ej. comentar que confunde la b y la d al copiar"></textarea><button onclick="ok('Nota guardada solo para ti')">Guardar</button></div>
+</aside>
+<section>
+ <div class="card"><h2>Ava M. · cómo va (últimas 2 semanas)</h2>
+  <div class="fila"><span>Lengua · lectura</span><b>Nivel 3 de 4</b></div><div class="bar"><i style="width:72%"></i></div>
+  <div class="fila"><span>Lengua · letras y sílabas</span><b>Nivel 3 de 4</b></div><div class="bar"><i style="width:68%"></i></div>
+  <div class="fila"><span>Mates · sumas y restas</span><b>Nivel 2 de 5</b></div><div class="bar"><i style="width:45%"></i></div>
+  <div class="fila"><span>Mates · contar y números</span><b>Nivel 4 de 4</b></div><div class="bar"><i style="width:92%"></i></div>
+  <h3>Le cuesta</h3><span class="chip">b / d</span><span class="chip">restas hasta 10</span><span class="chip">sílabas trabadas (pl, br)</span>
+  <h3>En casa esta semana</h3><div class="casa"><div><b>4/5</b>deberes hechos</div><div><b>15′</b>lectura al día</div><div><b>😊</b>hace caso</div></div>
+  <p class="nota">Los datos los resume la app de la familia a partir de las fichas que hace en casa. No se ve nada privado de la familia.</p></div>
+ <div class="card"><h2>📎 Mandar una ficha a la familia</h2><label class="subir">Toca para hacer una foto o elegir un PDF<br><small>Desde el móvil o el ordenador, con un toque</small><input type="file" accept="image/*,application/pdf" style="display:none" onchange="ok('Ficha enviada. A la familia le llega y la puede imprimir.')"></label></div>
+ <div class="card"><h2>💡 Ideas para las fichas de casa</h2><p class="nota">Escribe en qué conviene que practique. La app de la familia ajusta sus fichas sola.</p><textarea placeholder="Ej. esta semana trabajamos la familia del 10 y las palabras con br"></textarea><button onclick="ok('Hecho: sus fichas de casa practicarán eso')">Enviar a la familia</button></div>
+ <div class="card"><h2>🖨 Fichas de refuerzo para imprimir</h2><p class="nota">Para los padres: fichas en papel según su nivel y lo que le cuesta.</p><button class="sec" onclick="ok('En la versión real se abre la ficha para imprimir')">Preparar fichas</button></div>
+</section></main>
+<div class="toast" id="t"></div>
+<script>function ok(m){const t=document.getElementById('t');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2400)}</script>
+</body></html>

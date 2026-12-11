@@ -34,7 +34,7 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.23';
+const SERVIDOR_ESPERADO = '3.24';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -423,7 +423,7 @@ function tabHoy() {
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
 
   if (versionMenor(d.version, SERVIDOR_ESPERADO)) h += `<div class="aviso rojo"><b>Falta actualizar el servidor</b>El servidor está en la versión ${esc(d.version || '?')} y la app espera la ${SERVIDOR_ESPERADO}. Pega el código nuevo en Apps Script y publica una Nueva versión: si no, partes nuevas (como el código de la profe) no funcionan.</div>`;
-  h += tarjetaApoyoHoy();
+  h += tarjetaApoyoHoy() + tarjetaQuienAva() + tarjetaRopaHoy();
   if (d.horarioFalta) h += `<div class="aviso oro"><b>🗓️ Pon tu horario de la semana que viene</b>Te faltan ${d.horarioFalta} ${d.horarioFalta === 1 ? 'día' : 'días'}. Así la app reparte bien las tareas.<button class="mini verde" style="margin-top:8px" onclick="S.tab='cal';S.calVista='horario';render()">Ponerlo ahora</button></div>`;
   (d.proximosCumples || []).forEach((p) => { h += `<div class="aviso oro"><b>🎂 ${p.faltan === 0 ? '¡Hoy es el cumple de ' + esc(p.nombre) + '!' : 'Cumple de ' + esc(p.nombre) + ' en ' + p.faltan + (p.faltan === 1 ? ' día' : ' días')}</b>${p.faltan === 0 ? 'No os olvidéis de felicitarle.' : '¿Regalo o plan pensado?'}</div>`; });
   if (d.planRopa && d.planRopa.hechas < d.planRopa.total && d.planRopa.total) { const pr = d.planRopa; h += `<div class="aviso azul plan-r"><b>🧺 Objetivo: ropa al día · ${pr.hechas}/${pr.total} pasos</b><span class="pbar"><i style="width:${Math.round(pr.hechas / pr.total * 100)}%"></i></span>5 lavadoras extra, una al día (lavadora → secadora → doblar y colocar). Cuando esté al día, la rutina queda en 4 lavadoras por semana.</div>`; }
@@ -558,9 +558,11 @@ function tabCal() {
   dias.forEach((x) => {
     const evs = evDia(x), ts = taDia(x), hs = c.horario.filter((y) => y.fecha === x);
     h += `<div class="semdia ${x === d.fecha ? 'hoy' : ''}"><h4><span>${esc(S.calVista === 'dia' ? 'Agenda' : diaCorto(x))}</span>${S.calVista === 'semana' ? `<button class="mini gris" onclick="calDia('${x}')">Ver día</button>` : ''}</h4>`;
-    if (hs.length) h += '<div class="horas-d">' + hs.map((y) => `<span class="etq gris">${esc(quienTxt(y.quien))}: ${y.estado === 'libra' ? 'libra' : y.estado === 'trabaja' ? 'trabaja ' + esc(y.horas || '') + (y.lugar === 'casa' ? ' 🏠' : '') : ''}${y.ocio ? ' · ocio ' + esc(y.ocio) : ''}</span>`).join('') + '</div>';
-    if (!evs.length) h += '<div class="nota">Nada en el calendario.</div>';
-    evs.forEach((e) => {
+    const libran = hs.filter((y) => y.estado === 'libra');
+    if (libran.length) h += '<div class="horas-d">' + libran.map((y) => `<span class="etq gris">${esc(quienTxt(y.quien))} libra</span>`).join('') + '</div>';
+    const lista = agendaOrdenada(evs.filter((e) => e.origen !== 'horario'), hs);
+    if (!lista.length) h += '<div class="nota">Nada en el calendario.</div>';
+    lista.forEach((e) => {
       h += `<div class="ev"><span class="hr">${esc(e.inicio || 'Día')}</span><span class="bar" style="background:${colorEv(e)}"></span><div>${esc(e.titulo)}<small>${esc(quienTxt(e.quien))}${e.fin ? ' · hasta ' + esc(e.fin) : ''}${e.origen === 'empresa' ? ' · Efecto Mariposa' : ''}${e.nota && e.origen !== 'empresa' ? ' · ' + esc(e.nota) : ''}</small></div>${e.origen === 'familia' ? `<button class="mas" data-id="${e.id}" onclick="editaEvento(this.dataset.id)" aria-label="Editar">⋯</button>` : ''}</div>`;
     });
     if (S.calVista === 'dia' && ts.length) {
@@ -600,7 +602,7 @@ function borraEvento(id) {
 }
 function tabHorario() {
   const d = S.d, esEnrique = d.yo.id === 'enrique';
-  let h = `<p class="nota">Marca tus días y horas; así la app reparte las tareas a quien está en casa. Si trabajas <b>en casa</b>, te puede tocar algo corto (poner o tender una lavadora, recoger ropa…). El <b>ocio</b> (pádel, médico…) también cuenta como ocupado.${esEnrique ? ' Tu trabajo de Efecto Mariposa ya se coge solo de su calendario: aquí solo hace falta si quieres añadir o corregir algo.' : ' El domingo por la tarde la app te recuerda poner la semana siguiente.'}</p>`;
+  let h = panelHorariosAlDia(d) + `<p class="nota">Marca tus días y horas; así la app reparte las tareas a quien está en casa. Si trabajas <b>en casa</b>, te puede tocar algo corto (poner o tender una lavadora, recoger ropa…). El <b>ocio</b> (pádel, médico…) también cuenta como ocupado.${esEnrique ? ' Tu trabajo de Efecto Mariposa ya se coge solo de su calendario: aquí solo hace falta si quieres añadir o corregir algo.' : ' El domingo por la tarde la app te recuerda poner la semana siguiente.'}</p>`;
   const lunes = d.semana.find((x, i) => i > 0 && x.letra === 'L');
   if (lunes) h += `<button class="btn sec" data-f="${lunes.fecha}" onclick="act('copiarSemana',{desde:this.dataset.f},'Semana copiada: revisa los cambios')">📋 Copiar mis días de esta semana en la que viene</button>`;
   d.semana.forEach((s, i) => {
@@ -745,13 +747,13 @@ const REL_EMO = { abuela: '👵', abuelo: '👴', cuidadora: '🧑‍🍼', fami
 function emoRel(r) { return REL_EMO[String(r || '').toLowerCase()] || '🧑'; }
 function panelApoyoAdulto(x) {
   const aps = (x.apoyos || []).filter((a) => a.tipo !== 'educativo'), con = x.avaCon, inf = x.informes || [];
-  let h = `<div class="sec-t">👵 Familia de apoyo</div><div class="panel-j">`;
+  let h = `<div class="sec-t">👵 Familia y cuidadores</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Abuelos, tíos, cuidadora… quien cuida de Ava cuando no estáis. Cada uno entra con su PIN y ve solo lo que le dejéis.</p>`;
   h += `<div class="ap-lista">${aps.map((a) => `<button class="ap-p${a.activo ? '' : ' off'}" data-id="${a.id}" onclick="formApoyo(this.dataset.id)"><span class="ap-e">${emoRel(a.relacion)}</span><b>${esc(a.nombre)}</b><small>${a.activo ? (a.permisos.length ? a.permisos.length + ' permisos' : 'solo notas') : a.tienePin ? 'desactivado' : 'sin activar'}</small></button>`).join('')}<button class="ap-p mas-p" onclick="formApoyo('')"><span class="ap-e">＋</span><b>Añadir</b><small>persona</small></button></div>`;
   h += `<div class="ap-con">${con ? `🧳 Ava está con <b>${esc(con.nombre)}</b>${con.hasta !== con.desde ? ' hasta el ' + esc(fechaCorta(con.hasta)) : ' hoy'}. A las 20:15 le recordamos que os cuente qué tal. <button class="mini gris" onclick="act('avaCon',{},'Vuelve con vosotros')">Ya está con nosotros</button>` : `¿Ava se queda con alguien (una tarde, unos días)? <button class="mini" onclick="formAvaCon()">🧳 Ava está con…</button>`}</div>`;
   if (inf.length) h += `<div class="ap-inf">${inf.slice(0, 3).map((i) => `<div><b>${esc(i.nombre)}</b> · ${esc(fechaCorta(i.fecha))}: ${esc(textoInforme(i))}</div>`).join('')}</div>`;
   const edus = (x.apoyos || []).filter((a) => a.tipo === 'educativo').map((a) => a.id);
   const ch = (x.apoyoChat || []).filter((m) => edus.indexOf(m.de) < 0 && edus.indexOf(m.para) < 0).slice(-6);
-  h += `<div class="chat-ap">${ch.map((m) => `<div class="ap-m ${['enrique', 'maria'].indexOf(m.de) < 0 ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') || '<p class="nota">Todavía no hay notas.</p>'}</div><div class="fila2"><input class="campo" id="ap-t" placeholder="Escribir a la familia de apoyo…"><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Enviado')">Enviar</button></div></div>`;
+  h += `<div class="chat-ap">${ch.map((m) => `<div class="ap-m ${['enrique', 'maria'].indexOf(m.de) < 0 ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') || '<p class="nota">Todavía no hay notas.</p>'}</div><div class="fila2"><input class="campo" id="ap-t" placeholder="Escribir a la familia y cuidadores…"><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Enviado')">Enviar</button></div></div>`;
   return h;
 }
 const COMIDA_T = { bien: 'comió bien', regular: 'comió regular', poco: 'comió poco' }, ANIMO_T = { feliz: 'muy contenta 😄', normal: 'tranquila 🙂', rara: 'un poco rara 😕', mal: 'le ha costado 😣' }, HIZO_T = { deberes: '📚 deberes', leer: '📖 leer', parque: '🛝 parque', juego: '🧸 jugar', siesta: '😴 siesta', banio: '🛁 baño', pantalla: '📺 pantalla', recoger: '🧺 recoger' };
@@ -775,7 +777,7 @@ function guardaApoyo(id) {
 }
 function formAvaCon() {
   const aps = ((S.d.avaExtra || {}).apoyos || []).filter((a) => a.activo && a.tipo !== 'educativo');
-  if (!aps.length) { toast('Primero activa a alguien de la familia de apoyo'); return; }
+  if (!aps.length) { toast('Primero activa a alguien en Familia y cuidadores'); return; }
   modal(`<h3>🧳 Ava está con…</h3><select class="campo" id="ac-q">${aps.map((a) => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('')}</select><div class="fila2"><div><label class="lab">Desde</label><input class="campo" type="date" id="ac-d" value="${S.d.fecha}"></div><div><label class="lab">Hasta</label><input class="campo" type="date" id="ac-h" value="${S.d.fecha}"></div></div><p class="nota">Cada noche le recordamos que os cuente qué tal con 3 toques, y os llega en el resumen.</p><button class="btn" onclick="cerrarModal();act('avaCon',{id:$('ac-q').value,desde:$('ac-d').value,hasta:$('ac-h').value},'Anotado')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 /* ----- ficha de Ava: salud, emergencias y documentos privados ----- */
@@ -1074,8 +1076,9 @@ function tabAva() {
   }
   if (S.avaSec === 'cole') return h + tarjetaColeAhora(x) + '<div class="cols"><div class="col">' + panelComunicados(x) + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + panelAccesoProfes(x) + panelHorarioCole(x) + panelMenu(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
   if (S.avaSec === 'aprende') {
+    h += `<div id="en-directo" class="en-directo">${txtDirecto(x.actividadAva && x.actividadAva.ahora)}</div>`; vigilarDirecto();
     h += `<div class="prueba-ava"><div><b>👀 Ver la pantalla de Ava</b><small>Pruébalo todo como ella: fichas, juegos, Lumi… En modo prueba no cuenta nada ni se guarda.</small></div><button class="btn" onclick="entrarComoAva()">Abrir</button></div>`;
-    h += '<div class="cols"><div class="col">' + panelEvaluacion(x) + panelJuegosAdulto(x.juegos) + panelActividadAva(x) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x);
+    h += '<div class="cols"><div class="col">' + panelAsignaturas(x) + panelEvaluacion(x) + panelJuegosAdulto(x.juegos) + panelActividadAva(x) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x);
   if (d.dibujos.length) {
     h += `<div class="sec-t">Sus dibujos${x.carpetaDibujos ? ` <a class="mini gris" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/${esc(x.carpetaDibujos)}">Ver todos</a>` : ''}</div><div class="dibujos">`;
     h += d.dibujos.map((y, i) => `<button class="dibujo-btn" onclick="verDibujo(${i})"><img src="${esc(y.url)}" alt="Dibujo de Ava del ${esc(y.fecha)}" loading="lazy"><small>${esc(fechaCorta(y.fecha))}</small></button>`).join('') + '</div>';
@@ -2112,7 +2115,7 @@ function fichasAdultos(x) {
   h += '<p class="nota">Se adaptan solas: si acierta casi todo dos veces seguidas en una ficha, sube de nivel; si le cuesta mucho dos veces, baja. Lo que falla vuelve a salir otros días hasta que lo acierta, y procuran no repetir preguntas. Podéis subir o bajar el nivel a mano.</p>';
   h += '<div class="fichas-adulto">' + FICHAS.map((f) => {
     const t = f[1], r = res[t], nv = niv[t] || 1, mx = max[t] || 1;
-    return `<div class="fa-card"><div class="fa-top"><b>${esc(f[2])}</b><span class="fa-nivel"><button class="mini gris" ${nv <= 1 ? 'disabled ' : ''}onclick="act('nivelFicha',{tipo:'${t}',nivel:${nv - 1}},'Nivel cambiado')">−</button> Nivel ${nv}/${mx} <button class="mini gris" ${nv >= mx ? 'disabled ' : ''}onclick="act('nivelFicha',{tipo:'${t}',nivel:${nv + 1}},'Nivel cambiado')">+</button></span></div>${r ? `<small class="nota">${r.veces} ${r.veces === 1 ? 'vez' : 'veces'} en 2 semanas · <b>${r.pct}%</b> a la primera</small>${r.fallos.length ? `<small class="fa-cuesta">Le cuesta: ${r.fallos.map((c) => esc(pregTexto(t, c))).join(' · ')}</small>` : ''}` : '<small class="nota">Todavía sin hacer</small>'}</div>`;
+    return `<div class="fa-card"><div class="fa-av" title="Nivel ${nv} de ${mx}"><i style="width:${Math.round(100 * nv / mx)}%;background:${f[0] === 'lengua' ? '#E85D9A' : '#4D8DF7'}"></i></div><div class="fa-top"><b>${esc(f[2])}</b><span class="fa-nivel"><button class="mini gris" ${nv <= 1 ? 'disabled ' : ''}onclick="act('nivelFicha',{tipo:'${t}',nivel:${nv - 1}},'Nivel cambiado')">−</button> Nivel ${nv}/${mx} <button class="mini gris" ${nv >= mx ? 'disabled ' : ''}onclick="act('nivelFicha',{tipo:'${t}',nivel:${nv + 1}},'Nivel cambiado')">+</button></span></div>${r ? `<small class="nota">${r.veces} ${r.veces === 1 ? 'vez' : 'veces'} en 2 semanas · <b>${r.pct}%</b> a la primera</small>${r.fallos.length ? `<small class="fa-cuesta">Le cuesta: ${r.fallos.map((c) => esc(pregTexto(t, c))).join(' · ')}</small>` : ''}` : '<small class="nota">Todavía sin hacer</small>'}</div>`;
   }).join('') + '</div>';
   const ult = x.fichasUltimas || [];
   if (ult.length) {
@@ -2784,8 +2787,9 @@ function asignaturasDeCole(x) {
 }
 function panelEducaAdulto(x) {
   const eds = (x.apoyos || []).filter((a) => a.tipo === 'educativo'), ses = x.sesionesApoyo || [];
-  let h = `<div class="sec-t">🎓 Apoyo educativo</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Profe particular, academia, pedagoga… Ve solo lo del cole de sus asignaturas. Nada de salud, documentos ni cosas de casa.</p>`;
-  h += `<div class="ap-lista">${eds.map((a) => `<button class="ap-p${a.activo && !a.caducado ? '' : ' off'}" data-id="${a.id}" onclick="formEduca(this.dataset.id)"><span class="ap-e">${emoEduca(a.relacion)}</span><b>${esc(a.nombre)}</b><small>${a.caducado ? 'acceso terminado' : !a.activo ? 'desactivado' : esc(a.asignaturas.join(', '))}</small></button>`).join('')}<button class="ap-p mas-p" onclick="formEduca('')"><span class="ap-e">＋</span><b>Añadir</b><small>apoyo</small></button></div>`;
+  if (!eds.length) return '';
+  let h = `<div class="sec-t">🎓 Quién tiene acceso como apoyo educativo</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Profe particular, academia, pedagoga… Ve solo lo del cole de sus asignaturas. Nada de salud, documentos ni cosas de casa. Se añade desde una actividad › «Dar acceso».</p>`;
+  h += `<div class="ap-lista">${eds.map((a) => `<button class="ap-p${a.activo && !a.caducado ? '' : ' off'}" data-id="${a.id}" onclick="formEduca(this.dataset.id)"><span class="ap-e">${emoEduca(a.relacion)}</span><b>${esc(a.nombre)}</b><small>${a.caducado ? 'acceso terminado' : !a.activo ? 'desactivado' : esc(a.asignaturas.join(', '))}</small></button>`).join('')}</div>`;
   eds.filter((a) => a.activo && !a.caducado).forEach((a) => {
     h += `<p class="nota" style="margin:6px 0 0">${emoEduca(a.relacion)} <b>${esc(a.nombre)}</b>${a.cuando ? ' · ' + esc(a.cuando) : ''}${a.hasta ? ' · hasta el ' + esc(fechaCorta(a.hasta)) : ''} · La tutora ${a.verProfe ? '<b>sí</b> ve que tiene apoyo' + (a.compartirProfe ? ' y lee las sesiones' : '') : '<b>no</b> lo ve'}</p>`;
   });
@@ -2921,7 +2925,7 @@ function panelActividades(x) {
   const l = x.actividades || [], av = x.avisosActividades || [];
   let h = `<div class="sec-t">🩰 Actividades de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Extraescolares y apoyos. Salen en el calendario, crean la tarea de llevarla o recogerla y la profe las ve en su ficha.</p>`;
   if (av.length) h += av.map((a) => `<div class="aviso oro" style="margin:0 0 6px" data-id="${a.id}" onclick="formActividad(this.dataset.id)"><b>⚠️ ${esc(a.txt)}</b>${esc(fechaCorta(a.fecha))} · toca para asignar a alguien</div>`).join('');
-  h += l.map((a) => `<div class="act-i${a.activa ? '' : ' off'}" data-id="${a.id}" onclick="formActividad(this.dataset.id)"><span class="act-e">${a.tipo === 'apoyo' ? '🎓' : '🩰'}</span><div><b>${esc(a.nombre)}</b><small>${DIAS_L.filter((d) => a.dias.indexOf(d[0]) >= 0).map((d) => d[1]).join(', ')} · ${esc(a.inicio)}–${esc(a.fin)} · ${a.lugar === 'cole' ? 'en el cole' : esc(a.donde || 'fuera')}</small><small>${a.lugar === 'fuera' ? 'Lleva: ' + esc(a.llevaNombre || '¿?') + ' · ' : ''}Recoge: ${esc(a.recogeNombre || '¿?')}${a.precio ? ' · ' + euros(a.precio) + '/mes' : ''}</small></div><b>›</b></div>`).join('') || '<p class="nota">Todavía no hay actividades.</p>';
+  h += l.map((a) => `<div class="act-i${a.activa ? '' : ' off'}" data-id="${a.id}" onclick="formActividad(this.dataset.id)"><span class="act-e">${a.tipo === 'apoyo' ? '🎓' : '🩰'}</span><div><b>${esc(a.nombre)}</b><small>${DIAS_L.filter((d) => a.dias.indexOf(d[0]) >= 0).map((d) => d[1]).join(', ')} · ${esc(a.inicio)}–${esc(a.fin)} · ${a.lugar === 'cole' ? 'en el cole' : esc(a.donde || 'fuera')}</small><small>${a.lugar === 'fuera' ? 'Lleva: ' + esc(a.llevaNombre || '¿?') + ' · ' : ''}Recoge: ${esc(a.recogeNombre || '¿?')}${a.precio ? ' · ' + euros(a.precio) + '/mes' : ''}</small>${a.minutos ? `<small>🚗 ${a.minutos} min desde ${a.origen === 'casa' ? 'casa' : 'el cole'}</small>` : ''}</div><b>›</b></div>`).join('') || '<p class="nota">Todavía no hay actividades.</p>';
   return h + `<button class="mini" onclick="formActividad('')">＋ Añadir actividad</button></div>`;
 }
 function formActividad(id) {
@@ -2934,17 +2938,18 @@ function formActividad(id) {
   <label class="lab">Días</label><div class="dias-sel" id="ac-d">${DIAS_L.map((d) => `<button class="${a.dias.indexOf(d[0]) >= 0 ? 'on' : ''}" data-v="${d[0]}" onclick="this.classList.toggle('on')">${d[1]}</button>`).join('')}</div>
   <div class="fila2"><label>Empieza<input class="campo" type="time" id="ac-i" value="${esc(a.inicio)}"></label><label>Acaba<input class="campo" type="time" id="ac-f" value="${esc(a.fin)}"></label></div>
   <label class="lab">Dónde</label><div class="segm" id="ac-l"><button data-v="cole" class="${a.lugar === 'cole' ? 'on' : ''}" onclick="segm(this)">🏫 En el cole</button><button data-v="fuera" class="${a.lugar !== 'cole' ? 'on' : ''}" onclick="segm(this)">📍 Fuera</button></div>
-  <input class="campo" id="ac-w" value="${esc(a.donde)}" placeholder="Sitio (si es fuera): Polideportivo, academia…">
+  <input class="campo" id="ac-w" value="${esc(a.donde)}" placeholder="Dirección o nombre del sitio (si es fuera): Polideportivo municipal…">
+  <div class="fila2"><label>Calcular el viaje desde<select class="campo" id="ac-or"><option value="cole" ${a.origen !== 'casa' ? 'selected' : ''}>El cole</option><option value="casa" ${a.origen === 'casa' ? 'selected' : ''}>Casa</option></select></label><div>${a.direccion ? `<p class="nota" style="margin:22px 0 0">📍 ${esc(a.direccion)}${a.minutos ? ` · 🚗 ${a.minutos} min` : ''} · <a href="${esc(a.mapa)}" target="_blank" rel="noopener">Ver en Maps</a></p>` : '<p class="nota" style="margin:22px 0 0">Al guardar la buscamos en Google Maps y calculamos cuánto se tarda.</p>'}</div></div>
   <div class="fila2"><label>Quién la lleva<select class="campo" id="ac-ll">${opcionesQuien(a.lleva, true)}</select></label><label>Quién la recoge<select class="campo" id="ac-rr">${opcionesQuien(a.recoge, true)}</select></label></div>
   <p class="nota" style="margin-top:0">Si es en el cole justo al salir de clase, el cole la lleva. Si tiene dos seguidas en el cole, solo hace falta recogerla de la última.</p>
-  ${eds.length ? `<label class="lab">Persona con acceso de apoyo educativo (opcional)</label><select class="campo" id="ac-ap"><option value="">—</option>${eds.map((p) => `<option value="${p.id}" ${a.apoyoId === p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select>` : '<input type="hidden" id="ac-ap" value="">'}
+  <label class="lab">¿Quien da la clase entra en la app? (opcional)</label><div class="fila2"><select class="campo" id="ac-ap"><option value="">No, solo es el horario</option>${eds.map((p) => `<option value="${p.id}" ${a.apoyoId === p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select><button class="mini" onclick="cerrarModal();formEduca('')">＋ Dar acceso</button></div><p class="nota" style="margin-top:0">La actividad es el horario (días, horas, quién la lleva). Dar acceso es para que el profe o la academia vea por dónde va Ava en el cole y os cuente cada sesión.</p>
   <div class="fila2"><label>Precio al mes (opcional)<input class="campo" id="ac-pr" inputmode="decimal" value="${a.precio || ''}"></label><label>Hasta (opcional)<input class="campo" type="date" id="ac-h" value="${esc(a.hasta)}"></label></div>
   <input class="campo" id="ac-no" value="${esc(a.nota)}" placeholder="Nota (qué llevar, teléfono del monitor…)">
   <label class="chk"><input type="checkbox" id="ac-on" ${a.activa ? 'checked' : ''}> Activa</label>
   <button class="btn" data-id="${esc(id || '')}" onclick="guardaActividad(this.dataset.id)">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${id ? `<button class="btn mal-b" data-id="${esc(id)}" onclick="preguntar('Borrar actividad','Se quita del calendario y de las tareas que aún no se han hecho.','Borrar',()=>act('borrarActividad',{id:'${esc(id)}'},'Actividad borrada'))">🗑 Borrar actividad</button>` : ''}`);
 }
 function guardaActividad(id) {
-  const p = { id, nombre: $('ac-n').value.trim(), tipo: valSegm('ac-tp'), dias: [...document.querySelectorAll('#ac-d button.on')].map((b) => b.dataset.v).join(''), inicio: $('ac-i').value, fin: $('ac-f').value, lugar: valSegm('ac-l'), donde: $('ac-w').value.trim(), lleva: $('ac-ll').value, recoge: $('ac-rr').value, apoyoId: $('ac-ap').value, precio: $('ac-pr').value, hasta: $('ac-h').value, nota: $('ac-no').value.trim(), activa: $('ac-on').checked };
+  const p = { id, nombre: $('ac-n').value.trim(), tipo: valSegm('ac-tp'), dias: [...document.querySelectorAll('#ac-d button.on')].map((b) => b.dataset.v).join(''), inicio: $('ac-i').value, fin: $('ac-f').value, lugar: valSegm('ac-l'), donde: $('ac-w').value.trim(), origen: $('ac-or').value, lleva: $('ac-ll').value, recoge: $('ac-rr').value, apoyoId: $('ac-ap').value, precio: $('ac-pr').value, hasta: $('ac-h').value, nota: $('ac-no').value.trim(), activa: $('ac-on').checked };
   if (!p.nombre) { toast('Pon qué actividad es'); return; }
   if (!p.dias) { toast('Elige qué días'); return; }
   cerrarModal(); act('actividad', p, '✓ Actividad guardada');
@@ -2958,4 +2963,84 @@ function pintarQR(idEl, texto) {
   const dib = () => { try { const q = qrcode(0, 'M'); q.addData(texto); q.make(); const el = $(idEl); if (el) el.innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (e) { const el = $(idEl); if (el) el.remove(); } };
   if (window.qrcode) { dib(); return; }
   const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; sc.onload = dib; sc.onerror = () => { const el = $(idEl); if (el) el.remove(); }; document.head.appendChild(sc);
+}
+
+
+/* ===================== 3.24 · ROPA, QUIÉN SE QUEDA CON AVA, AGENDA POR HORAS, HORARIOS AL DÍA, AVANCE POR ASIGNATURAS ===================== */
+function tarjetaRopaHoy() {
+  const r = S.d.ropaHoy; if (!r || !r.porPersona.length) return '';
+  const h = (m) => Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) : '');
+  return `<div class="ropa-hoy">🧺 <span><b>Ropa de hoy:</b> ${r.porPersona.map((p) => `${esc(p.nombre)} ${[p.lavadoras ? p.lavadoras + (p.lavadoras === 1 ? ' lavadora' : ' lavadoras') : '', p.secadoras ? p.secadoras + (p.secadoras === 1 ? ' secadora' : ' secadoras') : '', p.doblar ? 'doblar ' + p.doblar : ''].filter(Boolean).join(', ')}`).join(' · ')}<small>Lavadora ${h(r.lavadoMin)} · secadora ${h(r.secadoMin)}. Si hoy no cabe, la ropa atrasada pasa a mañana.</small></span></div>`;
+}
+function tarjetaQuienAva() {
+  const x = S.d.avaExtra || {}, l = (x.cuidaAva || []).slice(0, 3); if (!l.length) return '';
+  return `<div class="aviso rojo quien-ava"><b>🧸 ¿Quién se queda con Ava?</b>Ni papá ni mamá estáis:${l.map((c) => `<div class="qa-f"><span>${esc(c.fecha === S.d.fecha ? 'Hoy' : c.txt)} · ${esc(c.desde)}–${esc(c.hasta)}</span><button class="mini" data-f="${c.fecha}" data-d="${c.desde}" data-h="${c.hasta}" onclick="formCuidado(this.dataset.f,this.dataset.d,this.dataset.h)">Elegir quién</button></div>`).join('')}</div>`;
+}
+function formCuidado(f, de, ha, id) {
+  const x = S.d.avaExtra || {}, c = id ? (x.cuidados || []).find((q) => q.id === id) : null;
+  const aps = (x.apoyos || []).filter((a) => a.activo && a.tipo !== 'educativo');
+  const sel = c ? c.quien : '';
+  modal(`<h3>🧸 ¿Quién se queda con Ava?</h3><div class="fila3"><label>Día<input class="campo" type="date" id="cu-f" value="${esc(c ? c.fecha : f)}"></label><label>Desde<input class="campo" type="time" id="cu-d" value="${esc(c ? c.desde : de)}"></label><label>Hasta<input class="campo" type="time" id="cu-h" value="${esc(c ? c.hasta : ha)}"></label></div>
+  <label class="lab">Quién</label><select class="campo" id="cu-q" onchange="$('cu-otro').style.display=this.value==='otro'?'block':'none'">${aps.map((a) => `<option value="${a.id}" ${sel === a.id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}<option value="enrique" ${sel === 'enrique' ? 'selected' : ''}>Papá (cambio de planes)</option><option value="maria" ${sel === 'maria' ? 'selected' : ''}>Mamá (cambio de planes)</option><option value="otro" ${sel.indexOf('txt:') === 0 ? 'selected' : ''}>Otra persona…</option></select>
+  <input class="campo" id="cu-otro" placeholder="Nombre (Abuelo Lolo, la vecina…)" value="${esc(sel.indexOf('txt:') === 0 ? sel.slice(4) : '')}" style="display:${sel.indexOf('txt:') === 0 || !aps.length ? 'block' : 'none'}">
+  <label class="lab">Dónde está Ava</label><div class="chips">${['En casa', 'En casa de los abuelos', 'En el parque', 'En casa de un amigo'].map((t) => `<button class="chip" onclick="$('cu-w').value=this.textContent">${t}</button>`).join('')}</div><input class="campo" id="cu-w" value="${esc(c ? c.donde : 'En casa')}">
+  <input class="campo" id="cu-n" placeholder="Nota (opcional): cena a las 20:30, cuento y a dormir…" value="${esc(c ? c.nota : '')}">
+  <p class="nota">Le avisamos a esa persona (si tiene la app) y al otro, para que sepáis siempre con quién y dónde está.</p>
+  <button class="btn" onclick="guardaCuidado('${esc(id || '')}')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${id ? `<button class="btn mal-b" onclick="cerrarModal();act('borrarCuidado',{id:'${esc(id)}'},'Quitado')">Quitar</button>` : ''}`);
+  if (!aps.length) $('cu-q').value = 'otro';
+}
+function guardaCuidado(id) {
+  let q = $('cu-q').value; if (q === 'otro') { const n = $('cu-otro').value.trim(); if (!n) { toast('Pon el nombre'); return; } q = 'txt:' + n; }
+  const p = { id, fecha: $('cu-f').value, desde: $('cu-d').value, hasta: $('cu-h').value, quien: q, donde: $('cu-w').value.trim() || 'En casa', nota: $('cu-n').value.trim() };
+  cerrarModal(); act('cuidado', p, '🧸 Apuntado. Os avisamos a todos');
+}
+function aMinC(h) { const m = /^(\d{1,2}):(\d{2})/.exec(String(h || '')); return m ? +m[1] * 60 + +m[2] : -1; }
+function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+function tramosC(t) { const out = [], re = /(\d{1,2})(?::(\d{2}))?\s*(?:-|a|–)\s*(\d{1,2})(?::(\d{2}))?/g; let m; while ((m = re.exec(String(t || ''))) !== null) out.push([+m[1] * 60 + +(m[2] || 0), +m[3] * 60 + +(m[4] || 0)]); return out; }
+/* El horario de cada uno entra en la agenda como una cosa más, todo ordenado por horas */
+function agendaOrdenada(evs, hs) {
+  const l = evs.slice();
+  hs.forEach((y) => {
+    if (y.estado === 'trabaja') tramosC(y.horas).forEach((t) => l.push({ id: 'h', fecha: y.fecha, inicio: hhmm(t[0]), fin: hhmm(t[1]), titulo: 'Trabaja' + (y.lugar === 'casa' ? ' en casa 🏠' : ''), tipo: 'trabajo', quien: y.quien, origen: 'horario' }));
+    if (y.ocio) { const tx = String(y.ocio).replace(/sin descanso|descanso/gi, '').replace(/\d{1,2}(:\d{2})?\s*(-|a|–)\s*\d{1,2}(:\d{2})?/g, '').trim() || 'Ocio'; tramosC(y.ocio).forEach((t) => l.push({ id: 'h', fecha: y.fecha, inicio: hhmm(t[0]), fin: hhmm(t[1]), titulo: tx.charAt(0).toUpperCase() + tx.slice(1), tipo: 'salida', quien: y.quien, origen: 'horario' })); }
+  });
+  return l.sort((a, b) => (a.inicio ? aMinC(a.inicio) : -1) - (b.inicio ? aMinC(b.inicio) : -1));
+}
+function panelHorariosAlDia(d) {
+  const l = d.horariosAlDia || []; if (!l.length) return '';
+  return `<div class="hor-al-dia">${l.map((u) => `<button class="had ${u.faltan.length ? 'falta' : 'ok'}" data-id="${u.id}" onclick="verHorarioDe(this.dataset.id)"><b>${esc(u.nombre)}</b><small>${u.empresa ? 'Sale de su calendario de trabajo' : u.faltan.length ? '⚠️ Le faltan ' + u.faltan.length + (u.faltan.length === 1 ? ' día' : ' días') : '✓ Al día esta semana'}</small><span>Ver horario ›</span></button>`).join('')}</div>`;
+}
+function verHorarioDe(id) {
+  const u = (S.d.horariosAlDia || []).find((x) => x.id === id); if (!u) return;
+  modal(`<h3>🗓️ Horario de ${esc(u.nombre)}</h3><ul class="lista">${u.dias.map((x) => `<li><span><b>${esc(x.txt)}</b><br><small class="nota">${x.estado === 'libra' ? 'Libra' : x.estado === 'trabaja' ? 'Trabaja ' + esc(x.horas || '') + (x.lugar === 'casa' ? ' (en casa)' : '') : u.empresa ? 'Según su calendario de trabajo' : 'Sin poner'}${x.ocio ? ' · ' + esc(x.ocio) : ''}</small></span></li>`).join('')}</ul>${u.id === S.d.yo.id ? '' : '<p class="nota">Si algo no cuadra, díselo por el chat de Nosotros. Cuando lo cambie, te llega un aviso.</p>'}<button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
+}
+/* ----- Avance por asignaturas (lo nuestro) junto a las notas del cole ----- */
+const ESCALA = [[90, 'Sobresaliente', '#1F8A4C'], [75, 'Notable', '#3FA556'], [65, 'Bien', '#7AB648'], [50, 'Suficiente', '#E0A000'], [0, 'Necesita mejorar', '#D9534F']];
+function panelAsignaturas(x) {
+  const niv = x.fichasNivel || {}, max = x.fichasMax || {}, ev = (x.evaluacion || {}).tipos || [], notas = x.notasCole || {}, evs = Object.keys(notas), ult = evs[evs.length - 1];
+  const bloque = (k, nom, ico, col) => {
+    const fs = FICHAS.filter((f) => f[0] === k), av = Math.round(100 * fs.reduce((s, f) => s + (niv[f[1]] || 1) / (max[f[1]] || 1), 0) / fs.length);
+    const e = ev.filter((t) => FICHAS.find((f) => f[1] === t.tipo && f[0] === k) && t.veces >= 1), pct = e.length ? Math.round(e.reduce((s, t) => s + t.pct, 0) / e.length) : null;
+    const esc2 = pct === null ? null : ESCALA.find((q) => pct >= q[0]), nc = ult && notas[ult] ? notas[ult][nom] : '';
+    return `<div class="asig-c"><div class="asig-top"><span class="asig-i" style="background:${col}">${ico}</span><b>${nom}</b>${esc2 ? `<span class="asig-n" style="background:${esc2[2]}">${esc2[1]}</span>` : '<span class="asig-n gris">Sin fichas aún</span>'}</div>
+      <div class="asig-bar"><i style="width:${av}%;background:${col}"></i></div><small>Avance en el temario de 1º: <b>${av}%</b>${pct !== null ? ` · aciertos a la primera: <b>${pct}%</b>` : ''}</small>
+      <small>🏫 Nota del cole${ult ? ' (' + esc(ult) + ')' : ''}: <b>${esc(nc || '—')}</b> <button class="mini gris" onclick="formNotaCole('${nom}')">${nc ? 'Cambiar' : 'Apuntar'}</button></small></div>`;
+  };
+  return `<div class="sec-t">🎒 Cómo va por asignaturas</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Nuestra evaluación sale de sus fichas en casa (nivel y aciertos). Al lado, la nota que os dé el cole, para compararlas.</p>${bloque('lengua', 'Lengua', '📖', '#E85D9A')}${bloque('mates', 'Matemáticas', '🔢', '#4D8DF7')}${(() => { const otras = []; evs.forEach((k) => Object.keys(notas[k]).forEach((a) => { if (['Lengua', 'Matemáticas'].indexOf(a) < 0 && otras.indexOf(a) < 0) otras.push(a); })); return otras.length ? `<div class="lab">Otras notas del cole (${esc(ult)})</div><p class="nota" style="margin:0">${otras.map((a) => esc(a) + ': <b>' + esc((notas[ult] || {})[a] || '—') + '</b>').join(' · ')}</p>` : ''; })()}<button class="mini gris" style="margin-top:8px" onclick="formNotaCole('')">＋ Apuntar notas del cole</button></div>`;
+}
+function formNotaCole(asig) {
+  const asigs = asignaturasDeCole(S.d.avaExtra || {}), evs = ['1ª evaluación', '2ª evaluación', '3ª evaluación', 'Final'];
+  modal(`<h3>🏫 Nota del cole</h3><label class="lab">Evaluación</label><select class="campo" id="nc-e">${evs.map((e) => `<option>${e}</option>`).join('')}</select><label class="lab">Asignatura</label><select class="campo" id="nc-a">${asigs.map((a) => `<option ${a === asig ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select><label class="lab">Nota</label><div class="chips">${['Sobresaliente', 'Notable', 'Bien', 'Suficiente', 'Insuficiente'].map((t) => `<button class="chip" onclick="$('nc-n').value=this.textContent">${t}</button>`).join('')}</div><input class="campo" id="nc-n" placeholder="O escríbela (vacío = borrar)"><button class="btn" onclick="const p={evaluacion:$('nc-e').value,asig:$('nc-a').value,nota:$('nc-n').value.trim()};cerrarModal();act('notaCole',p,'Nota apuntada')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+/* ----- En directo: qué está haciendo Ava en la tablet (se actualiza solo mientras miras) ----- */
+function txtDirecto(a) {
+  if (!a || a.haceSeg > 180) return `<span class="punto-d off"></span><div><b>Ava no está usando la app ahora</b><small>Cuando la use, aquí verás en directo qué está haciendo.</small></div>`;
+  return `<span class="punto-d"></span><div><b>En directo: ${esc(a.pantalla)}</b><small>${esc(a.detalle || '')} · ${esc(a.hora)}</small></div>`;
+}
+function vigilarDirecto() {
+  clearInterval(S.tDirecto);
+  S.tDirecto = setInterval(() => {
+    if (S.tab !== 'ava' || S.avaSec !== 'aprende' || S.comoAva || document.hidden || !$('en-directo')) { clearInterval(S.tDirecto); return; }
+    call('avaAhora', {}, (r) => { const z = $('en-directo'); if (z && r) z.innerHTML = txtDirecto(r.ahora); }, true);
+  }, 10000);
 }

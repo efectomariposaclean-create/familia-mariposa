@@ -34,9 +34,30 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-function guardarSesion() { try { localStorage.setItem('fm_user', S.user); localStorage.setItem('fm_pin', S.pin); } catch (e) {} }
-function leerSesion() { try { S.user = localStorage.getItem('fm_user'); S.pin = localStorage.getItem('fm_pin') || ''; } catch (e) {} }
-function salir() { try { localStorage.removeItem('fm_user'); localStorage.removeItem('fm_pin'); } catch (e) {} S.user = null; S.pin = ''; S.d = null; cerrarModal(); pantallaQuien(); }
+/* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
+function nombreDispositivo() {
+  const u = navigator.userAgent;
+  const so = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Móvil Android' : 'Tablet Android') : /Windows/.test(u) ? 'Ordenador Windows' : /Mac/.test(u) ? 'Mac' : 'Dispositivo';
+  const nav = /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Safari/.test(u) ? 'Safari' : '';
+  return so + (nav ? ' · ' + nav : '');
+}
+function guardarSesion() { try { localStorage.setItem('fm_user', S.user); if (S.token) { localStorage.setItem('fm_token', S.token); localStorage.removeItem('fm_pin'); } else localStorage.setItem('fm_pin', S.pin || ''); } catch (e) {} }
+function leerSesion() { try { S.user = localStorage.getItem('fm_user'); S.token = localStorage.getItem('fm_token') || ''; S.pin = S.token ? '' : localStorage.getItem('fm_pin') || ''; } catch (e) {} }
+function borrarSesionLocal() { try { ['fm_user', 'fm_pin', 'fm_token'].forEach((k) => localStorage.removeItem(k)); } catch (e) {} S.user = null; S.pin = ''; S.token = ''; S.d = null; }
+function salir() {
+  if (S.token && S.user) fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'logout', user: S.user, token: S.token }) }).catch(() => {});
+  borrarSesionLocal(); cerrarModal(); pantallaQuien();
+}
+function cuerpo(action, p) { const b = { action, user: S.user, p: p || {}, disp: nombreDispositivo() }; if (S.token) b.token = S.token; else if (S.pin) b.pin = S.pin; if (S.pinAdulto) b.pinAdulto = S.pinAdulto; return JSON.stringify(b); }
+/* Si el servidor dice que la sesión no vale: volver a pedir el PIN (o vincular la tablet de Ava) */
+function errorAcceso(r, action) {
+  if (r.vincular) { S.msgPin = r.error; S.buf = ''; S.pinAdulto = ''; pantallaVincular(); return true; }
+  if (!r.badPin) return false;
+  const u = (S.users || []).find((x) => x.id === S.user);
+  S.token = ''; S.pin = ''; try { localStorage.removeItem('fm_token'); localStorage.removeItem('fm_pin'); } catch (e) {}
+  if (u && u.rol !== 'nina') { S.elegido = u.id; S.buf = ''; S.msgPin = r.error; S.d = null; cerrarModal(); pantallaPin(); return true; }
+  toast(r.error); borrarSesionLocal(); pantallaQuien(); return true;
+}
 
 /* Mientras escribes en una casilla, la app no se refresca sola (antes se borraba lo que escribías) */
 let ULT_TECLA = 0;
@@ -63,18 +84,19 @@ function call(action, p, cb, silencioso) {
   }
   if (!API || API === 'PENDIENTE') { $('app').innerHTML = '<div class="logo">' + logoSvg(120) + tituloLogo() + '<p class="nota">Falta conectar el servidor.</p></div>'; return; }
   if (!silencioso) barra(true);
-  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, user: S.user, pin: S.pin, p: p || {} }) })
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo(action, p) })
     .then((r) => r.json())
     .then((r) => {
       barra(false); delete S.envios[firma];
       if (r && r.error) {
         if ($('guardando')) $('guardando').className = '';
+        if (errorAcceso(r, action)) return;
         const lento = /servicio|service|timed out|tiempo|spreadsheet|hojas de c|internal|interno|bloqueo|lock/i.test(r.error);
         toast(lento ? 'Google ha tardado un poco. Comprobando que se ha guardado…' : r.error);
-        if (r.badPin) { salir(); return; }
         if (action !== 'estado' && action !== 'usuarios' && action !== 'cal') refrescar(true);
         return;
       }
+      if (r && r.token) { S.token = r.token; S.pin = ''; S.pinAdulto = ''; guardarSesion(); }
       if (!silencioso && SIN_PILDORA.indexOf(action) < 0) pildora('✓ Guardado', true);
       if (cb) cb(r);
     })
@@ -152,7 +174,7 @@ function hablar(t, tono) {
   if (!(S.d && S.d.vozNatural) || !API || API === 'PENDIENTE') { hablarDispositivo(t); return; }
   const id = VOZ_ID;
   document.body.classList.add('lumi-habla');
-  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'voz', user: S.user, pin: S.pin, p: { texto: t, tono: tono || '', voz: S.vozPrueba || '' } }) })
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'voz', user: S.user, token: S.token, pin: S.token ? undefined : S.pin, p: { texto: t, tono: tono || '', voz: S.vozPrueba || '' } }) })
     .then((r) => r.json())
     .then((r) => {
       if (id !== VOZ_ID) return;
@@ -218,25 +240,59 @@ function pantallaQuien() {
 }
 function elegir(id) {
   const u = S.users.find((x) => x.id === id); if (!u) return;
-  if (u.rol === 'nina') { S.user = id; S.pin = ''; guardarSesion(); refrescar(); return; }
+  if (u.rol === 'nina') { S.user = id; S.pin = ''; guardarSesion(); if (S.token) refrescar(); else { S.buf = ''; S.msgPin = ''; pantallaVincular(); } return; }
+  S.msgPin = '';
   S.buf = ''; S.elegido = id; pantallaPin();
 }
 function pantallaPin() {
-  const u = S.users.find((x) => x.id === S.elegido);
-  let h = `<div class="logo">${avatar(u, 88)}<h2>Hola, ${esc(u.nombre)}</h2><div class="nota">Tu PIN de 4 cifras</div></div><div class="pin"><div class="puntos">`;
-  for (let i = 0; i < 4; i++) h += `<i class="${i < S.buf.length ? 'on' : ''}"></i>`;
+  const u = S.users.find((x) => x.id === S.elegido), largo = u.pinLen || 4;
+  let h = `<div class="logo">${avatar(u, 88)}<h2>Hola, ${esc(u.nombre)}</h2><div class="nota">Tu PIN de ${largo} cifras</div>${S.msgPin ? `<div class="pin-msg">${esc(S.msgPin)}</div>` : ''}</div><div class="pin"><div class="puntos">`;
+  for (let i = 0; i < largo; i++) h += `<i class="${i < S.buf.length ? 'on' : ''}"></i>`;
   h += '</div><div class="teclado">';
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'x', '0', 'b'].forEach((k) => {
-    if (k === 'x') h += '<button onclick="pantallaQuien()" style="font-size:15px">Volver</button>';
+    if (k === 'x') h += '<button onclick="S.msgPin=\'\';pantallaQuien()" style="font-size:15px">Volver</button>';
     else if (k === 'b') h += '<button onclick="teclaPin(-1)" style="font-size:15px">Borrar</button>';
     else h += `<button onclick="teclaPin(${k})">${k}</button>`;
   });
-  $('app').innerHTML = h + '</div></div>';
+  h += `</div><button class="olvido" onclick="olvidePin()">¿Has olvidado tu PIN?</button>`;
+  $('app').innerHTML = h + '</div>';
 }
 function teclaPin(k) {
-  if (k === -1) S.buf = S.buf.slice(0, -1); else if (S.buf.length < 4) S.buf += String(k);
+  const u = S.users.find((x) => x.id === S.elegido), largo = u.pinLen || 4;
+  if (k === -1) S.buf = S.buf.slice(0, -1); else if (S.buf.length < largo) S.buf += String(k);
   pantallaPin();
-  if (S.buf.length === 4) { S.user = S.elegido; S.pin = S.buf; call('estado', {}, (r) => { guardarSesion(); S.d = r; render(); }); }
+  if (S.buf.length === largo) { S.user = S.elegido; S.pin = S.buf; S.token = ''; S.msgPin = ''; call('login', {}, (r) => { if (!r.token) guardarSesion(); S.d = r; render(); }); }
+}
+/* Tablet de Ava: papá o mamá la dejan preparada una vez con su PIN */
+function pantallaVincular() {
+  let h = `<div class="logo">${lumiImg(110, 'hola')}<h2>Tablet de Ava</h2><div class="nota">Papá o mamá: poned vuestro PIN para dejar esta tablet preparada para Ava. Solo hace falta una vez.</div>${S.msgPin ? `<div class="pin-msg">${esc(S.msgPin)}</div>` : ''}</div><div class="pin"><div class="puntos">`;
+  for (let i = 0; i < 6; i++) h += `<i class="${i < S.buf.length ? 'on' : ''}"></i>`;
+  h += '</div><div class="teclado">';
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'x', '0', 'b'].forEach((k) => {
+    if (k === 'x') h += '<button onclick="borrarSesionLocal();pantallaQuien()" style="font-size:15px">Volver</button>';
+    else if (k === 'b') h += '<button onclick="S.buf=S.buf.slice(0,-1);pantallaVincular()" style="font-size:15px">Borrar</button>';
+    else h += `<button onclick="if(S.buf.length<6){S.buf+='${k}';pantallaVincular()}">${k}</button>`;
+  });
+  h += `</div><button class="btn" style="max-width:320px;margin:10px auto;display:block" onclick="vincularAva()">Preparar la tablet</button>`;
+  $('app').innerHTML = h + '</div>';
+}
+function vincularAva() { if (S.buf.length < 4) { toast('Pon vuestro PIN'); return; } S.user = 'ava'; S.token = ''; S.pinAdulto = S.buf; S.buf = ''; call('login', {}, (r) => { S.pinAdulto = ''; S.d = r; render(); toast('¡Tablet lista para Ava!'); }); }
+/* ¿Has olvidado tu PIN? Código por correo (papá y mamá); los demás, se lo piden a papá o mamá */
+function olvidePin() {
+  const u = S.users.find((x) => x.id === S.elegido);
+  if (u.rol !== 'adulto') { modal(`<h3>¿Has olvidado tu PIN?</h3><p class="nota">Pídele a Enrique o a María que te pongan uno nuevo desde su app (Ava › Familia).</p><button class="btn" onclick="cerrarModal()">Vale</button>`); return; }
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'recuperar', user: u.id }) }).then((r) => r.json()).then((r) => {
+    if (r.error) { modal(`<h3>¿Has olvidado tu PIN?</h3><p class="nota">${esc(r.error)}</p><button class="btn" onclick="cerrarModal()">Vale</button>`); return; }
+    modal(`<h3>Revisa tu correo</h3><p class="nota">Te hemos mandado un código a <b>${esc(r.correo)}</b>. Vale 15 minutos.</p><label class="lab">Código del correo</label><input class="campo" id="rc-c" inputmode="numeric" maxlength="6"><label class="lab">Tu PIN nuevo (6 números)</label><input class="campo" id="rc-n" inputmode="numeric" maxlength="6" type="password"><button class="btn" onclick="confirmaRecuperar('${u.id}')">Poner PIN nuevo</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  }).catch(() => toast('Sin conexión'));
+}
+function confirmaRecuperar(id) {
+  const c = $('rc-c').value.trim(), n = $('rc-n').value.trim();
+  if (!/^\d{6}$/.test(n)) { toast('El PIN nuevo tiene que tener 6 números'); return; }
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'recuperarConfirma', user: id, p: { codigo: c, nuevo: n } }) }).then((r) => r.json()).then((r) => {
+    if (r.error) { toast(r.error); return; }
+    cerrarModal(); toast('PIN nuevo guardado. Entra con él.'); call('usuarios', {}, (x) => { S.users = x.usuarios; S.buf = ''; S.msgPin = ''; pantallaPin(); });
+  });
 }
 function render() {
   if (!S.d) return;
@@ -676,7 +732,7 @@ function formApoyo(id) {
   const x = S.d.avaExtra || {}, a = id ? (x.apoyos || []).find((p) => p.id === id) : { nombre: '', relacion: '', permisos: ['misiones', 'juegos'], activo: true }, P = x.permisosApoyo || {};
   modal(`<h3>${id ? emoRel(a.relacion) + ' ' + esc(a.nombre) : 'Nueva persona de apoyo'}</h3><label class="lab">Nombre (así la llama Ava)</label><input class="campo" id="fa-n" value="${esc(a.nombre)}" placeholder="Abuela Pilar">
   <label class="lab">Quién es</label><select class="campo" id="fa-r">${[['abuela', 'Abuela'], ['abuelo', 'Abuelo'], ['cuidadora', 'Cuidadora'], ['tia', 'Tía'], ['tio', 'Tío'], ['familia', 'Otra familia']].map((o) => `<option value="${o[0]}" ${a.relacion === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
-  <label class="lab">PIN para entrar</label><input class="campo" id="fa-p" inputmode="numeric" maxlength="6" placeholder="${a.tienePin ? 'Déjalo vacío para no cambiarlo' : '4 números'}">
+  <label class="lab">PIN para entrar</label><input class="campo" id="fa-p" inputmode="numeric" maxlength="6" placeholder="${a.tienePin ? 'Déjalo vacío para no cambiarlo' : '6 números'}">
   <label class="lab">Teléfono (opcional)</label><input class="campo" id="fa-t" inputmode="tel" value="${esc(a.telefono || '')}">
   <label class="lab">Qué puede hacer</label>${Object.keys(P).map((k) => `<label class="chk"><input type="checkbox" class="fa-perm" value="${k}" ${a.permisos.indexOf(k) >= 0 ? 'checked' : ''}> ${esc(P[k])}</label>`).join('')}
   <p class="nota">Siempre puede: ver qué toca con Ava, ideas, dejar mensajes a Ava (los dice Lumi), contaros qué tal el día y escribiros notas. Quitar estrellas, dinero y vuestras cosas: solo vosotros.</p>
@@ -1604,7 +1660,7 @@ function perfil() {
   h += '<label class="btn">Cambiar mi foto<input type="file" accept="image/*" style="display:none" onchange="subirFoto(this)"></label>';
   h += '<div class="sec-t">Mi color</div><div class="colores">';
   COLORES.forEach((c) => { h += `<button class="${c === yo.color ? 'on' : ''}" style="background:${c}" data-c="${c}" onclick="cerrarModal();act('color',{color:this.dataset.c},'Color cambiado')" aria-label="Color ${c}"></button>`; });
-  h += '</div><div class="sec-t">Cambiar mi PIN</div><div class="fila2"><input class="campo" id="pa" type="password" inputmode="numeric" maxlength="4" placeholder="PIN actual"><input class="campo" id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN nuevo"></div><button class="btn" onclick="cambiaPin()">Guardar PIN</button>';
+  h += '</div>' + seccionSeguridad();
   h += `<button class="btn sec" onclick="modal(tabReglas()+'<button class=&quot;btn&quot; onclick=&quot;cerrarModal()&quot;>Cerrar</button>')">Cómo se juega</button>`;
   h += `<div class="sec-t">Mis avisos</div><p class="nota">Todo llega a la campanita 🔔. Por correo, elige qué quieres recibir y pon tu correo propio si no queréis compartir uno.</p><input class="campo" id="mi-email" type="email" placeholder="tu@correo.com" value="${esc(S.d.miEmail || '')}"><div class="segm" id="mi-modo">${[['urgente', 'Por correo solo lo urgente'], ['todo', 'Todo por correo']].map((x) => `<button data-v="${x[0]}" class="${(S.d.modoAvisos || 'urgente') === x[0] ? 'on' : ''}" onclick="segm(this)">${x[1]}</button>`).join('')}</div><button class="btn sec" onclick="guardarAvisos()">Guardar avisos</button>`;
   h += `<div class="sec-t">Sistema</div><button class="btn sec" onclick="ajustesSistema()">⚙️ Ajustes del sistema (Lumi, voz, horas de Ava)</button><button class="btn sec" onclick="cerrarModal();S.tab='ava';S.avaSec='familia';render()">👵 Familia de apoyo</button>`;
@@ -1634,10 +1690,22 @@ function reiniciarYa() {
   if (p.confirmar.toUpperCase() !== 'EMPEZAR') { toast('Escribe EMPEZAR para confirmar'); return; }
   cerrarModal(); act('reiniciar', p, '¡Todo a cero! Empezamos de verdad', () => { sonido('premio'); confeti(80); });
 }
+/* Perfil › Seguridad: PIN, dispositivos conectados y registro de accesos */
+function seccionSeguridad() {
+  const sg = S.d.seguridad;
+  let h = `<div class="sec-t">🔐 Seguridad</div>`;
+  if (sg && sg.pinCorto) h += '<div class="aviso oro"><b>Pon un PIN de 6 cifras</b>Es mucho más difícil de adivinar.</div>';
+  h += `<div class="fila2"><input class="campo" id="pa" type="password" inputmode="numeric" maxlength="6" placeholder="PIN actual"><input class="campo" id="pn" type="password" inputmode="numeric" maxlength="6" placeholder="PIN nuevo (6 números)"></div><button class="btn" onclick="cambiaPin()">Cambiar mi PIN</button>`;
+  if (!sg) return h;
+  h += `<details class="det"><summary>📱 Mis dispositivos conectados (${sg.misSesiones.length})</summary><ul class="lista">${sg.misSesiones.map((x) => `<li><span>${esc(x.disp)}${x.actual ? ' <b>· este</b>' : ''}<br><small class="nota">Desde ${esc(x.creado)} · último uso ${esc(x.ultimo)}</small></span>${x.actual ? '' : `<button class="mini gris" data-id="${x.id}" onclick="act('cerrarSesion',{id:this.dataset.id},'Sesión cerrada')">Cerrar</button>`}</li>`).join('')}</ul><button class="btn sec" onclick="preguntar('Cerrar en todos','Se cierra tu sesión en todos los demás dispositivos. Tendrán que volver a poner el PIN.','Cerrar',()=>act('cerrarSesiones',{},'Cerradas'))">Cerrar mi sesión en todos los demás</button></details>`;
+  h += `<details class="det"><summary>👥 Sesiones de los demás</summary><ul class="lista">${sg.otras.map((o) => `<li><span>${esc(o.nombre)}<br><small class="nota">${o.sesiones} ${o.sesiones === 1 ? 'dispositivo' : 'dispositivos'}</small></span>${o.sesiones ? `<button class="mini gris" data-u="${o.id}" onclick="preguntar('Cerrar sesiones','${esc(o.nombre)} tendrá que volver a entrar en todos sus dispositivos.','Cerrar',()=>act('cerrarSesiones',{usuario:'${o.id}'},'Cerradas'))">Cerrar todas</button>` : ''}</li>`).join('')}</ul></details>`;
+  h += `<details class="det"><summary>🧾 Últimos accesos</summary><ul class="lista">${sg.accesos.map((x) => `<li><span>${esc(x.quien)} · ${esc(x.evento)}<br><small class="nota">${esc(x.ts)}${x.disp ? ' · ' + esc(x.disp) : ''}</small></span></li>`).join('') || '<li><span class="nota">Sin registros todavía.</span></li>'}</ul></details>`;
+  return h;
+}
 function cambiaPin() {
   const a = $('pa').value, n = $('pn').value;
-  if (!/^\d{4}$/.test(n)) { toast('El PIN nuevo tiene que tener 4 números'); return; }
-  call('pin', { actual: a, nuevo: n }, (r) => { S.pin = n; guardarSesion(); S.d = r; cerrarModal(); render(); toast('PIN cambiado'); });
+  if (!/^\d{6}$/.test(n)) { toast('El PIN nuevo tiene que tener 6 números'); return; }
+  call('pin', { actual: a, nuevo: n }, (r) => { if (!S.token) { S.pin = n; guardarSesion(); } S.d = r; cerrarModal(); render(); toast('PIN cambiado. Los demás dispositivos tendrán que volver a entrar.'); call('usuarios', {}, (x) => { S.users = x.usuarios; }, true); });
 }
 function subirFoto(inp) {
   const f = inp.files && inp.files[0]; if (!f) return;

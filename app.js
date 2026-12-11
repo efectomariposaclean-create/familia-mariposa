@@ -575,16 +575,83 @@ function continuo(i) {
 
 
 /* ----- dar o quitar estrellas a Ava con motivo ----- */
+const MOTIVOS = ['se ha portado genial todo el día', 'ha ayudado en casa con las tareas', 'ha ayudado sin que se lo pidamos', 'ha recogido sola los juguetes', 'ha hecho los deberes sin protestar', 'ha leído muy bien', 'ha comido muy bien', 'se ha vestido sola', 'ha sido muy cariñosa', 'ha compartido con otros niños', 'se ha ido a dormir a su hora', 'ha hecho caso a la primera', 'no ha hecho caso', 'ha contestado mal', 'no ha querido hacer los deberes', 'se ha portado mal en la mesa', 'ha tenido una rabieta', 'no ha querido recoger', 'ha pegado o empujado', 'no se ha querido ir a dormir'];
 function panelEstrellasAdulto(x) {
-  const hist = (x.historialAva || []).slice(0, 6);
-  let h = `<div class="sec-t">⭐ Dar o quitar estrellas</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Escribe el motivo: Ava lo verá con dibujos y Lumi se lo explicará.</p>`;
-  h += `<div class="segm" id="est-n">${[[-2, '−2'], [-1, '−1'], [1, '+1'], [2, '+2'], [3, '+3']].map((v) => `<button data-v="${v[0]}" class="${v[0] === 1 ? 'on' : ''}" onclick="segm(this)">${v[1]}</button>`).join('')}</div>`;
-  h += `<input class="campo" id="est-m" placeholder="Motivo: se ha portado genial todo el día…" maxlength="160">`;
-  h += `<div class="chips">${['se ha portado genial todo el día', 'ha ayudado sin que se lo pidamos', 'ha recogido sola', 'no ha hecho caso', 'ha contestado mal', 'no ha querido hacer los deberes'].map((m) => `<button class="chip" onclick="$('est-m').value=this.textContent">${m}</button>`).join('')}</div>`;
+  const hist = (x.historialAva || []).slice(0, 3);
+  let h = `<div class="sec-t">⭐ Estrellas · ${S.d.ava.saldo}</div><div class="panel-j">`;
+  h += `<div class="segm" id="est-n">${[[-2, '−2'], [-1, '−1'], [1, '+1'], [2, '+2'], [3, '+3']].map((v) => `<button data-v="${v[0]}" class="${v[0] === 1 ? 'on' : ''}" onclick="segm(this);sugMotivo()">${v[1]}</button>`).join('')}</div>`;
+  h += `<input class="campo" id="est-m" placeholder="¿Por qué? Empieza a escribir…" maxlength="160" oninput="sugMotivo()" onfocus="sugMotivo()" autocomplete="off"><div class="chips" id="est-sug"></div>`;
   h += `<button class="btn" onclick="darEstrellas()">Enviar a Ava</button>`;
   if (hist.length) h += '<div class="hist-a">' + hist.map((m) => `<div><b class="${m.n >= 0 ? 'mas' : 'menos'}">${m.n >= 0 ? '+' + m.n : m.n}</b> ${esc(m.motivo)} <small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('') + '</div>';
   return h + '</div>';
 }
+/* Mientras escribes, te propone motivos parecidos (como un buscador) */
+function sugMotivo() {
+  const z = $('est-sug'); if (!z) return;
+  const q = ($('est-m').value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(), n = Number((document.querySelector('#est-n .on') || {}).dataset?.v || 1);
+  const prev = ((S.d.avaExtra || {}).historialAva || []).map((m) => m.motivo);
+  let l = [...new Set(prev.concat(MOTIVOS))].filter((m) => { const k = m.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); return q ? q.split(/\s+/).every((w) => k.indexOf(w) >= 0) : true; });
+  if (!q) l = l.filter((m) => (n > 0) === (MOTIVOS.indexOf(m) < 0 || MOTIVOS.indexOf(m) < 12));
+  z.innerHTML = l.slice(0, 5).map((m) => `<button class="chip" onclick="$('est-m').value=this.textContent;$('est-sug').innerHTML=''">${esc(m)}</button>`).join('');
+}
+/* ----- el cole: ahora en clase, ficha para el cole, deberes y avisos ----- */
+const FRANJAS_COLE = [['09:00', '09:45'], ['09:45', '10:30'], ['10:30', '11:15'], ['11:15', '12:00'], ['12:00', '12:30'], ['12:30', '13:15'], ['13:15', '14:00']];
+function claseAhora(hc) {
+  if (!hc || !hc.horario) return null;
+  const d = new Date(), L = 'DLMXJVS'[d.getDay()], m = d.getHours() * 60 + d.getMinutes(), dia = hc.horario[L];
+  if (!dia || S.d.ava.sinCole) return null;
+  const i = FRANJAS_COLE.findIndex((f) => m >= aMin(f[0]) && m < aMin(f[1]));
+  if (i >= 0) return { asig: dia[i], prof: (hc.profes || {})[dia[i]] || hc.tutora || '', fin: FRANJAS_COLE[i][1], ini: FRANJAS_COLE[i][0] };
+  const fc = (hc.comedor || {}).si && m >= 14 * 60 && m < 16 * 60;
+  if (fc) return { asig: 'Comedor', prof: '', fin: '16:00', ini: '14:00' };
+  return null;
+}
+function tarjetaColeAhora(x) {
+  const c = claseAhora(x.cole), av = x.cole && x.cole.avisoHoy;
+  if (!c && !av) return '';
+  return `<div class="cole-ahora" onclick="S.avaSec='cole';render()">🏫 <span>${c ? `Ahora en el cole: <b>${esc(c.asig)}</b>${c.prof ? ' con ' + esc(c.prof) : ''} · hasta las ${esc(c.fin)}` : ''}${av ? `${c ? '<br>' : ''}📌 ${esc(av.texto)}` : ''}</span><b>›</b></div>`;
+}
+function panelColeFicha(x) {
+  const c = x.cole; if (!c) return '';
+  const f = c.ficha || {}, pad = f.padres || [], aut = f.autorizados || [], ex = f.extraescolares || [];
+  let h = `<div class="sec-t">📇 Lo que ve la profe de la familia</div><div class="panel-j">`;
+  h += `<div class="cole-av">${c.avisoHoy ? `📌 <b>Hoy:</b> ${esc(c.avisoHoy.texto)} <button class="mini gris" onclick="act('avisoCole',{texto:''},'Quitado')">Quitar</button>` : `<button class="mini" onclick="formAvisoCole()">📌 Avisar de algo de hoy (sale antes, no come, la recoge…)</button>`}</div>`;
+  h += `<div class="fi-d">${pad.map((p) => `<div><small>${esc(p.comoLlamar || 'Familia')}</small><b>${esc(p.nombre || '')}</b>${p.telefono ? `<small>📞 ${esc(p.telefono)}</small>` : ''}</div>`).join('')}<div><small>Comedor</small><b>${f.comedor ? 'Sí' + (f.comedorDias ? ' · ' + esc(f.comedorDias) : '') : 'No'}</b></div><div><small>Pueden recogerla</small><b>${aut.map((a) => esc(a.nombre)).join(', ') || '—'}</b></div>${ex.length ? `<div><small>Extraescolares</small><b>${ex.map((e) => esc(e.nombre + (e.cuando ? ' (' + e.cuando + ')' : ''))).join(', ')}</b></div>` : ''}</div>`;
+  h += `<div class="fila-b">${c.foto ? `<img src="${c.foto}" class="cole-foto" alt="Foto de Ava">` : ''}<button class="mini" onclick="formColeFicha()">✏️ Editar</button><label class="mini gris">📷 ${c.foto ? 'Cambiar foto' : 'Foto para la profe'}<input type="file" accept="image/*" style="display:none" onchange="fotoCole(this)"></label>${c.foto ? '<button class="mini gris" onclick="act(\'fotoCole\',{data:\'\'},\'Foto quitada\')">Quitar foto</button>' : ''}</div>`;
+  return h + `<p class="nota" style="margin:6px 0 0">La profe solo ve esto, las fichas de Ava y los deberes. En el chat con ella solo estáis vosotros dos.</p></div>`;
+}
+function formAvisoCole() {
+  modal(`<h3>📌 Aviso para hoy</h3><p class="nota">Le aparece a la profe en su lista de hoy.</p><div class="chips">${['Hoy sale antes, a las 13:00', 'Hoy no se queda a comedor', 'Hoy la recoge la abuela', 'Hoy no va al cole (está malita)', 'Hoy llega más tarde'].map((t) => `<button class="chip" onclick="$('ac-t').value=this.textContent">${t}</button>`).join('')}</div><input class="campo" id="ac-t" placeholder="Escribe el aviso"><button class="btn" onclick="cerrarModal();act('avisoCole',{texto:$('ac-t').value},'✓ La profe lo verá')">Avisar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function formColeFicha() {
+  const f = (S.d.avaExtra.cole || {}).ficha || {}, pad = f.padres || [], aut = f.autorizados || [], ex = f.extraescolares || [];
+  const P = (i, def) => { const p = pad[i] || def; return `<div class="fila3"><label>Cómo os llama la profe<input class="campo" id="cp-l${i}" value="${esc(p.comoLlamar || '')}"></label><label>Nombre<input class="campo" id="cp-n${i}" value="${esc(p.nombre || '')}"></label><label>Teléfono<input class="campo" id="cp-t${i}" inputmode="tel" value="${esc(p.telefono || '')}"></label></div><input class="campo" id="cp-e${i}" type="email" placeholder="Correo" value="${esc(p.email || '')}">`; };
+  modal(`<h3>📇 Ficha para el cole</h3><p class="nota">Lo que verá la profe. En el chat solo estaréis vosotros dos (máximo 2 personas).</p>${P(0, { comoLlamar: 'Papá', nombre: 'Enrique' })}${P(1, { comoLlamar: 'Mamá', nombre: 'María' })}
+  <label class="lab">Pueden recogerla (una por línea: nombre, relación, teléfono)</label><textarea class="campo" id="cp-a" rows="3" placeholder="Pilar, abuela, 600 000 000">${esc(aut.map((a) => [a.nombre, a.relacion, a.telefono].filter(Boolean).join(', ')).join('\n'))}</textarea>
+  <label class="chk"><input type="checkbox" id="cp-c" ${f.comedor ? 'checked' : ''}> Se queda a comedor</label><input class="campo" id="cp-cd" placeholder="Qué días (vacío = todos)" value="${esc(f.comedorDias || '')}">
+  <label class="lab">Extraescolares (una por línea: actividad, cuándo)</label><textarea class="campo" id="cp-x" rows="2" placeholder="Patinaje, martes 16:00">${esc(ex.map((e) => [e.nombre, e.cuando].filter(Boolean).join(', ')).join('\n'))}</textarea>
+  <button class="btn" onclick="guardaColeFicha()">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaColeFicha() {
+  const lineas = (id) => $(id).value.split('\n').map((l) => l.split(',').map((x) => x.trim())).filter((x) => x[0]);
+  const padres = [0, 1].map((i) => ({ comoLlamar: $('cp-l' + i).value.trim(), nombre: $('cp-n' + i).value.trim(), telefono: $('cp-t' + i).value.trim(), email: $('cp-e' + i).value.trim(), id: i === 0 ? 'enrique' : 'maria' })).filter((p) => p.nombre);
+  const p = { padres, autorizados: lineas('cp-a').map((x) => ({ nombre: x[0], relacion: x[1] || '', telefono: x[2] || '' })), comedor: $('cp-c').checked, comedorDias: $('cp-cd').value.trim(), extraescolares: lineas('cp-x').map((x) => ({ nombre: x[0], cuando: x.slice(1).join(', ') })) };
+  cerrarModal(); act('coleFicha', p, '✓ Ficha del cole guardada');
+}
+async function fotoCole(inp) { const f = inp.files[0]; if (!f) return; try { act('fotoCole', { data: await comprimirA(f, 240) }, '📷 Foto guardada'); } catch (e) { toast('No he podido abrir la foto'); } }
+function panelComunicados(x) {
+  const l = (x.cole && x.cole.comunicados) || []; if (!x.cole) return '';
+  const TIPO = { deberes: '📚 Deberes', excursion: '🚌 Excursión', aviso: '📣 Aviso', temario: '📖 Por dónde van', ficha: '📎 Ficha' };
+  return `<div class="sec-t">📣 Deberes y avisos del cole</div><div class="panel-j">${l.length ? l.slice(0, 6).map((c) => `<div class="com"><b>${TIPO[c.tipo] || '📣'} ${c.asig ? '· ' + esc(c.asig) : ''}</b> ${esc(c.texto)}<small>${esc(String(c.ts).slice(5, 10))}${c.para ? ' · para el ' + esc(fechaCorta(c.para)) : ''}${c.adjunto ? ` · <a href="#" onclick="verFichaProfe('${c.adjunto}');return false">ver adjunto</a>` : ''}</small></div>`).join('') : '<p class="nota" style="margin:0">Cuando la profe mande deberes, excursiones o avisos a la clase, os aparecen aquí.</p>'}</div>`;
+}
+function panelHorarioCole(x) {
+  const hc = x.cole; if (!hc || !hc.horario) return '';
+  const dias = ['L', 'M', 'X', 'J', 'V'], nom = { L: 'Lun', M: 'Mar', X: 'Mié', J: 'Jue', V: 'Vie' }, hoyL = 'DLMXJVS'[new Date().getDay()], ah = claseAhora(hc);
+  let h = `<details class="det"><summary>🗓️ Horario de clase (${esc(hc.clase || '1º A')})</summary><div style="overflow:auto"><table class="hor-c"><tr><th></th>${dias.map((d) => `<th class="${d === hoyL ? 'hoy' : ''}">${nom[d]}</th>`).join('')}</tr>`;
+  FRANJAS_COLE.forEach((f, i) => { h += `<tr><th>${f[0]}</th>${dias.map((d) => { const a = (hc.horario[d] || [])[i] || ''; return `<td class="${d === hoyL ? 'hoy' : ''}${ah && d === hoyL && ah.ini === f[0] ? ' ya' : ''}${a === 'Recreo' ? ' rec' : ''}">${esc(a)}</td>`; }).join('')}</tr>`; });
+  return h + '</table></div></details>';
+}
+
 function darEstrellas() {
   const n = Number((document.querySelector('#est-n .on') || {}).dataset?.v || 1), m = $('est-m').value.trim();
   if (!m) { toast('Escribe el motivo'); return; }
@@ -684,7 +751,8 @@ function imprimirFichas() {
 /* ----- pantalla de la familia de apoyo (abuelos, cuidadora…) ----- */
 function renderApoyo() {
   const d = S.d, CA = (e) => (CARAS.find((c) => c[0] === e) || [])[2] || '—', P = (k) => (d.permisos || []).indexOf(k) >= 0;
-  let h = `<div class="wrap apoyo"><header><div><div class="fecha">${esc(d.fechaTxt)}</div><h1>${emoRel(d.yo.relacion)} Hola, ${esc(d.yo.nombre)}</h1></div><button class="pbtn" onclick="salir()">Salir</button></header>`;
+  const tm = temaApoyo(); document.body.classList.toggle('letra-g', !!tm.grande);
+  let h = `<div class="wrap apoyo${tm.oscuro ? ' osc' : ''}" style="--acc:${esc(tm.color)}"><header><div><div class="fecha">${esc(d.fechaTxt)}</div><h1>${emoRel(d.yo.relacion)} Hola, ${esc(d.yo.nombre)}</h1></div><div class="fila-b"><button class="pbtn" onclick="formTemaApoyo()" aria-label="Colores">🎨</button><button class="pbtn" onclick="salir()">Salir</button></div></header>`;
   (d.avisos || []).forEach((a) => { h += `<div class="aviso oro"><b>${esc(a.asunto)}</b>${esc(a.texto)}</div>`; });
   if ((d.avisos || []).length) call('avisosLeidos', {}, () => {}, true);
   h += `<div class="ap-ahora">${lumiImg(80, 'hola')}<div><small>${d.conmigo ? 'Hoy Ava está contigo' : 'Con Ava ahora'}</small><b>${d.ahoraToca ? esc(d.ahoraToca.nombre) + (d.ahoraToca.hora ? ' · ' + esc(d.ahoraToca.hora) : '') : '¡Misiones de hoy hechas! 🎉'}</b><span>Ava tiene ${d.ava.saldo} ⭐ · al levantarse ${CA(d.ava.animoManana)} · por la tarde ${CA(d.ava.animoTarde)}</span></div></div>`;
@@ -702,6 +770,14 @@ function renderApoyo() {
   h += `<div class="sec-t">📝 Notas para papá y mamá</div><div class="panel-j"><div class="chat-ap">${(d.chat || []).slice(-10).map((m) => `<div class="ap-m ${m.de === d.yo.id ? 'suyo' : 'nuestro'}"><b>${esc(m.nombre)}</b> ${esc(m.texto)}<small>${esc(String(m.ts).slice(5, 16))}</small></div>`).join('')}</div>${(d.vistoPor || []).length ? `<p class="nota" style="margin:2px 0 6px">✓✓ Visto por ${d.vistoPor.map((v) => esc(v.nombre)).join(' y ')}</p>` : ''}<textarea class="campo" id="ap-t" rows="2" placeholder="Una duda, algo que ha pasado…"></textarea><button class="btn" onclick="act('apoyoEscribe',{texto:$('ap-t').value},'Nota enviada a papá y mamá')">Enviar nota</button></div></div>`;
   $('app').innerHTML = h;
 }
+/* Cada persona de fuera (abuelos, cuidadora…) elige cómo ver su pantalla: se guarda en su móvil */
+const COL_AP = ['#5B4BB5', '#2E6F95', '#3F7D4E', '#C0392B', '#D35400', '#16808A', '#B83B7A', '#34495E'];
+function temaApoyo() { try { return Object.assign({ color: COL_AP[0], oscuro: false, grande: false }, JSON.parse(localStorage.getItem('fm_tema_' + S.user) || '{}')); } catch (e) { return { color: COL_AP[0], oscuro: false }; } }
+function formTemaApoyo() {
+  const t = temaApoyo();
+  modal(`<h3>🎨 Tu pantalla</h3><p class="nota">Elige cómo quieres verla. Se guarda en este móvil.</p><div class="colores-ap">${COL_AP.map((c) => `<button style="background:${c}" class="${t.color === c ? 'on' : ''}" onclick="ponTemaApoyo({color:'${c}'})"></button>`).join('')}</div><div class="segm" style="margin-top:12px"><button class="${t.oscuro ? '' : 'on'}" onclick="ponTemaApoyo({oscuro:false})">☀️ Claro</button><button class="${t.oscuro ? 'on' : ''}" onclick="ponTemaApoyo({oscuro:true})">🌙 Oscuro</button></div><label class="chk"><input type="checkbox" ${t.grande ? 'checked' : ''} onchange="ponTemaApoyo({grande:this.checked})"> Letra más grande</label><button class="btn" onclick="cerrarModal()">Listo</button>`);
+}
+function ponTemaApoyo(o) { try { localStorage.setItem('fm_tema_' + S.user, JSON.stringify(Object.assign(temaApoyo(), o))); } catch (e) {} render(); formTemaApoyo(); document.body.classList.toggle('letra-g', temaApoyo().grande); }
 S.inf = { hizo: [] };
 function formInforme() {
   const b = (grupo, mapa) => Object.keys(mapa).map((k) => `<button class="inf-b${S.inf[grupo] === k || (grupo === 'hizo' && S.inf.hizo.indexOf(k) >= 0) ? ' on' : ''}" onclick="infToca('${grupo}','${k}')">${esc(mapa[k])}</button>`).join('');
@@ -870,42 +946,40 @@ function iniciarRasca(id, previa) {
 /* ----- AVA (vista de adultos) ----- */
 function tabAva() {
   const d = S.d, x = d.avaExtra || {};
-  let h = '<div class="cols"><div class="col">';
+  S.avaSec = S.avaSec || 'hoy';
+  const secs = [['hoy', '☀️ Hoy'], ['cole', '🏫 Cole'], ['aprende', '📝 Aprende y juega'], ['familia', '👵 Familia'], ['salud', '🩺 Ficha'], ['conocer', '💜 Conocerla']];
+  let h = `<div class="ava-secs">${secs.map((s) => `<button class="${S.avaSec === s[0] ? 'on' : ''}" onclick="S.avaSec='${s[0]}';render();window.scrollTo(0,0)">${s[1]}</button>`).join('')}</div>`;
+  if (S.avaSec === 'hoy') {
+    h += '<div class="cols"><div class="col">';
   const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
   h += `<div class="ahora-card ${activa ? 'on' : ''}"><span class="pulso"></span><div><b>${activa ? 'Ahora mismo: ' + esc(ah.pantalla) : 'Ava no está usando la tablet'}</b><small>${activa ? esc(ah.detalle || '') : (ah ? 'Última vez a las ' + esc(ah.hora) + (ah.pantalla ? ' · ' + esc(ah.pantalla) : '') : 'Todavía sin datos')}</small></div></div>`;
   h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${(() => { const c = (e) => e ? ((CARAS.find((x) => x[0] === e) || [])[2] || '') + ' ' + e : 'sin decir'; return ` Al levantarse: <b>${c(d.ava.animoManana)}</b> · Por la tarde: <b>${c(d.ava.animoTarde)}</b>.${d.ava.primeraHora ? ` Encendió la tablet a las <b>${esc(d.ava.primeraHora)}</b>.` : ''}${d.ava.sinCole ? ' Hoy no tiene cole.' : ''}`; })()} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).</p>`;
   const esp = d.avaHoy.filter((t) => t.estado === 'esperando');
   h += '<div class="sec-t">Por revisar</div>';
   h += esp.length ? esp.map((t) => `<div class="tarea"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">Dice que ya está hecha</div></div><button class="mini verde" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:true},'Estrella para Ava',()=>sonido('coin'))">Aprobar</button><button class="mini gris" data-id="${t.id}" onclick="act('aprobarAva',{id:this.dataset.id,ok:false},'Vuelve a pendiente')">No</button></div>`).join('') : '<div class="vacio">Nada por revisar ahora.</div>';
-
-  h += panelEstrellasAdulto(x);
-  h += panelJuegosAdulto(x.juegos);
-  h += panelMusicaAdulto(x);
-  h += panelApoyoAdulto(x);
-  h += panelProfe(x);
-  h += panelFichaAva(x);
-  h += `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>`;
+    h += tarjetaColeAhora(x);
+    h += panelEstrellasAdulto(x);
+    h += '</div><div class="col">';
   h += `<div class="sec-t">Mensajes</div><button class="btn" onclick="formMensajeAva()">💌 Mensaje para Ava (Lumi se lo dice)</button>`;
   const msgs = (x.mensajes || []).slice(0, 8);
   if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
 
-  h += '<div class="sec-t">Su día</div><ul class="lista">';
+  h += '<details class="det"><summary>Su día (misiones)</summary><ul class="lista">';
   d.avaHoy.forEach((t) => { h += `<li><span>${esc(t.nombre)}</span><span>${({ pendiente: 'sin hacer', esperando: 'por revisar', aprobada: '★ hecha', caducada: 'no hecha' })[t.estado] || t.estado}</span></li>`; });
-  h += '</ul>';
-
-  const gustos = (x.memoria || []).filter((m) => /^(Deseo|Le gusta|No le gusta):/i.test(m.texto));
-  const otras = (x.memoria || []).filter((m) => !/^(Deseo|Le gusta|No le gusta):/i.test(m.texto));
-  h += '<div class="sec-t">Para conocerla mejor</div>';
-  if (x.informe) h += `<div class="informe"><b>La semana de Ava · ${esc(x.informe.fecha)}</b><div>${esc(x.informe.texto).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</div></div>`;
-  else h += '<div class="vacio">Cada domingo por la tarde Lumi os prepara un resumen de su semana: qué le ilusiona, cómo se ha sentido, qué le cuesta e ideas para vosotros.</div>';
-  if (gustos.length) h += '<ul class="lista">' + gustos.slice(-12).reverse().map((m) => `<li><span>${esc(m.texto)}</span></li>`).join('') + '</ul>';
-  h += '</div><div class="col">';
-  h += fichasAdultos(x);
+  h += '</ul></details>';
+    return h + '</div></div>';
+  }
+  if (S.avaSec === 'cole') return h + '<div class="cols"><div class="col">' + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + panelComunicados(x) + panelHorarioCole(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
+  if (S.avaSec === 'aprende') {
+    h += '<div class="cols"><div class="col">' + panelJuegosAdulto(x.juegos) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x);
   if (d.dibujos.length) {
     h += `<div class="sec-t">Sus dibujos${x.carpetaDibujos ? ` <a class="mini gris" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/${esc(x.carpetaDibujos)}">Ver todos</a>` : ''}</div><div class="dibujos">`;
     h += d.dibujos.map((y, i) => `<button class="dibujo-btn" onclick="verDibujo(${i})"><img src="${esc(y.url)}" alt="Dibujo de Ava del ${esc(y.fecha)}" loading="lazy"><small>${esc(fechaCorta(y.fecha))}</small></button>`).join('') + '</div>';
   }
-
+    return h + '</div></div>';
+  }
+  if (S.avaSec === 'familia') {
+    h += '<div class="cols"><div class="col">' + panelApoyoAdulto(x) + '</div><div class="col">';
   h += '<div class="sec-t">Cumpleaños y fechas <button class="mini gris" onclick="formCumple()">+ Añadir</button></div>';
   h += (x.cumples || []).length ? '<ul class="lista">' + x.cumples.map((c) => `<li><span>${esc(c.nombre)}${c.relacion ? ' · ' + esc(c.relacion) : ''}<br><small class="nota">${esc(fechaCumple(c.fecha))}</small></span><button class="mas" data-id="${c.id}" onclick="formCumple(this.dataset.id)" aria-label="Editar">⋯</button></li>`).join('') + '</ul>' : '<div class="vacio">Añade el cumple de Ava, el vuestro, los abuelos… Lumi le dirá cuánto falta y le recordará felicitar.</div>';
 
@@ -917,7 +991,23 @@ function tabAva() {
   });
 
   h += `<div class="sec-t">Tu teléfono para Ava</div><p class="nota">Ava verá un botón de WhatsApp para llamarte o escribirte.</p><div class="fila2"><input class="campo" id="mi-tel" type="tel" inputmode="tel" placeholder="Ej. 600123456" value="${esc(x.miTelefono || '')}"><button class="btn" style="margin-top:8px" onclick="act('telefono',{telefono:$('mi-tel').value},'Teléfono guardado')">Guardar</button></div>`;
-
+    return h + '</div></div>';
+  }
+  if (S.avaSec === 'salud') return h + panelFichaAva(x);
+  h += '<div style="max-width:760px">';
+  const gustos = (x.memoria || []).filter((m) => /^(Deseo|Le gusta|No le gusta):/i.test(m.texto));
+  const otras = (x.memoria || []).filter((m) => !/^(Deseo|Le gusta|No le gusta):/i.test(m.texto));
+  h += '<div class="sec-t">Para conocerla mejor</div>';
+  if (x.informe) h += `<div class="informe"><b>La semana de Ava · ${esc(x.informe.fecha)}</b><div>${esc(x.informe.texto).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</div></div>`;
+  else h += '<div class="vacio">Cada domingo por la tarde Lumi os prepara un resumen de su semana: qué le ilusiona, cómo se ha sentido, qué le cuesta e ideas para vosotros.</div>';
+  if (gustos.length) h += '<ul class="lista">' + gustos.slice(-12).reverse().map((m) => `<li><span>${esc(m.texto)}</span></li>`).join('') + '</ul>';
+  if ((x.chat || []).length) h += `<details class="det"><summary>Ver conversaciones (solo si hace falta)</summary><p class="nota">Es el espacio de Ava: lo importante os llega por correo y en el resumen del domingo.</p><div class="chat-adulto">${x.chat.slice(-20).map((c) => `<div class="burbuja ${c.quien === 'ava' ? 'nina' : 'lumi'}"><small>${esc(c.ts.slice(5))}</small> ${esc(c.texto)}</div>`).join('')}</div></details>`;
+  return h + '</div>';
+}
+/* Ajustes del sistema (Lumi, voz, horas de Ava, memoria): fuera del día a día, en el perfil */
+function ajustesSistema() {
+  const x = S.d.avaExtra || {}, otras = (x.memoria || []).filter((m) => !/^(Deseo|Le gusta|No le gusta):/i.test(m.texto));
+  let h = '<h3>⚙️ Ajustes del sistema</h3><p class="nota">Cosas que se tocan muy de vez en cuando.</p>';
   h += `<div class="sec-t">Lumi</div>`;
   h += x.lumiActiva ? '<div class="aviso azul"><b>Lumi está despierta</b>Ava ya puede hablar con ella. Aquí abajo podéis leer lo que hablan.</div>' : '<div class="aviso oro"><b>Lumi todavía no puede chatear</b>Pega aquí la clave de IA para despertarla. Mientras tanto, Lumi saluda y anima con frases propias.</div>';
   if (x.lumiActiva && x.lumiUso) { const u = x.lumiUso; h += `<p class="nota">🦋 <b>Conectada a Claude</b>${u.modelo ? ' (' + esc(u.modelo) + ')' : ''}. ${u.anterior ? 'Hoy todavía no ha hablado; última respuesta el ' + esc(fechaCorta(u.fecha)) + '.' : `Hoy: <b>${u.n}</b> respuestas · última a las ${esc(u.hora || '')} · ${(u.entrada || 0) + (u.salida || 0)} tokens.`} La consola de Claude tarda un rato en mostrar el consumo.</p>`; }
@@ -929,8 +1019,8 @@ function tabAva() {
   const ha = x.horasAva || {};
   h += `<details class="aj-j"><summary>Horario de Ava (Lumi se lo recuerda)</summary><div class="fila3 cuatro"><label>Ducha<input class="campo" id="ha-d" type="time" value="${esc(ha.ducha || '20:00')}"></label><label>Cena<input class="campo" id="ha-c" type="time" value="${esc(ha.cena || '20:30')}"></label><label>A dormir<input class="campo" id="ha-s" type="time" value="${esc(ha.dormir || '21:30')}"></label><label>Todo cerrado<input class="campo" id="ha-l" type="time" value="${esc(ha.limite || '22:00')}"></label></div><button class="btn sec" onclick="act('horasAva',{ducha:$('ha-d').value,cena:$('ha-c').value,dormir:$('ha-s').value,limite:$('ha-l').value},'Horario guardado')">Guardar horario</button></details>`;
   if (otras.length) h += '<p class="nota" style="margin-top:12px"><b>Lo que Lumi recuerda de Ava:</b></p><ul class="lista">' + otras.map((m) => `<li><span>${esc(m.texto)}</span><button class="mini gris" data-id="${m.id}" onclick="act('borrarMemoria',{id:this.dataset.id},'Olvidado')">Borrar</button></li>`).join('') + '</ul>';
-  if ((x.chat || []).length) h += `<details class="det"><summary>Ver conversaciones (solo si hace falta)</summary><p class="nota">Es el espacio de Ava: lo importante os llega por correo y en el resumen del domingo.</p><div class="chat-adulto">${x.chat.slice(-20).map((c) => `<div class="burbuja ${c.quien === 'ava' ? 'nina' : 'lumi'}"><small>${esc(c.ts.slice(5))}</small> ${esc(c.texto)}</div>`).join('')}</div></details>`;
-  return h + '</div></div>';
+  h += '<button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
+  modal(h);
 }
 function fechaCumple(f) { const m = /^(\d{4})?-?(\d{2})-(\d{2})$/.exec(f); if (!m) return f; return (+m[3]) + ' de ' + MESES[(+m[2]) - 1] + (m[1] ? ' de ' + m[1] : ''); }
 function canjear(id) {
@@ -1509,7 +1599,7 @@ function perfil() {
   h += '</div><div class="sec-t">Cambiar mi PIN</div><div class="fila2"><input class="campo" id="pa" type="password" inputmode="numeric" maxlength="4" placeholder="PIN actual"><input class="campo" id="pn" type="password" inputmode="numeric" maxlength="4" placeholder="PIN nuevo"></div><button class="btn" onclick="cambiaPin()">Guardar PIN</button>';
   h += `<button class="btn sec" onclick="modal(tabReglas()+'<button class=&quot;btn&quot; onclick=&quot;cerrarModal()&quot;>Cerrar</button>')">Cómo se juega</button>`;
   h += `<div class="sec-t">Mis avisos</div><p class="nota">Todo llega a la campanita 🔔. Por correo, elige qué quieres recibir y pon tu correo propio si no queréis compartir uno.</p><input class="campo" id="mi-email" type="email" placeholder="tu@correo.com" value="${esc(S.d.miEmail || '')}"><div class="segm" id="mi-modo">${[['urgente', 'Por correo solo lo urgente'], ['todo', 'Todo por correo']].map((x) => `<button data-v="${x[0]}" class="${(S.d.modoAvisos || 'urgente') === x[0] ? 'on' : ''}" onclick="segm(this)">${x[1]}</button>`).join('')}</div><button class="btn sec" onclick="guardarAvisos()">Guardar avisos</button>`;
-  h += `<div class="sec-t">Familia de apoyo</div><p class="nota">Abuelos, cuidadora… se gestionan en la pestaña Ava.</p><button class="btn sec" onclick="cerrarModal();S.tab='ava';render()">Ir a la familia de apoyo</button>`;
+  h += `<div class="sec-t">Sistema</div><button class="btn sec" onclick="ajustesSistema()">⚙️ Ajustes del sistema (Lumi, voz, horas de Ava)</button><button class="btn sec" onclick="cerrarModal();S.tab='ava';S.avaSec='familia';render()">👵 Familia de apoyo</button>`;
   h += `<div class="sec-t">Pruebas y empezar de verdad</div><button class="btn sec" onclick="cerrarModal();preguntar('¿Monedas de prueba?','Se dan 100 monedas a cada uno y 20 estrellas a Ava para probar cartas, rasca y gana, canjes y juegos. Cuando empecéis de verdad, se borran.','Dar monedas de prueba',()=>act('prueba',{},'¡+100 monedas para probar!',()=>{sonido('premio');confeti()}))">🧪 Dar 100 monedas de prueba a cada uno</button><button class="btn sec" onclick="formReiniciar()">🚀 Empezar de verdad (poner todo a cero)</button>`;
   h += '<button class="btn sec" onclick="salir()">Cambiar de usuario</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
   h += `<p class="nota" style="text-align:center;margin-top:10px">Familia Mariposa · versión ${esc(S.d.version || '')}</p>`;

@@ -632,3 +632,14 @@ nav .tabs button,nav button{min-width:0}
 .sec-t span{font-size:12px;color:#2F7A3E}
 .wrap.apoyo{padding:14px 14px 40px;margin:0 auto}.wrap.apoyo header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}.wrap.apoyo header h1{font-size:24px;margin:2px 0 0}
 .punto-r{background:#E0442B;color:#fff;border-radius:10px;font-size:11px;padding:1px 7px;margin-left:4px}
+/* ===== 3.17 ===== */
+.ava-secs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}.ava-secs::-webkit-scrollbar{display:none}
+.ava-secs button{flex:0 0 auto;border:1px solid #E1DEEC;background:#fff;border-radius:20px;padding:8px 13px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}.ava-secs button.on{background:#2A2150;color:#fff;border-color:#2A2150}
+.cole-ahora{display:flex;align-items:center;gap:10px;background:#EEF4FF;border:1px solid #C9DAFA;border-radius:14px;padding:10px 12px;margin:8px 0 10px;font-size:14px;cursor:pointer}.cole-ahora span{flex:1}
+.cole-av{margin-bottom:10px}.cole-foto{width:56px;height:56px;border-radius:50%;object-fit:cover}
+.com{border-left:3px solid #3F5BD9;background:#F4F6FF;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:14px}.com small{display:block;color:#7A7391;font-size:12px;margin-top:2px}
+table.hor-c{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}table.hor-c th,table.hor-c td{border:1px solid #ECE9F4;padding:5px 3px;text-align:center}table.hor-c th{background:#F4F1FA}table.hor-c td.hoy{background:#FBFAFF}table.hor-c td.ya{outline:3px solid #3F5BD9;outline-offset:-3px;font-weight:700}table.hor-c td.rec{color:#999;font-style:italic}
+.colores-ap{display:flex;gap:8px;flex-wrap:wrap}.colores-ap button{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer}.colores-ap button.on{border-color:#222}
+.wrap.apoyo .btn,.wrap.apoyo .mini.verde,.wrap.apoyo .inf-b.on{background:var(--acc,#5B4BB5);border-color:var(--acc,#5B4BB5)}.wrap.apoyo .sec-t{color:var(--acc,#5B4BB5)}
+.wrap.apoyo.osc{background:#151A21;color:#E7EDF3;min-height:100vh}.wrap.apoyo.osc .panel-j,.wrap.apoyo.osc .tarea,.wrap.apoyo.osc .ap-ahora{background:#1E2630;color:#E7EDF3;border-color:#2B3542}.wrap.apoyo.osc .nota,.wrap.apoyo.osc small{color:#A9B6C4}.wrap.apoyo.osc .campo{background:#151A21;color:#E7EDF3;border-color:#2B3542}
+body.letra-g .wrap.apoyo{font-size:118%}

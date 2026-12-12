@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.28';
-const VERSION_APP = '3.31';
+const SERVIDOR_ESPERADO = '3.32';
+const VERSION_APP = '3.32';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -2025,6 +2025,7 @@ function dictar(campo, alTerminar) {
 /* ---------- chat con Lumi ---------- */
 function ponPose(p) { document.querySelectorAll('.chat-lumi .lumi-img').forEach((i) => { i.src = 'img/lumi-' + p + '.webp'; }); }
 function abrirLumi() {
+  if (!MAGIA.lista) fetch('magia.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((l) => { MAGIA.lista = Array.isArray(l) ? l : []; MAGIA.t = Date.now(); }).catch(() => {});
   if (siNoche()) return;
   sonido('burbuja');
   /* Cada vez que entra, conversación nueva */
@@ -2075,12 +2076,14 @@ function enviarLumi() {
   i.value = ''; S.chat.push({ q: 'nina', t }); S.chat.push({ q: 'lumi pensando', t: 'Lumi está pensando…' }); pintarChat();
   $('mic-txt').textContent = 'Lumi está pensando…';
   ponPose('piensa');
-  call('lumi', { texto: t, sesion: S.lumiSesion }, (r) => {
+  const mg = magiasParaVer().slice(0, 5).map((m) => ({ id: m.id, de: m.de, fecha: m.desde, resumen: m.resumen || '' }));
+  call('lumi', { texto: t, sesion: S.lumiSesion, magia: mg }, (r) => {
     ponPose('hola');
     S.chat = S.chat.filter((m) => m.q !== 'lumi pensando');
     const lm = r.lumi || {}, resp = lm.respuesta || '¿Me lo repites, Ava?';
     S.chat.push({ q: 'lumi', t: resp }); pintarChat(); hablar(resp);
     if (lm.palabra) mostrarPalabra(lm.palabra);
+    if (lm.video) { const mv = (MAGIA.lista || []).find((z) => z.id === lm.video) || magiasParaVer()[0]; if (mv) setTimeout(() => { pararVoz(); MAGIA.repeticion = true; verMagia(mv); }, 2800); }
     if (lm.mostrar) { S.chat.push({ q: 'tarjeta', emoji: lm.mostrar.emoji, t: lm.mostrar.texto }); pintarChat(); }
     $('mic-txt').textContent = 'Pulsa y habla';
     delete r.lumi; S.d = r;
@@ -3349,9 +3352,10 @@ function magiasParaVer() {
 }
 function pideMagia(t) {
   const x = sinTildes(t);
-  const personaje = /ratoncito|raton|perez|papa noel|santa|reyes|rey mago|melchor|gaspar|baltasar/.test(x);
-  const verbo = /\bver\b|verlo|otra vez|ensena|pon|ponme|mira|mirar|repite|volver/.test(x);
-  if (!(personaje && (verbo || /video|mensaje/.test(x))) && !(/video|mensaje magico/.test(x) && verbo)) return false;
+  /* atajo solo para peticiones claras de ver el vídeo; el resto lo contesta Lumi con su cabeza */
+  const objeto = /\bvideo\b|\bvideos\b|el mensaje|tu mensaje|su mensaje/.test(x);
+  const verbo = /otra vez|volver a ver|vuelve a poner|quiero ver|ver el|verlo|ensena|ensename|pon(me|melo)?\b|repite/.test(x);
+  if (!(objeto && verbo)) return false;
   const seguir = () => {
     const l = magiasParaVer();
     const m = l.find((z) => sinTildes(z.de + ' ' + (z.anuncio || '') + ' ' + z.id).split(/\W+/).some((w) => w.length > 4 && x.indexOf(w) >= 0)) || l[0];

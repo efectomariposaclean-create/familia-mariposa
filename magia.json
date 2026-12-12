@@ -4,7 +4,7 @@
   "para": "ava",
   "desde": "2026-12-12T07:00:00+01:00",
   "hasta": "2026-12-12T21:00:00+01:00",
-  "de": "del Ratoncito",
+  "de": "del Ratoncito Pérez",
   "anuncio": "¡Buenos días, Ava! Tengo una sorpresa para ti",
   "sub": "He hablado con el Ratoncito Pérez… ¡y te ha mandado un mensaje!",
   "despues": "¡Qué bonito! Este vídeo se lo he mandado a tus papás para que lo tengan ellos. Y si quieres volver a verlo, solo tienes que pedírmelo. ¡Corre a mirar debajo de la almohada!",
@@ -15,6 +15,7 @@
   "repetir": 15,
   "cada": 20,
   "otraVez": "¡Qué bonito! Cuando quieras verlo otra vez, pídemelo.",
-  "verHasta": "2027-02-28T23:59:00+01:00"
+  "verHasta": "2027-02-28T23:59:00+01:00",
+  "resumen": "Se le cayó la paleta de arriba (diente de delante). El Ratoncito Pérez se la llevó, le dijo que había sido muy valiente, le dejó unas moneditas y un sobrecito con forma de corazón con una sorpresa debajo de la almohada, le contó que alguno de sus dientes ya se mueve y que volverán a verse pronto, y le pidió que se cepille los dientes cada noche."
  }
 ]

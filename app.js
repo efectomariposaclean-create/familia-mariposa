@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.37';
-const VERSION_APP = '3.37';
+const SERVIDOR_ESPERADO = '3.38';
+const VERSION_APP = '3.38';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -2102,7 +2102,7 @@ function enviarLumi() {
     const lm = r.lumi || {}, resp = lm.respuesta || '¿Me lo repites, Ava?';
     S.chat.push({ q: 'lumi', t: resp }); pintarChat(); hablar(resp);
     if (lm.palabra) mostrarPalabra(lm.palabra);
-    if (lm.video) { const mv = (MAGIA.lista || []).find((z) => z.id === lm.video) || magiasParaVer()[0]; if (mv) setTimeout(() => { pararVoz(); MAGIA.repeticion = true; verMagia(mv); }, 2800); }
+    if (lm.video) { const mv = magiaExpandida().find((z) => z.id === lm.video) || magiasParaVer()[0]; if (mv) setTimeout(() => { pararVoz(); MAGIA.repeticion = true; verMagia(mv); }, 2800); }
     if (lm.mostrar) { S.chat.push({ q: 'tarjeta', emoji: lm.mostrar.emoji, t: lm.mostrar.texto }); pintarChat(); }
     $('mic-txt').textContent = 'Pulsa y habla';
     delete r.lumi; S.d = r;
@@ -3312,8 +3312,29 @@ function aceptarInv(cod) {
 /* ===================== 3.29 · MENSAJES MÁGICOS (Ratoncito Pérez, Papá Noel, Reyes) presentados por Lumi ===================== */
 const MAGIA = { lista: null, t: 0, abierto: false };
 const MAGIA_FORZAR = new URLSearchParams(location.search).get('magia');
+/* 3.38 · Mensajes que se disparan solos tras un evento (carta o recado de Ava) */
+function fechaEv(ts) { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(ts || '')); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : null; }
+function magiaExpandida() {
+  const out = [], ev = (S.d && S.d.eventosMagia) || {};
+  (MAGIA.lista || []).forEach((m) => {
+    if (!m.trasEvento) { out.push(m); return; }
+    const vistos = {}; let n = 0;
+    (ev[m.trasEvento] || []).map(fechaEv).filter(Boolean).sort((a, b) => a - b).forEach((t) => {
+      if (m.eventosDesde && t < new Date(m.eventosDesde)) return;
+      const dia = t.toDateString(); if (vistos[dia]) return; vistos[dia] = 1;
+      if (n >= (m.maxVeces || 1)) return; n++;
+      let d = new Date(t.getTime() + ((m.minutos || 0) + (m.horas || 0) * 60) * 60000);
+      const [h0, h1] = m.horario || [8, 21];
+      if (d.getHours() < h0) d.setHours(h0, 0, 0, 0); else if (d.getHours() >= h1) { d.setDate(d.getDate() + 1); d.setHours(h0, 0, 0, 0); }
+      const hasta = new Date(d.getTime() + (m.duraHoras || 48) * 3600000);
+      if (m.hastaFecha && d > new Date(m.hastaFecha)) return;
+      out.push(Object.assign({}, m, { id: m.id + '@' + t.getTime(), desde: d.toISOString(), hasta: hasta.toISOString() }));
+    });
+  });
+  return out;
+}
 function magiaActiva() {
-  const l = MAGIA.lista || [], ahora = new Date();
+  const l = magiaExpandida(), ahora = new Date();
   if (MAGIA_FORZAR) return l.find((m) => m.id === MAGIA_FORZAR) || l[0] || null;
   return l.find((m) => (!m.para || m.para === 'ava') && new Date(m.desde) <= ahora && ahora < new Date(m.hasta)) || null;
 }
@@ -3368,7 +3389,7 @@ setInterval(comprobarMagia, 20000); setTimeout(comprobarMagia, 1500);
 function sinTildes(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 function magiasParaVer() {
   const ahora = new Date();
-  return (MAGIA.lista || []).filter((m) => (!m.para || m.para === 'ava') && new Date(m.desde) <= ahora && (m.verHasta ? ahora < new Date(m.verHasta) : ahora - new Date(m.desde) < 30 * 864e5))
+  return magiaExpandida().filter((m) => (!m.para || m.para === 'ava') && new Date(m.desde) <= ahora && (m.verHasta ? ahora < new Date(m.verHasta) : ahora - new Date(m.desde) < 30 * 864e5))
     .sort((a, b) => new Date(b.desde) - new Date(a.desde));
 }
 function pideMagia(t) {

@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.41';
-const VERSION_APP = '3.43';
+const VERSION_APP = '3.44';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -2751,7 +2751,7 @@ function bailarConLumi() {
 }
 
 /* ---------- juegos de Ava (cuestan estrellas, duran un rato y tienen un máximo al día) ---------- */
-const JUEGOS = [['deporte', '¡A moverse!', '🤸‍♀️', '#FF8A3D'], ['estatuas', 'Estatuas', '🗿', '#2A2150'], ['semaforo', 'Semáforo', '🚦', '#E0442B'], ['oido', 'Oído fino', '👂', '#2EA3A3'], ['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#3F5BD9'], ['topos', 'Topitos', '🐹', '#3FA556'], ['estrellas', 'Atrapa estrellas', '🌟', '#4D8DF7'], ['sombras', 'Sombras', '👤', '#8E2A4B'], ['helados', 'Heladería', '🍦', '#FF8FB1'], ['colorear', 'Colorear', '🎨', '#FFC23D']];
+const JUEGOS = [['deporte', '¡A moverse!', '🤸‍♀️', '#FF8A3D'], ['estatuas', 'Estatuas', '🗿', '#2A2150'], ['semaforo', 'Semáforo', '🚦', '#E0442B'], ['oido', 'Oído fino', '👂', '#2EA3A3'], ['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#3F5BD9'], ['topos', 'Topitos', '🐹', '#3FA556'], ['estrellas', 'Atrapa estrellas', '🌟', '#4D8DF7'], ['sombras', 'Sombras', '👤', '#8E2A4B'], ['cocina', 'Cocina de Lumi', '👩‍🍳', '#FF8FB1'], ['tienda', 'La tienda', '🛒', '#3FA556'], ['colorear', 'Colorear', '🎨', '#FFC23D']];
 function abrirJuegos() {
   if (siNoche()) return;
   sonido('burbuja');
@@ -2805,7 +2805,7 @@ function cabeceraJuego(nombre, extra) { return `<div class="barra-p"><b style="f
 function empezarJuego(id) {
   clearInterval(S.jLoop);
   const g = JUEGOS.find((x) => x[0] === id); avaAhora('Juegos', 'jugando a ' + g[1]);
-  ({ parejas: jParejas, globos: jGlobos, simon: jSimon, topos: jTopos, estrellas: jEstrellas, sombras: jSombras, semaforo: jSemaforo, oido: jOido, deporte: jDeporte, estatuas: jEstatuas, helados: () => jHeladeria(1), colorear: () => { cerrarJuegos(); abrirColorear(); } })[id]();
+  ({ parejas: jParejas, globos: jGlobos, simon: jSimon, topos: jTopos, estrellas: jEstrellas, sombras: jSombras, semaforo: jSemaforo, oido: jOido, deporte: jDeporte, estatuas: jEstatuas, cocina: jCocinaElegir, tienda: jTienda, helados: () => jHeladeria(1), colorear: () => { cerrarJuegos(); abrirColorear(); } })[id]();
   relojJuegos();
 }
 /* Parejas: memoria con dibujitos */
@@ -3744,7 +3744,52 @@ const LAMINAS = [
   ['Gato', '🐱', LAM('<ellipse cx="210" cy="215" rx="85" ry="60"/><circle cx="160" cy="120" r="62"/><path d="M110 85 L112 35 L145 65 Z"/><path d="M210 85 L208 35 L175 65 Z"/><circle cx="138" cy="112" r="10"/><circle cx="182" cy="112" r="10"/><path d="M152 135 L168 135 L160 146 Z"/><path d="M160 146 Q150 158 140 152 M160 146 Q170 158 180 152"/><path d="M290 220 Q350 210 340 150 Q335 125 320 130"/><path d="M100 140 H60 M102 150 H62 M220 140 H260 M218 150 H258"/><ellipse cx="160" cy="272" rx="22" ry="12"/><ellipse cx="250" cy="272" rx="22" ry="12"/>')],
   ['Arcoíris', '🌈', LAM('<path d="M40 240 A160 160 0 0 1 360 240 L335 240 A135 135 0 0 0 65 240 Z"/><path d="M65 240 A135 135 0 0 1 335 240 L310 240 A110 110 0 0 0 90 240 Z"/><path d="M90 240 A110 110 0 0 1 310 240 L285 240 A85 85 0 0 0 115 240 Z"/><path d="M115 240 A85 85 0 0 1 285 240 L260 240 A60 60 0 0 0 140 240 Z"/><path d="M20 260 Q20 225 55 228 Q65 200 95 215 Q125 210 120 245 Q130 275 95 272 H45 Q20 275 20 260 Z"/><path d="M280 260 Q280 225 315 228 Q325 200 355 215 Q385 210 380 245 Q390 275 355 272 H305 Q280 275 280 260 Z"/>')],
   ['Coche', '🚗', LAM('<path d="M40 200 V160 Q45 140 80 138 L125 90 Q140 75 170 75 H250 Q280 75 300 100 L330 138 Q365 142 365 170 V200 Z"/><path d="M135 135 L165 95 H200 V135 Z"/><path d="M215 135 V95 H250 Q268 95 280 110 L300 135 Z"/><circle cx="110" cy="205" r="35"/><circle cx="110" cy="205" r="14"/><circle cx="295" cy="205" r="35"/><circle cx="295" cy="205" r="14"/><rect x="340" y="160" width="20" height="14"/><path d="M10 245 H390"/>')],
-  ['Unicornio', '🦄', LAM('<ellipse cx="220" cy="200" rx="95" ry="55"/><path d="M140 175 Q110 120 125 85 Q140 60 170 70 Q200 80 190 120 Q185 150 170 175"/><path d="M135 80 L120 25 L155 70"/><circle cx="150" cy="95" r="7"/><path d="M175 80 Q215 75 210 120 Q205 140 185 150"/><rect x="150" y="245" width="20" height="40"/><rect x="190" y="248" width="20" height="38"/><rect x="250" y="248" width="20" height="38"/><rect x="285" y="243" width="20" height="40"/><path d="M312 185 Q360 170 355 230 Q345 250 330 240 Q340 205 312 205"/>')]
+  ['Unicornio', '🦄', LAM('<ellipse cx="220" cy="200" rx="95" ry="55"/><path d="M140 175 Q110 120 125 85 Q140 60 170 70 Q200 80 190 120 Q185 150 170 175"/><path d="M135 80 L120 25 L155 70"/><circle cx="150" cy="95" r="7"/><path d="M175 80 Q215 75 210 120 Q205 140 185 150"/><rect x="150" y="245" width="20" height="40"/><rect x="190" y="248" width="20" height="38"/><rect x="250" y="248" width="20" height="38"/><rect x="285" y="243" width="20" height="40"/><path d="M312 185 Q360 170 355 230 Q345 250 330 240 Q340 205 312 205"/>')],
+  ['Sol', '☀️', LAM('<circle cx="200" cy="150" r="70"/><circle cx="175" cy="135" r="9"/><circle cx="225" cy="135" r="9"/><path d="M170 170 Q200 195 230 170"/><path d="M200 50 L185 20 H215 Z"/><path d="M200 250 L185 280 H215 Z"/><path d="M100 150 L70 135 V165 Z"/><path d="M300 150 L330 135 V165 Z"/><path d="M130 80 L108 55 L135 58 Z"/><path d="M270 80 L292 55 L265 58 Z"/><path d="M130 220 L108 245 L135 242 Z"/><path d="M270 220 L292 245 L265 242 Z"/>')],
+  ['Luna y estrellas', '🌙', LAM('<path d="M210 40 A110 110 0 1 0 290 230 A90 90 0 1 1 210 40 Z"/><circle cx="190" cy="140" r="8"/><path d="M175 185 Q195 200 215 185"/><path d="M320 60 l8 18 l18 3 l-14 12 l4 18 l-16 -10 l-16 10 l4 -18 l-14 -12 l18 -3 Z"/><path d="M80 70 l6 14 l14 2 l-10 9 l3 14 l-13 -8 l-13 8 l3 -14 l-10 -9 l14 -2 Z"/><path d="M340 190 l6 14 l14 2 l-10 9 l3 14 l-13 -8 l-13 8 l3 -14 l-10 -9 l14 -2 Z"/>')],
+  ['Nube con lluvia', '🌧️', LAM('<path d="M90 160 Q60 160 62 130 Q65 100 100 105 Q110 60 160 65 Q190 30 240 55 Q290 45 300 95 Q345 95 340 135 Q338 165 300 160 Z"/><path d="M120 190 Q110 210 120 220 Q132 210 120 190 Z"/><path d="M180 200 Q170 220 180 230 Q192 220 180 200 Z"/><path d="M240 190 Q230 210 240 220 Q252 210 240 190 Z"/><path d="M290 205 Q280 225 290 235 Q302 225 290 205 Z"/><path d="M150 245 Q140 265 150 275 Q162 265 150 245 Z"/><path d="M215 250 Q205 270 215 280 Q227 270 215 250 Z"/>')],
+  ['Árbol', '🌳', LAM('<rect x="180" y="180" width="40" height="100"/><circle cx="200" cy="110" r="70"/><circle cx="140" cy="150" r="45"/><circle cx="260" cy="150" r="45"/><circle cx="175" cy="95" r="10"/><circle cx="230" cy="120" r="10"/><circle cx="150" cy="150" r="10"/><circle cx="255" cy="160" r="10"/><path d="M40 285 H360"/><path d="M330 285 Q320 255 340 245 Q355 260 345 285"/>')],
+  ['Manzana', '🍎', LAM('<path d="M200 90 Q260 50 300 100 Q340 170 290 240 Q250 290 200 260 Q150 290 110 240 Q60 170 100 100 Q140 50 200 90 Z"/><path d="M200 90 Q195 50 210 30"/><path d="M210 55 Q250 30 270 55 Q240 75 210 55 Z"/><path d="M130 130 Q120 160 130 180"/>')],
+  ['Fresa', '🍓', LAM('<path d="M200 270 Q100 200 110 120 Q120 80 200 85 Q280 80 290 120 Q300 200 200 270 Z"/><path d="M150 85 L165 50 L190 80 L200 40 L210 80 L235 50 L250 85 Q200 105 150 85 Z"/><path d="M160 130 l4 8 M200 125 l4 8 M240 130 l4 8 M180 165 l4 8 M220 165 l4 8 M200 205 l4 8 M165 195 l4 8 M235 195 l4 8"/>')],
+  ['Sandía', '🍉', LAM('<path d="M50 120 H350 A150 150 0 0 1 50 120 Z"/><path d="M75 120 H325 A125 125 0 0 1 75 120 Z"/><ellipse cx="150" cy="160" rx="6" ry="10"/><ellipse cx="200" cy="185" rx="6" ry="10"/><ellipse cx="250" cy="160" rx="6" ry="10"/><ellipse cx="175" cy="210" rx="6" ry="10"/><ellipse cx="225" cy="210" rx="6" ry="10"/>')],
+  ['Tarta', '🎂', LAM('<rect x="90" y="170" width="220" height="90" rx="10"/><rect x="120" y="110" width="160" height="60" rx="10"/><path d="M90 195 Q117 215 145 195 Q172 215 200 195 Q227 215 255 195 Q282 215 310 195"/><rect x="150" y="70" width="12" height="40"/><rect x="194" y="70" width="12" height="40"/><rect x="238" y="70" width="12" height="40"/><path d="M156 70 Q146 55 156 40 Q166 55 156 70 Z"/><path d="M200 70 Q190 55 200 40 Q210 55 200 70 Z"/><path d="M244 70 Q234 55 244 40 Q254 55 244 70 Z"/><path d="M60 262 H340"/>')],
+  ['Magdalena', '🧁', LAM('<path d="M120 160 L145 270 H255 L280 160 Z"/><path d="M160 160 L170 270 M200 160 V270 M240 160 L230 270"/><path d="M110 160 Q100 120 140 115 Q140 75 185 80 Q200 45 230 75 Q275 75 265 115 Q305 120 290 160 Z"/><circle cx="200" cy="50" r="16"/><path d="M200 34 Q205 18 220 14"/>')],
+  ['Regalo', '🎁', LAM('<rect x="90" y="130" width="220" height="140"/><rect x="80" y="100" width="240" height="40"/><rect x="185" y="100" width="30" height="170"/><path d="M200 100 Q140 40 130 80 Q130 105 200 100 Z"/><path d="M200 100 Q260 40 270 80 Q270 105 200 100 Z"/>')],
+  ['Globos', '🎈', LAM('<ellipse cx="140" cy="100" rx="50" ry="62"/><ellipse cx="250" cy="90" rx="50" ry="62"/><ellipse cx="200" cy="150" rx="45" ry="56"/><path d="M135 162 l-6 10 h12 Z"/><path d="M245 152 l-6 10 h12 Z"/><path d="M200 206 l-6 10 h12 Z"/><path d="M135 172 Q170 230 200 285 M245 162 Q220 230 200 285 M200 216 V285"/>')],
+  ['Barco', '⛵', LAM('<path d="M70 200 H330 L290 250 H110 Z"/><rect x="195" y="40" width="10" height="160"/><path d="M190 50 L100 185 H190 Z"/><path d="M210 60 L300 185 H210 Z"/><path d="M205 40 L250 25 L205 15 Z"/><path d="M20 265 Q60 250 100 265 Q140 280 180 265 Q220 250 260 265 Q300 280 340 265 Q370 255 390 262"/><circle cx="150" cy="225" r="8"/><circle cx="200" cy="225" r="8"/><circle cx="250" cy="225" r="8"/>')],
+  ['Avión', '✈️', LAM('<path d="M40 150 Q40 125 80 125 H300 Q360 125 370 150 Q360 175 300 175 H80 Q40 175 40 150 Z"/><path d="M170 125 L230 50 H260 L230 125 Z"/><path d="M170 175 L230 250 H260 L230 175 Z"/><path d="M70 125 L50 80 H75 L105 125 Z"/><circle cx="300" cy="145" r="10"/><circle cx="265" cy="145" r="10"/><circle cx="230" cy="145" r="10"/><circle cx="195" cy="145" r="10"/>')],
+  ['Tren', '🚂', LAM('<rect x="40" y="130" width="150" height="90"/><rect x="60" y="80" width="70" height="50"/><rect x="200" y="140" width="150" height="80"/><rect x="150" y="70" width="30" height="60"/><path d="M140 70 H190 L180 50 H150 Z"/><circle cx="80" cy="235" r="25"/><circle cx="150" cy="235" r="25"/><circle cx="240" cy="235" r="25"/><circle cx="310" cy="235" r="25"/><rect x="220" y="155" width="40" height="30"/><rect x="290" y="155" width="40" height="30"/><path d="M190 190 H200 M10 262 H390"/>')],
+  ['Bicicleta', '🚲', LAM('<circle cx="100" cy="200" r="60"/><circle cx="300" cy="200" r="60"/><circle cx="100" cy="200" r="10"/><circle cx="300" cy="200" r="10"/><path d="M100 200 L170 120 H270 L300 200 M170 120 L200 200 L270 120 M200 200 H100"/><path d="M160 105 H200 M270 120 L260 85 H300"/>')],
+  ['Castillo', '🏰', LAM('<rect x="100" y="120" width="200" height="160"/><path d="M100 120 V95 H125 V120 M150 120 V95 H175 V120 M225 120 V95 H250 V120 M275 120 V95 H300 V120"/><rect x="40" y="90" width="60" height="190"/><rect x="300" y="90" width="60" height="190"/><path d="M35 90 L70 30 L105 90 Z"/><path d="M295 90 L330 30 L365 90 Z"/><path d="M170 280 V210 Q200 170 230 210 V280 Z"/><rect x="130" y="150" width="30" height="35"/><rect x="240" y="150" width="30" height="35"/><path d="M70 30 V10 L95 18 L70 25"/><path d="M330 30 V10 L355 18 L330 25"/>')],
+  ['Corona', '👑', LAM('<path d="M70 230 L60 90 L135 160 L200 70 L265 160 L340 90 L330 230 Z"/><rect x="70" y="230" width="260" height="35"/><circle cx="200" cy="180" r="20"/><circle cx="125" cy="195" r="14"/><circle cx="275" cy="195" r="14"/><circle cx="60" cy="88" r="10"/><circle cx="200" cy="66" r="10"/><circle cx="340" cy="88" r="10"/>')],
+  ['Muñeco de nieve', '⛄', LAM('<circle cx="200" cy="215" r="65"/><circle cx="200" cy="115" r="45"/><rect x="165" y="40" width="70" height="40"/><rect x="150" y="78" width="100" height="10"/><circle cx="185" cy="108" r="6"/><circle cx="215" cy="108" r="6"/><path d="M200 120 L235 128 L200 132 Z"/><path d="M160 150 Q200 170 240 150 L245 165 Q200 185 155 165 Z"/><circle cx="200" cy="200" r="7"/><circle cx="200" cy="230" r="7"/><path d="M140 190 L85 150 M260 190 L315 150"/>')],
+  ['Árbol de Navidad', '🎄', LAM('<path d="M200 30 L260 110 H230 L290 190 H255 L320 260 H80 L145 190 H110 L170 110 H140 Z"/><rect x="180" y="260" width="40" height="30"/><circle cx="185" cy="105" r="9"/><circle cx="230" cy="160" r="9"/><circle cx="160" cy="175" r="9"/><circle cx="250" cy="230" r="9"/><circle cx="140" cy="235" r="9"/><circle cx="200" cy="215" r="9"/><path d="M200 8 l6 13 l14 2 l-10 9 l3 14 l-13 -7 l-13 7 l3 -14 l-10 -9 l14 -2 Z"/>')],
+  ['Calcetín navideño', '🧦', LAM('<rect x="140" y="30" width="110" height="40" rx="8"/><path d="M150 70 H240 V190 Q240 260 170 265 Q110 268 100 230 Q95 195 150 185 Z"/><path d="M150 120 H240 M150 160 H240"/><circle cx="195" cy="140" r="10"/>')],
+  ['Bola de Navidad', '🔴', LAM('<circle cx="200" cy="170" r="100"/><rect x="180" y="55" width="40" height="22"/><path d="M200 55 Q185 25 200 15 Q215 25 200 55"/><path d="M105 140 Q200 110 295 140"/><path d="M103 195 Q200 225 297 195"/><path d="M150 168 l6 10 l-6 10 l-6 -10 Z M200 168 l6 10 l-6 10 l-6 -10 Z M250 168 l6 10 l-6 10 l-6 -10 Z"/>')],
+  ['Reno', '🦌', LAM('<ellipse cx="230" cy="200" rx="85" ry="45"/><path d="M150 190 Q120 150 135 115 Q145 90 175 100 Q195 110 185 140 Q180 160 170 175"/><circle cx="140" cy="118" r="10"/><circle cx="160" cy="105" r="5"/><path d="M160 95 L150 55 L130 45 M150 55 L165 35 M175 95 L195 55 L215 45 M195 55 L180 35"/><rect x="165" y="235" width="16" height="45"/><rect x="200" y="238" width="16" height="42"/><rect x="250" y="238" width="16" height="42"/><rect x="285" y="232" width="16" height="45"/><path d="M315 190 Q335 180 330 165"/>')],
+  ['Perro', '🐶', LAM('<ellipse cx="220" cy="210" rx="90" ry="50"/><circle cx="140" cy="130" r="55"/><path d="M95 105 Q70 150 90 175 Q110 160 105 120 Z"/><path d="M185 105 Q210 150 190 175 Q170 160 175 120 Z"/><circle cx="125" cy="125" r="8"/><circle cx="160" cy="125" r="8"/><ellipse cx="142" cy="150" rx="12" ry="9"/><path d="M142 160 Q130 175 120 168 M142 160 Q155 175 165 168"/><rect x="160" y="245" width="20" height="35"/><rect x="250" y="245" width="20" height="35"/><path d="M305 195 Q345 170 340 140"/>')],
+  ['Conejo', '🐰', LAM('<ellipse cx="200" cy="210" rx="75" ry="65"/><circle cx="200" cy="120" r="50"/><ellipse cx="175" cy="45" rx="15" ry="45"/><ellipse cx="225" cy="45" rx="15" ry="45"/><circle cx="183" cy="112" r="7"/><circle cx="217" cy="112" r="7"/><path d="M193 130 H207 L200 138 Z"/><path d="M200 138 Q190 150 180 145 M200 138 Q210 150 220 145"/><circle cx="270" cy="230" r="18"/><ellipse cx="165" cy="270" rx="25" ry="12"/><ellipse cx="235" cy="270" rx="25" ry="12"/>')],
+  ['Pájaro', '🐦', LAM('<ellipse cx="200" cy="160" rx="90" ry="65"/><circle cx="270" cy="110" r="40"/><path d="M305 105 L345 115 L305 125 Z"/><circle cx="280" cy="100" r="7"/><path d="M160 140 Q200 120 230 160 Q190 190 150 170 Z"/><path d="M115 150 L50 120 L70 170 L60 200 L120 180"/><path d="M180 222 V265 L165 275 M180 265 L195 275 M220 222 V265 L205 275 M220 265 L235 275"/>')],
+  ['Búho', '🦉', LAM('<ellipse cx="200" cy="170" rx="95" ry="110"/><circle cx="160" cy="120" r="32"/><circle cx="240" cy="120" r="32"/><circle cx="160" cy="120" r="12"/><circle cx="240" cy="120" r="12"/><path d="M190 145 L200 165 L210 145 Z"/><path d="M110 75 L120 45 L150 75 M290 75 L280 45 L250 75"/><path d="M140 200 Q160 215 180 200 M180 225 Q200 240 220 225 M220 200 Q240 215 260 200"/><path d="M110 170 Q70 210 115 250 M290 170 Q330 210 285 250"/><path d="M170 280 l-10 12 M185 280 v14 M215 280 v14 M230 280 l10 12"/>')],
+  ['Tortuga', '🐢', LAM('<path d="M90 200 Q100 90 200 85 Q300 90 310 200 Z"/><path d="M150 200 L170 140 H230 L250 200 M170 140 L150 100 M230 140 L250 100 M200 140 V88"/><rect x="80" y="200" width="240" height="20" rx="10"/><circle cx="345" cy="175" r="32"/><circle cx="352" cy="165" r="6"/><ellipse cx="120" cy="240" rx="20" ry="14"/><ellipse cx="280" cy="240" rx="20" ry="14"/><path d="M80 210 L55 220 L80 225"/>')],
+  ['Caracol', '🐌', LAM('<path d="M70 250 H330 Q360 250 350 225 L300 225"/><circle cx="200" cy="160" r="80"/><path d="M200 160 m-50 0 a50 50 0 1 1 50 50 a30 30 0 1 1 -30 -30 a12 12 0 1 1 12 12"/><path d="M280 225 Q320 220 320 170 Q320 140 340 140 Q360 140 355 175 Q350 230 300 240"/><path d="M325 145 L315 105 M345 142 L355 105"/><circle cx="315" cy="100" r="7"/><circle cx="356" cy="100" r="7"/>')],
+  ['Mariquita', '🐞', LAM('<ellipse cx="200" cy="165" rx="110" ry="95"/><path d="M200 70 V260"/><circle cx="200" cy="72" r="45"/><circle cx="185" cy="65" r="7"/><circle cx="215" cy="65" r="7"/><circle cx="145" cy="130" r="18"/><circle cx="255" cy="130" r="18"/><circle cx="135" cy="200" r="18"/><circle cx="265" cy="200" r="18"/><circle cx="175" cy="235" r="12"/><circle cx="225" cy="235" r="12"/><path d="M180 30 L165 5 M220 30 L235 5"/>')],
+  ['Abeja', '🐝', LAM('<ellipse cx="200" cy="175" rx="100" ry="70"/><path d="M150 112 Q140 175 150 238 M200 105 V245 M250 112 Q260 175 250 238"/><circle cx="105" cy="160" r="40"/><circle cx="95" cy="150" r="7"/><path d="M95 175 Q105 185 115 175"/><ellipse cx="180" cy="80" rx="40" ry="30"/><ellipse cx="250" cy="80" rx="40" ry="30"/><path d="M300 175 L330 175"/><path d="M90 122 L75 90 M110 120 L118 85"/>')],
+  ['Dinosaurio', '🦕', LAM('<path d="M60 230 Q60 150 160 150 Q230 150 260 120 Q270 60 300 40 Q340 30 345 60 Q340 80 315 80 Q300 120 300 180 Q300 230 250 235 Q310 240 380 225 Q330 260 250 255 L240 285 H215 L220 255 H140 L135 285 H110 L112 250 Q60 250 60 230 Z"/><circle cx="320" cy="55" r="6"/><path d="M150 150 L165 125 L180 150 M190 148 L205 122 L220 145 M228 138 L245 112 L255 128"/>')],
+  ['Elefante', '🐘', LAM('<ellipse cx="220" cy="170" rx="110" ry="80"/><circle cx="120" cy="130" r="60"/><path d="M80 110 Q30 130 50 200 Q70 230 95 180 Q80 150 95 130"/><path d="M85 165 Q60 230 75 270 Q90 280 95 265 Q85 225 110 185"/><circle cx="125" cy="115" r="8"/><rect x="140" y="230" width="35" height="50"/><rect x="200" y="235" width="35" height="45"/><rect x="260" y="235" width="35" height="45"/><path d="M330 160 Q355 170 350 200"/>')],
+  ['Pulpo', '🐙', LAM('<path d="M110 170 Q100 60 200 55 Q300 60 290 170 Z"/><circle cx="165" cy="125" r="14"/><circle cx="235" cy="125" r="14"/><path d="M180 150 Q200 165 220 150"/><path d="M110 170 Q90 230 60 240 Q90 250 130 200"/><path d="M140 175 Q130 250 105 275 Q150 270 165 185"/><path d="M180 178 Q185 260 175 285 Q210 270 205 180"/><path d="M220 178 Q235 260 245 285 Q270 260 240 178"/><path d="M260 175 Q290 250 310 270 Q320 240 280 172"/><path d="M290 170 Q320 220 345 230 Q330 200 300 160"/>')],
+  ['Ballena', '🐳', LAM('<path d="M50 180 Q50 90 170 90 Q300 90 320 170 L370 130 L360 190 L380 240 L320 200 Q290 250 170 250 Q50 250 50 180 Z"/><circle cx="120" cy="150" r="10"/><path d="M80 200 Q170 225 280 195"/><path d="M160 90 Q150 50 130 45 M160 90 Q165 45 185 35 M160 90 Q175 60 200 55"/>')],
+  ['Oso', '🐻', LAM('<ellipse cx="200" cy="215" rx="85" ry="70"/><circle cx="200" cy="110" r="60"/><circle cx="148" cy="60" r="22"/><circle cx="252" cy="60" r="22"/><circle cx="180" cy="100" r="8"/><circle cx="220" cy="100" r="8"/><ellipse cx="200" cy="130" rx="25" ry="18"/><ellipse cx="200" cy="122" rx="9" ry="6"/><ellipse cx="200" cy="220" rx="45" ry="40"/><ellipse cx="150" cy="275" rx="28" ry="14"/><ellipse cx="250" cy="275" rx="28" ry="14"/>')],
+  ['Pato', '🦆', LAM('<path d="M70 190 Q60 260 200 260 Q320 260 330 190 Q300 205 240 190 Q260 140 230 105 Q200 75 160 95 Q130 115 150 165 Q100 170 70 190 Z"/><path d="M150 112 Q110 115 100 130 Q130 140 160 128"/><circle cx="185" cy="115" r="7"/><path d="M200 200 Q240 195 270 215 Q235 230 200 220 Z"/><path d="M20 275 Q100 260 200 275 Q300 290 380 272"/>')],
+  ['Gallina', '🐔', LAM('<ellipse cx="200" cy="190" rx="100" ry="75"/><circle cx="130" cy="110" r="42"/><path d="M105 75 Q110 50 125 65 Q132 45 145 65 Q160 55 155 78"/><path d="M90 110 L65 120 L90 128 Z"/><path d="M98 135 Q95 155 108 150"/><circle cx="125" cy="105" r="7"/><path d="M190 170 Q240 150 270 190 Q230 215 190 200 Z"/><path d="M295 170 Q340 150 330 120 M300 190 Q350 190 355 160"/><path d="M180 262 V285 M220 262 V285"/>')],
+  ['Cerdito', '🐷', LAM('<ellipse cx="210" cy="180" rx="115" ry="80"/><circle cx="120" cy="150" r="55"/><path d="M90 105 L85 70 L115 95 M140 98 L150 65 L160 100"/><ellipse cx="95" cy="165" rx="22" ry="17"/><circle cx="88" cy="165" r="4"/><circle cx="102" cy="165" r="4"/><circle cx="115" cy="135" r="7"/><circle cx="145" cy="135" r="7"/><rect x="140" y="245" width="25" height="35"/><rect x="190" y="250" width="25" height="30"/><rect x="250" y="250" width="25" height="30"/><rect x="290" y="240" width="25" height="40"/><path d="M325 170 q20 -10 15 10 q-5 15 15 10"/>')],
+  ['Ratón', '🐭', LAM('<ellipse cx="220" cy="200" rx="100" ry="60"/><circle cx="130" cy="150" r="45"/><circle cx="105" cy="105" r="28"/><circle cx="160" cy="100" r="28"/><circle cx="120" cy="145" r="6"/><circle cx="150" cy="145" r="6"/><circle cx="92" cy="165" r="9"/><path d="M90 175 H55 M92 182 L58 195 M95 168 L60 155"/><path d="M318 200 Q370 200 360 150 Q355 120 330 125"/><ellipse cx="170" cy="258" rx="22" ry="10"/><ellipse cx="270" cy="258" rx="22" ry="10"/>')],
+  ['Princesa', '👸', LAM('<circle cx="200" cy="85" r="45"/><path d="M165 45 L170 15 L190 35 L200 10 L210 35 L230 15 L235 45 Z"/><circle cx="185" cy="82" r="6"/><circle cx="215" cy="82" r="6"/><path d="M188 102 Q200 112 212 102"/><path d="M155 85 Q140 150 165 160 M245 85 Q260 150 235 160"/><path d="M180 130 H220 L230 180 H170 Z"/><path d="M170 180 H230 L300 285 H100 Z"/><path d="M180 140 L130 200 M220 140 L270 200"/><path d="M140 230 Q200 250 260 230"/>')],
+  ['Hada', '🧚', LAM('<circle cx="200" cy="80" r="35"/><circle cx="188" cy="78" r="5"/><circle cx="212" cy="78" r="5"/><path d="M190 95 Q200 103 210 95"/><path d="M175 120 H225 L245 220 H155 Z"/><path d="M175 125 Q100 60 90 120 Q90 175 170 150 Z"/><path d="M225 125 Q300 60 310 120 Q310 175 230 150 Z"/><path d="M170 160 Q115 210 135 230 Q160 230 175 175 Z"/><path d="M230 160 Q285 210 265 230 Q240 230 225 175 Z"/><path d="M185 220 V280 M215 220 V280"/><path d="M240 150 L300 40"/><path d="M300 40 l5 11 l12 2 l-9 8 l2 12 l-10 -6 l-10 6 l2 -12 l-9 -8 l12 -2 Z"/>')],
+  ['Camión', '🚚', LAM('<rect x="30" y="90" width="200" height="130"/><path d="M230 130 H310 L360 180 V220 H230 Z"/><path d="M245 145 H300 L335 180 H245 Z"/><circle cx="90" cy="230" r="30"/><circle cx="90" cy="230" r="11"/><circle cx="300" cy="230" r="30"/><circle cx="300" cy="230" r="11"/><path d="M60 120 H200 M60 150 H200 M60 180 H200"/><path d="M10 262 H390"/>')],
+  ['Casa del árbol', '🛖', LAM('<rect x="180" y="190" width="40" height="95"/><circle cx="200" cy="120" r="95"/><rect x="140" y="110" width="120" height="80"/><path d="M130 112 L200 60 L270 112 Z"/><rect x="185" y="140" width="30" height="50"/><rect x="150" y="125" width="25" height="25"/><path d="M230 190 L250 285 M240 210 H252 M243 235 H256 M247 260 H260"/><path d="M40 285 H360"/>')],
+  ['Cohete espacial y planeta', '🪐', LAM('<circle cx="120" cy="170" r="70"/><ellipse cx="120" cy="170" rx="120" ry="25"/><circle cx="100" cy="150" r="12"/><circle cx="145" cy="195" r="8"/><path d="M300 40 Q330 70 328 140 H272 Q270 70 300 40 Z"/><circle cx="300" cy="90" r="14"/><path d="M272 115 L250 160 L272 150 Z M328 115 L350 160 L328 150 Z"/><path d="M282 140 Q300 200 318 140 Z"/><circle cx="360" cy="250" r="8"/><circle cx="230" cy="40" r="6"/><circle cx="40" cy="40" r="7"/>')],
+  ['Mar y peces', '🐠', LAM('<path d="M10 60 Q60 40 110 60 Q160 80 210 60 Q260 40 310 60 Q350 75 390 60"/><path d="M60 140 Q100 105 140 140 Q100 175 60 140 Z"/><path d="M140 140 L165 120 V160 Z"/><circle cx="80" cy="135" r="5"/><path d="M230 200 Q280 160 330 200 Q280 240 230 200 Z"/><path d="M330 200 L360 175 V225 Z"/><circle cx="255" cy="195" r="5"/><path d="M40 290 Q50 230 70 290 M80 290 Q95 220 105 290 M300 290 Q310 240 325 290"/><circle cx="200" cy="120" r="8"/><circle cx="215" cy="95" r="5"/><path d="M150 270 Q200 230 250 270 Z"/>')]
 ];
 const CZ = { color: '#E0442B', grosor: 14, herr: 'cubo', pasos: [], lam: 0 };
 const CZ_COL = ['#E0442B', '#FF7A59', '#FFC23D', '#FFE36E', '#3FA556', '#8BD17C', '#4D8DF7', '#7FD3F7', '#7C5CFF', '#E85D9A', '#FFB3D1', '#8B5A2B', '#2A2150', '#9E9E9E', '#FFFFFF'];
@@ -3879,7 +3924,7 @@ function pintaHeladeria() {
   <div class="hel-btns"><div class="hel-fila">${[['cono', '🍦 Cono'], ['tarrina', '🥣 Tarrina']].map((b) => `<button class="hel-b${j.hecho.base === b[0] ? ' on' : ''}" onclick="helBase('${b[0]}')">${b[1]}</button>`).join('')}</div>
   <div class="hel-fila">${SABORES.slice(0, j.nivel === 1 ? 4 : 6).map((s) => `<button class="hel-sab" style="background:${s[1]}" onclick="helBola('${s[0]}')" aria-label="${s[2]}"><span>${s[0] === 'limon' ? 'limón' : s[0]}</span></button>`).join('')}</div>
   <div class="hel-fila">${TOPPINGS.map((t) => `<button class="hel-b${j.hecho.top === t[0] ? ' on' : ''}" onclick="helTop('${t[0]}')">${t[1] || '🚫'} ${t[0] === 'nada' ? 'Nada' : t[0] === 'cereza' ? 'Cereza' : t[0] === 'chispas' ? 'Chispas' : 'Sirope'}</button>`).join('')}</div>
-  <div class="hel-fila"><button class="hel-b" onclick="helQuitar()">↩️ Quitar</button><button class="hel-b hel-servir" onclick="helServir()">¡Servir! 🛎️</button></div></div></div></div>`;
+  <div class="hel-fila"><button class="hel-b" onclick="jCocinaElegir()">↩️ Cambiar de cocina</button><button class="hel-b" onclick="helQuitar()">↩️ Quitar</button><button class="hel-b hel-servir" onclick="helServir()">¡Servir! 🛎️</button></div></div></div></div>`;
 }
 function helBase(b) { S.juego.hecho.base = b; sonido('pop'); pintaHeladeria(); }
 function helBola(b) { const h = S.juego.hecho; if (!h.base) { hablar('Primero elige: ¿cono o tarrina?'); return; } if (h.bolas.length >= 3) { hablar('¡Uy! Más de tres bolas se caen.'); return; } h.bolas.push(b); sonido('burbuja'); pintaHeladeria(); }
@@ -3908,3 +3953,177 @@ function helCobrar() {
   hablar('¿Cuánto cuesta? Cuenta: cada bola un euro' + (p.base === 'cono' ? ', el cono un euro' : '') + (p.top !== 'nada' ? ' y lo de encima otro euro' : '') + '.');
 }
 function helPaga(n) { const j = S.juego; if (n !== j.pedido.precio) { sonido('error'); hablar('Mmm, cuenta otra vez con los dedos.'); return; } j.pagado = true; sonido('coin'); helServir(); }
+
+/* ===================== 3.44 · COCINA DE LUMI: heladería, pizzería y pastelería (colores, contar, leer y sumar) ===================== */
+const RECETAS_C = {
+  pizza: { nombre: '🍕 Pizzería de Lumi', que: 'una pizza',
+    pasos: [{ k: 'masa', t: 'uno', ops: [['fina', 'Masa fina', '#F3D08A'], ['gorda', 'Masa gorda', '#E2A955']] },
+      { k: 'salsa', t: 'uno', ops: [['tomate', 'Tomate', '#D9412B'], ['nata', 'Nata', '#FFF4D2']] },
+      { k: 'ing', t: 'varios', max: 4, ops: [['queso', 'Queso', '#FFD54A'], ['jamon', 'Jamón', '#F48FB1'], ['champi', 'Champiñón', '#A1887F'], ['aceituna', 'Aceitunas', '#3E3E3E'], ['pimiento', 'Pimiento', '#43A047'], ['pina', 'Piña', '#FFE03A'], ['maiz', 'Maíz', '#F9A825']] }],
+    frase: (p) => `una pizza de ${p.masa === 'fina' ? 'masa fina' : 'masa gorda'}, con salsa de ${p.salsa}, con ${listaY(p.ing.map((x) => RECETAS_C.pizza.pasos[2].ops.find((o) => o[0] === x)[1].toLowerCase()))}`,
+    precio: (p) => 2 + p.ing.length, precioTxt: 'La pizza 2 €, y cada ingrediente 1 €' },
+  pastel: { nombre: '🎂 Pastelería de Lumi', que: 'una tarta',
+    pasos: [{ k: 'bizcocho', t: 'uno', ops: [['chocolate', 'Chocolate', '#7B4A2E'], ['vainilla', 'Vainilla', '#F6E3A8'], ['fresa', 'Fresa', '#F7A1B9']] },
+      { k: 'crema', t: 'uno', ops: [['rosa', 'Crema rosa', '#FF9EC4'], ['blanca', 'Crema blanca', '#FFFFFF'], ['azul', 'Crema azul', '#8FD3FF'], ['marron', 'Crema de chocolate', '#8A5434']] },
+      { k: 'deco', t: 'uno', ops: [['corazones', '❤️ Corazones', '#E0442B'], ['estrellas', '⭐ Estrellas', '#FFC23D'], ['chispas', '✨ Chispas', '#7C5CFF'], ['fresas', '🍓 Fresas', '#D7263D']] },
+      { k: 'velas', t: 'contar', min: 1, max: 7 }],
+    frase: (p) => `una tarta de ${p.bizcocho}, con ${RECETAS_C.pastel.pasos[1].ops.find((o) => o[0] === p.crema)[1].toLowerCase()}, decorada con ${p.deco} y con ${p.velas} ${p.velas === 1 ? 'vela' : 'velas'}`,
+    precio: (p) => 3 + p.velas, precioTxt: 'La tarta 3 €, y cada vela 1 €' }
+};
+function listaY(l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : (l[0] || 'nada'); }
+function jCocinaElegir() {
+  S.juego = { tipo: 'cocina-elegir' };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('👩‍🍳 Cocina de Lumi') + `<div class="mus-zona"><div class="es-lumi baila">${lumiImg(120, 'celebra')}</div><h2>¿Qué quieres cocinar hoy?</h2><div class="mus-grid"><button class="mus-btn" style="background:#FF8FB1" onclick="jHeladeria(1)"><span>🍦</span>Helados</button><button class="mus-btn" style="background:#E0442B" onclick="jCocina('pizza',1)"><span>🍕</span>Pizzas</button><button class="mus-btn" style="background:#7C5CFF" onclick="jCocina('pastel',1)"><span>🎂</span>Tartas</button></div></div>`;
+  hablar('¿Qué quieres cocinar hoy? ¿Helados, pizzas o tartas?');
+}
+function jCocina(rec, nivel) {
+  const R = RECETAS_C[rec];
+  const j = S.juego && S.juego.tipo === 'cocina' && S.juego.rec === rec ? S.juego : { tipo: 'cocina', rec, nivel: nivel || 1, bien: 0 };
+  if (nivel) j.nivel = nivel; S.juego = j; j.pagado = false;
+  const p = { cliente: al(CLIENTES) }, h = {};
+  R.pasos.forEach((ps) => {
+    if (ps.t === 'uno') { p[ps.k] = al(ps.ops)[0]; h[ps.k] = ''; }
+    if (ps.t === 'varios') { const n = j.nivel === 1 ? rnd(1, 2) : j.nivel === 2 ? rnd(2, 3) : rnd(2, 4); p[ps.k] = mezcla(ps.ops.map((o) => o[0])).slice(0, n); h[ps.k] = []; }
+    if (ps.t === 'contar') { p[ps.k] = rnd(ps.min, j.nivel === 1 ? 4 : ps.max); h[ps.k] = 0; }
+  });
+  j.pedido = p; j.hecho = h; pintaCocina();
+  hablar(al(['¡Hola! Quiero ', '¡Buenas! Me preparas ', '¡Hola, cocinera! Quiero ']) + R.frase(p) + '.');
+}
+function svgPizza(h, peq) {
+  const R = RECETAS_C.pizza, cx = 120, cy = 120, col = (k, v) => ((R.pasos.find((x) => x.k === k).ops.find((o) => o[0] === v)) || [])[2];
+  let s = h.masa ? `<circle cx="${cx}" cy="${cy}" r="${h.masa === 'gorda' ? 112 : 106}" fill="${col('masa', h.masa)}" stroke="#a9742f" stroke-width="3"/>` : `<circle cx="${cx}" cy="${cy}" r="106" fill="#f3f0ea" stroke="#ccc" stroke-dasharray="8 6" stroke-width="3"/><text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="15" fill="#8E86B5">Elige la masa</text>`;
+  if (h.masa && h.salsa) s += `<circle cx="${cx}" cy="${cy}" r="${h.masa === 'gorda' ? 92 : 94}" fill="${col('salsa', h.salsa)}"/>`;
+  const sitios = [[0, -55], [48, -25], [40, 40], [-15, 60], [-55, 15], [-38, -42], [10, 5], [62, 12], [-62, -10], [20, -70]];
+  (h.ing || []).forEach((g, gi) => sitios.slice(0, 7).forEach(([dx, dy], k) => {
+    const x = cx + dx + ((gi * 13 + k * 7) % 17) - 8, y = cy + dy + ((gi * 11 + k * 5) % 15) - 7;
+    if (g === 'queso') s += `<circle cx="${x}" cy="${y}" r="11" fill="#FFD54A" opacity=".95"/>`;
+    if (g === 'jamon') s += `<rect x="${x - 9}" y="${y - 8}" width="18" height="16" rx="5" fill="#F48FB1" stroke="#c9507a"/>`;
+    if (g === 'champi') s += `<path d="M${x - 9} ${y} A9 9 0 0 1 ${x + 9} ${y} Z" fill="#A1887F" stroke="#6d4c41"/><rect x="${x - 3}" y="${y}" width="6" height="7" fill="#EFEBE9" stroke="#6d4c41"/>`;
+    if (g === 'aceituna') s += `<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#2b2b2b" stroke-width="5"/>`;
+    if (g === 'pimiento') s += `<path d="M${x - 10} ${y + 4} Q${x} ${y - 10} ${x + 10} ${y + 4}" fill="none" stroke="#43A047" stroke-width="5" stroke-linecap="round"/>`;
+    if (g === 'pina') s += `<path d="M${x} ${y - 9} L${x + 9} ${y + 7} L${x - 9} ${y + 7} Z" fill="#FFE03A" stroke="#c9a400"/>`;
+    if (g === 'maiz') s += `<circle cx="${x - 4}" cy="${y}" r="4" fill="#F9A825"/><circle cx="${x + 4}" cy="${y + 3}" r="4" fill="#F9A825"/>`;
+  }));
+  return `<svg viewBox="0 0 240 240" class="${peq ? 'coc-peq' : 'coc-svg'}">${s}</svg>`;
+}
+function svgTarta(h, peq) {
+  const R = RECETAS_C.pastel, col = (k, v) => ((R.pasos.find((x) => x.k === k).ops.find((o) => o[0] === v)) || [])[2];
+  let s = '<ellipse cx="120" cy="215" rx="105" ry="16" fill="#E9E4FA" stroke="#b9b0d9" stroke-width="2"/>';
+  if (h.bizcocho) s += `<rect x="40" y="120" width="160" height="90" rx="10" fill="${col('bizcocho', h.bizcocho)}" stroke="#5a4636" stroke-width="2.5"/><path d="M40 165 H200" stroke="#fff" stroke-width="5" opacity=".6"/>`;
+  else s += '<text x="120" y="160" text-anchor="middle" font-size="15" fill="#8E86B5">Elige el bizcocho</text>';
+  if (h.bizcocho && h.crema) s += `<path d="M36 125 Q36 108 55 108 H185 Q204 108 204 125 V132 Q192 150 180 132 Q168 152 156 132 Q144 150 132 132 Q120 152 108 132 Q96 150 84 132 Q72 152 60 132 Q48 150 36 132 Z" fill="${col('crema', h.crema)}" stroke="#7a6a8a" stroke-width="2"/>`;
+  if (h.bizcocho && h.deco) { const e = { corazones: '❤️', estrellas: '⭐', chispas: '✨', fresas: '🍓' }[h.deco]; [60, 95, 130, 165].forEach((x) => { s += `<text x="${x}" y="192" font-size="22" text-anchor="middle">${e}</text>`; }); }
+  const n = h.velas || 0; for (let i = 0; i < n; i++) { const x = 120 - (n - 1) * 11 + i * 22; s += `<rect x="${x - 4}" y="72" width="8" height="38" rx="3" fill="${['#4D8DF7', '#E85D9A', '#3FA556', '#FFC23D'][i % 4]}" stroke="#555" stroke-width="1"/><path d="M${x} 72 Q${x - 7} 60 ${x} 50 Q${x + 7} 60 ${x} 72 Z" fill="#FFB300" stroke="#e65100" stroke-width="1"/>`; }
+  return `<svg viewBox="0 0 240 240" class="${peq ? 'coc-peq' : 'coc-svg'}">${s}</svg>`;
+}
+function svgCocina(rec, h, peq) { return rec === 'pizza' ? svgPizza(h, peq) : svgTarta(h, peq); }
+function pintaCocina() {
+  const j = S.juego, R = RECETAS_C[j.rec], p = j.pedido, div = document.querySelector('.juegos'); if (!div) return;
+  const ver = j.nivel === 1 ? svgCocina(j.rec, p, true) : `<p class="hel-txt">${esc(R.frase(p).charAt(0).toUpperCase() + R.frase(p).slice(1))}.</p>`;
+  let bots = '';
+  R.pasos.forEach((ps) => {
+    if (ps.t === 'contar') { bots += `<div class="hel-fila coc-cont"><b>🕯️ Velas:</b><button class="hel-b" onclick="cocCont('${ps.k}',-1)">−</button><span class="coc-n">${j.hecho[ps.k]}</span><button class="hel-b" onclick="cocCont('${ps.k}',1)">+</button></div>`; return; }
+    bots += `<div class="hel-fila">${ps.ops.map((o) => { const on = ps.t === 'uno' ? j.hecho[ps.k] === o[0] : j.hecho[ps.k].indexOf(o[0]) >= 0; return `<button class="hel-b coc-op${on ? ' on' : ''}" onclick="cocElige('${ps.k}','${o[0]}')"><i style="background:${o[2]}"></i>${esc(o[1])}</button>`; }).join('')}</div>`;
+  });
+  div.innerHTML = cabeceraJuego(R.nombre, `nivel ${j.nivel} · ${j.bien} 😋`) + `<div class="hel-zona"><div class="hel-cliente"><span class="hel-cara">${p.cliente}</span><div class="hel-bocadillo">${ver}<button class="mini gris" onclick="hablar('Quiero '+RECETAS_C[S.juego.rec].frase(S.juego.pedido)+'.')">🔊 Otra vez</button></div></div>
+  <div class="hel-mostrador"><div class="hel-hecho">${svgCocina(j.rec, j.hecho)}</div><div class="hel-btns">${bots}<div class="hel-fila"><button class="hel-b" onclick="jCocinaElegir()">↩️ Cambiar de cocina</button><button class="hel-b hel-servir" onclick="cocServir()">¡Servir! 🛎️</button></div></div></div></div>`;
+}
+function cocElige(k, v) { const j = S.juego, ps = RECETAS_C[j.rec].pasos.find((x) => x.k === k); if (ps.t === 'uno') j.hecho[k] = j.hecho[k] === v ? '' : v; else { const l = j.hecho[k], i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else if (l.length < (ps.max || 4)) l.push(v); else hablar('¡Ya hay muchos! Quita alguno.'); } sonido('pop'); pintaCocina(); }
+function cocCont(k, d) { const j = S.juego, ps = RECETAS_C[j.rec].pasos.find((x) => x.k === k); j.hecho[k] = Math.max(0, Math.min(ps.max, j.hecho[k] + d)); sonido(d > 0 ? 'pop' : 'burbuja'); pintaCocina(); }
+function cocServir() {
+  const j = S.juego, R = RECETAS_C[j.rec], p = j.pedido, h = j.hecho; let fallo = '';
+  for (const ps of R.pasos) {
+    if (ps.t === 'uno' && h[ps.k] !== p[ps.k]) { const o = ps.ops.find((x) => x[0] === p[ps.k]); fallo = h[ps.k] ? `¡Uy! Yo quería ${o[1].toLowerCase().replace(/^[^a-záéíóú]+/i, '')}.` : `¡Te falta elegir ${ps.k === 'deco' ? 'la decoración' : ps.k === 'masa' ? 'la masa' : ps.k === 'salsa' ? 'la salsa' : ps.k === 'crema' ? 'la crema' : 'el bizcocho'}!`; break; }
+    if (ps.t === 'varios' && h[ps.k].slice().sort().join() !== p[ps.k].slice().sort().join()) { fallo = h[ps.k].length !== p[ps.k].length ? `Yo quería ${p[ps.k].length} ${p[ps.k].length === 1 ? 'ingrediente' : 'ingredientes'}. ¡Cuéntalos!` : '¡Algún ingrediente no es el que pedí! Mira bien.'; break; }
+    if (ps.t === 'contar' && h[ps.k] !== p[ps.k]) { fallo = `Quería ${p[ps.k]} ${p[ps.k] === 1 ? 'vela' : 'velas'} y hay ${h[ps.k]}. ¡Cuéntalas!`; break; }
+  }
+  if (fallo) { sonido('error'); hablar(fallo); return; }
+  if (j.nivel >= 3 && !j.pagado) { cocCobrar(); return; }
+  j.bien++; sonido('premio'); confeti(20); hablar(al(['¡Qué pinta tan rica! ¡Gracias!', '¡Está perfecto! ¡Eres una gran cocinera!', '¡Justo como lo quería!']));
+  if (j.bien % 4 === 0 && j.nivel < 3) { setTimeout(() => { hablar('¡Subes de nivel!'); jCocina(j.rec, j.nivel + 1); }, 2200); return; }
+  setTimeout(() => { if (S.juego === j) jCocina(j.rec); }, 2200);
+}
+function cocCobrar() {
+  const j = S.juego, R = RECETAS_C[j.rec], ok = R.precio(j.pedido), ops = mezcla([...new Set([ok, ok + 1, Math.max(1, ok - 1), ok + 2])].slice(0, 3));
+  const div = document.querySelector('.hel-btns'); if (!div) return;
+  div.innerHTML = `<p class="hel-txt">¿Cuánto cuesta? ${esc(R.precioTxt)}.</p><div class="hel-fila">${ops.map((n) => `<button class="hel-b hel-euro" onclick="cocPaga(${n})">${n} €</button>`).join('')}</div>`;
+  hablar('¿Cuánto cuesta? ' + R.precioTxt.replace(/€/g, 'euros') + '.');
+}
+function cocPaga(n) { const j = S.juego; if (n !== RECETAS_C[j.rec].precio(j.pedido)) { sonido('error'); hablar('Mmm, cuenta otra vez con los dedos.'); return; } j.pagado = true; sonido('coin'); cocServir(); }
+
+/* ===================== 3.44 · LA TIENDA DE LUMI: Ava es la cajera o va a comprar (sumar, pagar y devolver el cambio) ===================== */
+const PRODUCTOS = [['manzana', '🍎', 1], ['platano', '🍌', 1], ['pan', '🍞', 1], ['zanahorias', '🥕', 1], ['leche', '🥛', 2], ['galletas', '🍪', 2], ['zumo', '🧃', 2], ['chocolate', '🍫', 2], ['queso', '🧀', 3], ['huevos', '🥚', 3], ['fresas', '🍓', 3], ['helado', '🍨', 3]];
+const NOM_P = { manzana: 'una manzana', platano: 'un plátano', pan: 'una barra de pan', zanahorias: 'zanahorias', leche: 'leche', galletas: 'galletas', zumo: 'un zumo', chocolate: 'chocolate', queso: 'queso', huevos: 'huevos', fresas: 'fresas', helado: 'un helado' };
+function jTienda() {
+  S.juego = { tipo: 'tienda-elegir' };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('🛒 La tienda de Lumi') + `<div class="mus-zona"><div class="es-lumi baila">${lumiImg(120, 'celebra')}</div><h2>¿A qué jugamos?</h2><div class="mus-grid"><button class="mus-btn" style="background:#3FA556" onclick="tCajera(1)"><span>🧑‍💼</span>Soy la cajera</button><button class="mus-btn" style="background:#4D8DF7" onclick="tCompra(1)"><span>🛒</span>Voy a comprar</button></div></div>`;
+  hablar('¿Quieres ser la cajera de la tienda o vas tú a comprar?');
+}
+function tagP(p, gr) { return `<div class="t-prod${gr ? ' gr' : ''}"><span>${p[1]}</span><b>${p[2]} €</b></div>`; }
+/* Cajera: suma lo que trae el cliente; en el nivel 3 también devuelve el cambio */
+function tCajera(nivel) {
+  const j = S.juego && S.juego.tipo === 'cajera' ? S.juego : { tipo: 'cajera', nivel: nivel || 1, bien: 0 };
+  if (nivel) j.nivel = nivel; S.juego = j;
+  const n = j.nivel === 1 ? rnd(1, 2) : rnd(2, 3), cosas = mezcla(PRODUCTOS.slice()).filter((p) => j.nivel > 1 || p[2] <= 2).slice(0, n);
+  const total = cosas.reduce((a, p) => a + p[2], 0), paga = j.nivel >= 3 ? (total < 5 ? 5 : 10) : total;
+  j.c = { cliente: al(CLIENTES), cosas, total, paga, paso: 'total' };
+  tPintaCajera(); hablar('¡Hola! Me llevo ' + listaY(cosas.map((p) => NOM_P[p[0]])) + '. ¿Cuánto es?');
+}
+function tPintaCajera() {
+  const j = S.juego, c = j.c, div = document.querySelector('.juegos'); if (!div) return;
+  const ok = c.paso === 'total' ? c.total : c.paga - c.total, ops = mezcla([...new Set([ok, ok + 1, Math.max(0, ok - 1), ok + 2])].slice(0, 3));
+  div.innerHTML = cabeceraJuego('🧑‍💼 Soy la cajera', `nivel ${j.nivel} · ${j.bien} 😊`) + `<div class="hel-zona"><div class="hel-cliente"><span class="hel-cara">${c.cliente}</span><div class="hel-bocadillo"><p class="hel-txt">${c.paso === 'total' ? '¿Cuánto es todo?' : `Te pago con ${c.paga} €. ¿Cuánto me devuelves?`}</p>${c.paso === 'cambio' ? `<div class="t-billete">💶 ${c.paga} €</div>` : ''}</div></div>
+  <div class="t-cinta">${c.cosas.map((p) => tagP(p, true)).join('<span class="t-mas">+</span>')}${c.paso === 'cambio' ? `<span class="t-mas">=</span><div class="t-prod gr"><span>🧾</span><b>${c.total} €</b></div>` : ''}</div>
+  <div class="hel-fila" style="justify-content:center">${ops.map((n) => `<button class="hel-b hel-euro" onclick="tCajeraResp(${n})">${n} €</button>`).join('')}</div></div>`;
+}
+function tCajeraResp(n) {
+  const j = S.juego, c = j.c, ok = c.paso === 'total' ? c.total : c.paga - c.total;
+  if (n !== ok) { sonido('error'); hablar(c.paso === 'total' ? 'Mmm, suma otra vez los precios con los dedos.' : 'Cuenta desde ' + c.total + ' hasta ' + c.paga + '. ¿Cuántos saltos?'); return; }
+  sonido('coin');
+  if (c.paso === 'total' && j.nivel >= 3) { c.paso = 'cambio'; tPintaCajera(); hablar('¡Eso es, ' + c.total + ' euros! Te pago con ' + c.paga + ' euros. ¿Cuánto me devuelves?'); return; }
+  j.bien++; confeti(20); hablar(al(['¡Gracias, cajera! ¡Hasta luego!', '¡Qué rápida! ¡Adiós!', '¡Perfecto! ¡Hasta mañana!']));
+  if (j.bien % 4 === 0 && j.nivel < 3) { setTimeout(() => { hablar('¡Subes de nivel!'); tCajera(j.nivel + 1); }, 2000); return; }
+  setTimeout(() => { if (S.juego === j) tCajera(); }, 2000);
+}
+/* Compradora: coge lo de la lista y paga justo con monedas */
+function tCompra(nivel) {
+  const j = S.juego && S.juego.tipo === 'compra' ? S.juego : { tipo: 'compra', nivel: nivel || 1, bien: 0 };
+  if (nivel) j.nivel = nivel; S.juego = j;
+  const n = j.nivel === 1 ? 2 : 3, lista = mezcla(PRODUCTOS.slice()).filter((p) => j.nivel > 1 || p[2] <= 2).slice(0, n);
+  j.c = { lista, cesta: [], mesa: [], paso: 'coger' };
+  tPintaCompra(); hablar('Mamá te ha dado esta lista: ' + listaY(lista.map((p) => NOM_P[p[0]])) + '. ¡Cógelo de las estanterías!');
+}
+function tPintaCompra() {
+  const j = S.juego, c = j.c, div = document.querySelector('.juegos'); if (!div) return;
+  const total = c.cesta.reduce((a, id) => a + PRODUCTOS.find((p) => p[0] === id)[2], 0), mesa = c.mesa.reduce((a, b) => a + b, 0);
+  const listaHtml = c.lista.map((p) => `<span class="t-li${c.cesta.indexOf(p[0]) >= 0 ? ' ok' : ''}">${j.nivel === 1 ? p[1] : ''} ${esc(NOM_P[p[0]])}</span>`).join('');
+  let h = cabeceraJuego('🛒 Voy a comprar', `nivel ${j.nivel} · ${j.bien} 😊`) + `<div class="hel-zona"><div class="t-lista">📝 <b>Mi lista:</b> ${listaHtml}</div>`;
+  if (c.paso === 'coger') {
+    h += `<div class="t-estante">${PRODUCTOS.map((p) => `<button class="t-prod${c.cesta.indexOf(p[0]) >= 0 ? ' en' : ''}" onclick="tCoger('${p[0]}')"><span>${p[1]}</span><b>${p[2]} €</b></button>`).join('')}</div>
+    <div class="t-cesta">🧺 ${c.cesta.map((id) => PRODUCTOS.find((p) => p[0] === id)[1]).join(' ') || '<small>Vacía</small>'}</div><div class="hel-fila" style="justify-content:center"><button class="hel-b hel-servir" onclick="tACaja()">Ir a pagar 💳</button></div>`;
+  } else {
+    const monedas = j.nivel === 1 ? [1] : [1, 2];
+    h += `<div class="t-cinta">${c.cesta.map((id) => tagP(PRODUCTOS.find((p) => p[0] === id), true)).join('<span class="t-mas">+</span>')}</div><p class="hel-txt" style="text-align:center">Son <b>${total} €</b>. Pon las monedas justas:</p>
+    <div class="t-mesa">${c.mesa.map((m, i) => `<button class="t-moneda m${m}" onclick="tQuitarMoneda(${i})">${m}€</button>`).join('') || '<small>Toca las monedas de tu monedero</small>'}</div><p class="nota" style="text-align:center">En la mesa: <b>${mesa} €</b></p>
+    <div class="hel-fila" style="justify-content:center">${monedas.map((m) => `<button class="t-moneda grande m${m}" onclick="tMoneda(${m})">${m}€</button>`).join('')}</div><div class="hel-fila" style="justify-content:center"><button class="hel-b hel-servir" onclick="tPagar()">¡Pagar!</button></div>`;
+  }
+  div.innerHTML = h + '</div>';
+}
+function tCoger(id) { const c = S.juego.c, i = c.cesta.indexOf(id); if (i >= 0) c.cesta.splice(i, 1); else c.cesta.push(id); sonido('pop'); tPintaCompra(); }
+function tACaja() {
+  const c = S.juego.c, falta = c.lista.filter((p) => c.cesta.indexOf(p[0]) < 0), sobra = c.cesta.filter((id) => !c.lista.some((p) => p[0] === id));
+  if (falta.length) { sonido('error'); hablar('¡Te falta ' + NOM_P[falta[0][0]] + '! Mira bien la lista.'); return; }
+  if (sobra.length) { sonido('error'); hablar('¡Uy! ' + NOM_P[sobra[0]].charAt(0).toUpperCase() + NOM_P[sobra[0]].slice(1) + ' no está en la lista. Déjalo en su sitio.'); return; }
+  c.paso = 'pagar'; sonido('ok'); tPintaCompra(); hablar('¡Muy bien! Ahora a pagar. Suma los precios y pon las monedas justas.');
+}
+function tMoneda(m) { S.juego.c.mesa.push(m); sonido('coin'); tPintaCompra(); }
+function tQuitarMoneda(i) { S.juego.c.mesa.splice(i, 1); sonido('burbuja'); tPintaCompra(); }
+function tPagar() {
+  const j = S.juego, c = j.c, total = c.cesta.reduce((a, id) => a + PRODUCTOS.find((p) => p[0] === id)[2], 0), mesa = c.mesa.reduce((a, b) => a + b, 0);
+  if (mesa !== total) { sonido('error'); hablar(mesa < total ? 'Te falta dinero. Son ' + total + ' euros y has puesto ' + mesa + '.' : 'Has puesto de más. Son ' + total + ' euros y has puesto ' + mesa + '. Quita alguna moneda.'); return; }
+  j.bien++; sonido('premio'); confeti(25); hablar(al(['¡Justo! ¡Gracias por tu compra!', '¡Perfecto! ¡Qué bien sabes pagar!', '¡Muy bien! Ya tienes la compra.']));
+  if (j.bien % 4 === 0 && j.nivel < 2) { setTimeout(() => { hablar('¡Subes de nivel! Ahora hay monedas de dos euros.'); tCompra(j.nivel + 1); }, 2200); return; }
+  setTimeout(() => { if (S.juego === j) tCompra(); }, 2200);
+}

@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.28';
-const VERSION_APP = '3.29';
+const VERSION_APP = '3.30';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -178,6 +178,7 @@ AUD.onended = () => document.body.classList.remove('lumi-habla');
 function pararVoz() { VOZ_ID++; try { AUD.pause(); speechSynthesis.cancel(); } catch (e) {} document.body.classList.remove('lumi-habla'); }
 function hablar(t, tono) {
   if (!t) return;
+  if (document.getElementById('magia') && !window.HABLA_MAGIA) return; /* mientras sale un mensaje mágico solo habla Lumi para él */
   pararVoz();
   if (!(S.d && S.d.vozNatural) || !API || API === 'PENDIENTE') { hablarDispositivo(t); return; }
   const id = VOZ_ID;
@@ -3303,7 +3304,7 @@ function comprobarMagia() {
     const m = magiaActiva();
     if (!m) { if (b) b.remove(); return; }
     if ((!magiaVista(m.id) || (MAGIA_FORZAR && !MAGIA.forzadoVisto)) && !MAGIA.abierto && !$('magia')) { MAGIA.forzadoVisto = true; anunciarMagia(m); return; }
-    if (!$('magia-boton') && !$('magia')) { const x = document.createElement('button'); x.id = 'magia-boton'; x.className = 'magia-boton'; x.innerHTML = '✨ Ver otra vez el mensaje ' + esc(m.de || ''); x.onclick = () => verMagia(m); document.body.appendChild(x); }
+    if (!m.unaVez && !$('magia-boton') && !$('magia')) { const x = document.createElement('button'); x.id = 'magia-boton'; x.className = 'magia-boton'; x.innerHTML = '✨ Ver otra vez el mensaje ' + esc(m.de || ''); x.onclick = () => verMagia(m); document.body.appendChild(x); }
   };
   if (MAGIA.lista && Date.now() - MAGIA.t < 300000) return usar();
   fetch('magia.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((l) => { MAGIA.lista = Array.isArray(l) ? l : []; MAGIA.t = Date.now(); usar(); }).catch(() => {});
@@ -3313,17 +3314,26 @@ function anunciarMagia(m) {
   c.innerHTML = `<div class="magia-chispas"></div><div class="magia-tarj"><div class="magia-lumi">${lumiImg(130, 'celebra')}</div><h2>${esc(m.anuncio || '¡Tienes un mensaje mágico!')}</h2><p>${esc(m.sub || 'Toca para verlo')}</p><button class="magia-ver" onclick="verMagia(magiaActiva())">▶️ ¡Verlo!</button></div>`;
   document.body.appendChild(c);
   try { sonido('ok'); } catch (e) {}
-  setTimeout(() => { try { if ($('magia') && !MAGIA.abierto) hablar(m.anuncio || '¡Tienes un mensaje mágico!'); } catch (e) {} }, 600);
+  const decir = () => { try { if ($('magia') && !MAGIA.abierto) { lumiHablaMagia(m.voz || m.anuncio || '¡Tienes un mensaje mágico!'); } } catch (e) {} };
+  setTimeout(decir, 600); let n = 0; clearInterval(MAGIA.rep);
+  MAGIA.rep = setInterval(() => { n++; if (!$('magia') || MAGIA.abierto || n > (m.repetir || 12)) { clearInterval(MAGIA.rep); return; } decir(); }, (m.cada || 20) * 1000);
+  c.addEventListener('click', (e) => { if (!e.target.closest('.magia-ver')) decir(); });
 }
+function lumiHablaMagia(t) { try { pararVoz(); } catch (e) {} window.HABLA_MAGIA = true; try { hablar(t); } finally { window.HABLA_MAGIA = false; } }
 function verMagia(m) {
-  if (!m) return; MAGIA.abierto = true; magiaMarcar(m.id);
+  if (!m) return; MAGIA.abierto = true; clearInterval(MAGIA.rep); MAGIA.actual = m; if (!m.unaVez) magiaMarcar(m.id);
   const a = $('magia'); if (a) a.remove(); const b = $('magia-boton'); if (b) b.remove();
   try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
   const c = document.createElement('div'); c.id = 'magia'; c.className = 'magia-capa video';
   c.innerHTML = `<video id="magia-v" src="${esc(m.video)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} playsinline controls autoplay></video><button class="magia-cerrar" onclick="cerrarMagia()" aria-label="Cerrar">✕</button>`;
   document.body.appendChild(c);
   const v = $('magia-v'); v.play().catch(() => {});
-  v.onended = () => { setTimeout(() => { cerrarMagia(); try { lumiDice(m.despues || '¡Qué emoción! ¿Has visto lo que te ha dicho?'); } catch (e) {} }, 800); };
+  v.ontimeupdate = () => { if (v.duration && v.currentTime > v.duration * 0.7) magiaMarcar(m.id); };
+  v.onended = () => { magiaMarcar(m.id); setTimeout(() => { cerrarMagia(true); }, 800); };
 }
-function cerrarMagia() { const c = $('magia'); if (c) c.remove(); MAGIA.abierto = false; comprobarMagia(); }
+function cerrarMagia(acabado) {
+  const c = $('magia'); if (c) c.remove(); MAGIA.abierto = false; const m = MAGIA.actual;
+  if (m && magiaVista(m.id)) { try { lumiDice(m.despues || '¡Qué emoción! ¿Has visto lo que te ha dicho?'); } catch (e) {} }
+  comprobarMagia();
+}
 setInterval(comprobarMagia, 20000); setTimeout(comprobarMagia, 1500);

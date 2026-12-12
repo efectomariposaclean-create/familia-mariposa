@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.40';
-const VERSION_APP = '3.40';
+const SERVIDOR_ESPERADO = '3.41';
+const VERSION_APP = '3.41';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -442,7 +442,7 @@ function tabHoy() {
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
 
   if (versionMenor(d.version, SERVIDOR_ESPERADO)) h += `<div class="aviso rojo"><b>Falta actualizar el servidor</b>El servidor está en la versión ${esc(d.version || '?')} y la app espera la ${SERVIDOR_ESPERADO}. Pega el código nuevo en Apps Script y publica una Nueva versión: si no, partes nuevas (como el código de la profe) no funcionan.</div>`;
-  h += avisoLlamada(d) + tarjetaApoyoHoy() + tarjetaQuienAva() + tarjetaRopaHoy();
+  h += avisoCarta(d) + avisoLlamada(d) + tarjetaApoyoHoy() + tarjetaQuienAva() + tarjetaRopaHoy();
   if (d.horarioFalta) h += `<div class="aviso oro"><b>🗓️ Pon tu horario de la semana que viene</b>Te faltan ${d.horarioFalta} ${d.horarioFalta === 1 ? 'día' : 'días'}. Así la app reparte bien las tareas.<button class="mini verde" style="margin-top:8px" onclick="S.tab='cal';S.calVista='horario';render()">Ponerlo ahora</button></div>`;
   (d.proximosCumples || []).forEach((p) => { h += `<div class="aviso oro"><b>🎂 ${p.faltan === 0 ? '¡Hoy es el cumple de ' + esc(p.nombre) + '!' : 'Cumple de ' + esc(p.nombre) + ' en ' + p.faltan + (p.faltan === 1 ? ' día' : ' días')}</b>${p.faltan === 0 ? 'No os olvidéis de felicitarle.' : '¿Regalo o plan pensado?'}</div>`; });
   if (d.planRopa && d.planRopa.hechas < d.planRopa.total && d.planRopa.total) { const pr = d.planRopa; h += `<div class="aviso azul plan-r"><b>🧺 Objetivo: ropa al día · ${pr.hechas}/${pr.total} pasos</b><span class="pbar"><i style="width:${Math.round(pr.hechas / pr.total * 100)}%"></i></span>5 lavadoras extra, una al día (lavadora → secadora → doblar y colocar). Cuando esté al día, la rutina queda en 4 lavadoras por semana.</div>`; }
@@ -2596,26 +2596,54 @@ function dPaso() {
 }
 /* Estatuas: suena la música, Ava baila; cuando para, ¡estatua! */
 const MELODIA = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587];
-function jEstatuas() {
-  S.juego = { tipo: 'estatuas', n: 0, rondas: 0 };
-  const div = document.querySelector('.juegos');
-  div.innerHTML = cabeceraJuego('Estatuas', '<span id="es-r">0</span> 🗿') + `<div class="dep-zona"><div class="es-lumi baila" id="es-l">${lumiImg(170, 'canta')}</div><h2 id="es-t">¡A bailar!</h2></div>`;
-  hablar('Cuando suene la música, ¡baila! Cuando pare, te quedas quieta como una estatua.');
-  setTimeout(esBaila, 3500);
+/* 3.40 · Estatuas bien sincronizado: Lumi explica primero; luego suena SU música (la que elegís), y cuando para, ¡estatua! Dura 10 minutos */
+function esperarVoz(cb, max) {
+  const t0 = Date.now(); max = max || 12000;
+  const mira = () => { if (!S.juego) return; const habla = document.body.classList.contains('lumi-habla') || (window.speechSynthesis && speechSynthesis.speaking); if (!habla && Date.now() - t0 > 700) cb(); else if (Date.now() - t0 > max) cb(); else setTimeout(mira, 200); };
+  setTimeout(mira, 300);
 }
+function jEstatuas() {
+  const canciones = (S.d.medios || []).filter((m) => m.tipo === 'musica' && m.yt.indexOf('list:') !== 0);
+  S.juego = { tipo: 'estatuas', n: 0, rondas: 0, fin: Date.now() + 10 * 60000, yt: canciones.length ? canciones[rnd(0, canciones.length - 1)] : null, sonando: false };
+  const div = document.querySelector('.juegos');
+  div.innerHTML = cabeceraJuego('Estatuas', '<span id="es-r">0</span> 🗿') + `<div class="dep-zona"><div class="es-lumi" id="es-l">${lumiImg(170, 'hola')}</div><h2 id="es-t">👂 Escucha a Lumi…</h2><p class="nota" id="es-c" style="text-align:center"></p></div>${S.juego.yt ? `<iframe id="es-yt" class="es-yt" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(S.juego.yt.yt)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&loop=1&playlist=${encodeURIComponent(S.juego.yt.yt)}&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media" title="Música"></iframe>` : ''}`;
+  if (S.juego.yt) { const f = $('es-yt'); f.onload = () => { esYT('listening'); }; window.addEventListener('message', esEstadoYT); }
+  hablar('Vamos a jugar a las estatuas. Cuando suene la música, ¡baila! Cuando pare, te quedas quieta como una estatua. ¿Preparada?');
+  esperarVoz(() => { const t = $('es-t'); if (t) t.textContent = '¡Preparada…!'; setTimeout(esBaila, 900); });
+}
+function esYT(func) { const f = $('es-yt'); if (!f) return; try { f.contentWindow.postMessage(JSON.stringify(func === 'listening' ? { event: 'listening', id: 'es' } : { event: 'command', func, args: [] }), '*'); } catch (e) {} }
+function esEstadoYT(e) { try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d && d.info && d.info.playerState === 1 && S.juego) S.juego.sonando = true; } catch (x) {} }
 function esBaila() {
   const j = S.juego; if (!j || j.tipo !== 'estatuas') return;
   const t = $('es-t'), l = $('es-l'); if (!t) return;
-  t.textContent = '¡A bailar! 💃'; l.className = 'es-lumi baila';
-  let k = 0; const fin = 8 + rnd(0, 10);
-  clearInterval(S.jLoop);
-  S.jLoop = setInterval(() => { tono(MELODIA[j.n++ % MELODIA.length], .22, 0, 'triangle', .18); if (j.n % 2 === 0) tono(130, .12, 0, 'sine', .25); if (++k >= fin) { clearInterval(S.jLoop); esPara(); } }, 260);
+  if (Date.now() > j.fin) { esFin(); return; }
+  t.textContent = '¡A BAILAR! 💃'; l.className = 'es-lumi baila'; l.innerHTML = lumiImg(170, 'canta');
+  const dur = (6 + rnd(0, 10)) * 1000; clearInterval(S.jLoop); clearTimeout(j.tPara);
+  if (j.yt) {
+    esYT('playVideo');
+    /* Si la canción no arranca (tablet sin permiso de sonido), suena la melodía de Lumi */
+    setTimeout(() => { if (S.juego === j && !j.sonando && !j.melodia) { j.melodia = true; esMelodia(); } else if (j.melodia) esMelodia(); }, 1500);
+  } else { j.melodia = true; esMelodia(); }
+  j.tPara = setTimeout(esPara, dur);
 }
+function esMelodia() { const j = S.juego; clearInterval(S.jLoop); S.jLoop = setInterval(() => { if (!S.juego) { clearInterval(S.jLoop); return; } tono(MELODIA[j.n++ % MELODIA.length], .22, 0, 'triangle', .18); if (j.n % 2 === 0) tono(130, .12, 0, 'sine', .25); }, 260); }
 function esPara() {
   const j = S.juego; if (!j || j.tipo !== 'estatuas') return;
-  $('es-t').textContent = '¡ESTATUA! 🗿'; $('es-l').className = 'es-lumi quieta'; hablar('¡Estatua!');
+  clearInterval(S.jLoop); if (j.yt) esYT('pauseVideo');
+  const t = $('es-t'), l = $('es-l'); if (!t) return;
+  t.textContent = '¡ESTATUA! 🗿'; l.className = 'es-lumi quieta'; l.innerHTML = lumiImg(170, 'hola');
   j.rondas++; $('es-r').textContent = j.rondas;
-  setTimeout(() => { sonido('ok'); if (j.rondas % 4 === 0) confeti(25); esBaila(); }, 3000);
+  hablar('¡Estatua!');
+  esperarVoz(() => setTimeout(() => {
+    if (!S.juego) return; sonido('ok'); if (j.rondas % 4 === 0) confeti(25);
+    if (Date.now() > j.fin) { esFin(); return; }
+    const tt = $('es-t'); if (tt) tt.textContent = '¡Muy bien! Preparada…'; setTimeout(esBaila, 1200);
+  }, 2200), 5000);
+}
+function esFin() {
+  const j = S.juego; clearInterval(S.jLoop); if (j && j.yt) esYT('pauseVideo'); window.removeEventListener('message', esEstadoYT);
+  const t = $('es-t'), l = $('es-l'); if (t) t.textContent = `¡Qué bien has bailado! ${j ? j.rondas : 0} estatuas 🗿`; if (l) { l.className = 'es-lumi baila'; l.innerHTML = lumiImg(170, 'celebra'); }
+  confeti(40); hablar('¡Qué bien has bailado, Ava! ¡Eres una estatua campeona!'); const f = $('es-yt'); if (f) f.remove(); if (S.juego) S.juego.tipo = 'fin';
 }
 
 /* ===== 3.13 · Música con Lumi: abre vuestro Spotify y Lumi baila ===== */
@@ -2744,7 +2772,7 @@ function finJuegos() {
   sonido('ok'); hablar('¡Se acabó el rato de juegos, Ava! Ahora a descansar los ojos. ¿Dibujamos o jugamos con papá y mamá?');
   avaAhora('Juegos', 'se acabó el tiempo');
 }
-function cerrarJuegos() { clearInterval(S.jTimer); clearInterval(S.jLoop); S.juego = null; pararVoz(); const p = document.querySelector('.juegos'); if (p) p.remove(); render(); }
+function cerrarJuegos() { clearInterval(S.jTimer); clearInterval(S.jLoop); try { if (S.juego) clearTimeout(S.juego.tPara); window.removeEventListener('message', esEstadoYT); } catch (e) {} S.juego = null; pararVoz(); const p = document.querySelector('.juegos'); if (p) p.remove(); render(); }
 function cabeceraJuego(nombre, extra) { return `<div class="barra-p"><b style="font-size:22px;flex:1">${nombre}${extra ? ' · ' + extra : ''}</b><span class="j-tiempo" id="j-tiempo"></span><button class="pbtn" onclick="pintarJuegos()">Otros juegos</button></div>`; }
 function empezarJuego(id) {
   clearInterval(S.jLoop);
@@ -3628,17 +3656,40 @@ function cuentaNavidad() {
   else if (n === 0) partes.push('<span class="navi-chip">🎄 ¡Hoy es Navidad!</span>');
   if (r > 0) partes.push(`<button class="navi-chip reyes" onclick="hablar('¡Faltan ${r} noches de dormir para que vengan los Reyes Magos!')">👑 <b>${r}</b> ${r === 1 ? 'noche' : 'noches'} para los Reyes</button>`);
   else if (r === 0) partes.push('<span class="navi-chip reyes">👑 ¡Hoy es el día de Reyes!</span>');
-  const ch = (S.d && S.d.cartasHechas) || {};
+  const ch = (S.d && S.d.cartasHechas) || {}, f0 = new Date(), hoyS = f0.getFullYear() + '-' + String(f0.getMonth() + 1).padStart(2, '0') + '-' + String(f0.getDate()).padStart(2, '0');
+  if (hoyS < CARTAS_DESDE) return partes.length ? `<div class="navi-cuenta">${partes.join('')}</div>` : '';
   if (n > 0 && ch.noel === false) partes.push(`<button class="navi-chip carta" onclick="empezarCarta('Papá Noel')">✉️ ¡Escribe tu carta a Papá Noel!</button>`);
   else if (r > 0 && ch.reyes === false) partes.push(`<button class="navi-chip carta" onclick="empezarCarta('los Reyes Magos')">✉️ ¡Escribe tu carta a los Reyes!</button>`);
   return partes.length ? `<div class="navi-cuenta">${partes.join('')}</div>` : '';
 }
+const CARTAS_DESDE = '2026-12-13'; /* la carta se pide desde el vídeo de Papá Noel del día 13 */
 function empezarCarta(a) { abrirLumi(); setTimeout(() => { const i = $('chat-t'); if (i) { i.value = 'Lumi, quiero escribir mi carta a ' + a; enviarLumi(); } }, 700); }
 
 /* 3.34 · Cartas a Papá Noel y los Reyes dictadas a Lumi, para imprimir */
 function panelCartas(d) {
   const l = d.cartasMagia || []; if (!l.length) return '';
   return `<div class="sec-t">💌 Cartas de Ava</div><div class="panel-j">${l.slice(0, 6).map((c) => `<div class="carta-fila"><div><b>Para ${esc(c.para)}</b><small>${esc(fechaCorta(c.fecha))}</small><p>${esc(String(c.texto).slice(0, 110))}${String(c.texto).length > 110 ? '…' : ''}</p></div><button class="mini" data-id="${esc(c.id)}" onclick="imprimirCarta(this.dataset.id)">🖨️ Imprimir</button></div>`).join('')}<p class="nota" style="margin:6px 0 0">Ava se las dicta a Lumi. Al imprimir puedes guardarla también como PDF.</p></div>`;
+}
+/* 3.40 · Cuando Ava escribe su carta, os sale al abrir la app con el botón para descargarla en PDF */
+function cartaNueva(d) {
+  const l = (d.cartasMagia || []).filter((c) => { try { return !localStorage.getItem('fm_cartaok_' + d.yo.id + '_' + c.id); } catch (e) { return false; } });
+  return l[0] || null;
+}
+function avisoCarta(d) {
+  const c = cartaNueva(d); if (!c) return '';
+  if (!S.cartaVista) { S.cartaVista = c.id; setTimeout(() => verCartaNueva(c.id), 600); }
+  return `<div class="aviso-cartaN aviso-x"><button class="x-cerrar" aria-label="Quitar aviso" onclick="cartaOk('${esc(c.id)}');this.parentNode.remove()">✕</button><b>💌 ¡Ava ha escrito su carta a ${esc(c.para)}!</b><span>${esc(String(c.texto).slice(0, 90))}${String(c.texto).length > 90 ? '…' : ''}</span><div class="fila-b"><button class="mini" onclick="verCartaNueva('${esc(c.id)}')">👀 Verla</button><button class="mini verde" onclick="descargarCarta('${esc(c.id)}')">📄 Descargar la carta (PDF)</button></div></div>`;
+}
+function verCartaNueva(id) {
+  const c = (S.d.cartasMagia || []).find((x) => x.id === id); if (!c || $('modal').classList.contains('show')) return;
+  modal(`<h3>💌 Carta de Ava a ${esc(c.para)}</h3><p class="nota">${esc(fechaCorta(c.fecha))} · escrita con Lumi</p><div class="carta-prev">${esc(c.texto)}</div><button class="btn" onclick="cerrarModal();descargarCarta('${esc(id)}')">📄 Descargar la carta (PDF)</button><button class="btn sec" onclick="cerrarModal()">Luego</button>`);
+}
+function cartaOk(id) { try { localStorage.setItem('fm_cartaok_' + S.d.yo.id + '_' + id, '1'); } catch (e) {} }
+function descargarCarta(id) {
+  const c = (S.d.cartasMagia || []).find((x) => x.id === id); if (!c) return;
+  cartaOk(id); try { localStorage.setItem('fm_carta_imprimir', JSON.stringify(c)); } catch (e) {}
+  const u = 'carta.html?pdf=1&id=' + encodeURIComponent(c.id), w = window.open(u, '_blank'); if (!w) location.href = u;
+  setTimeout(renderSuave, 800);
 }
 function imprimirCarta(id) {
   const c = (S.d.cartasMagia || []).find((x) => x.id === id); if (!c) return;

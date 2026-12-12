@@ -11,7 +11,7 @@ h1{font-family:'Fredoka',sans-serif;text-align:center;font-size:30px;margin:0 0 
 .barra{position:fixed;top:10px;right:10px;display:flex;gap:8px;z-index:5}.barra button{border:0;border-radius:999px;padding:10px 16px;font:600 15px 'Fredoka',sans-serif;background:#2A2150;color:#fff;cursor:pointer}
 @media screen{body{background:#eee}.hoja{margin:10px auto;box-shadow:0 4px 20px rgba(0,0,0,.15)}}
 @media print{.barra{display:none}}</style></head>
-<body><div class="barra"><button onclick="window.print()">🖨️ Imprimir o guardar PDF</button><button onclick="window.close();history.back()">Cerrar</button></div>
+<body><div class="barra"><button id="b-pdf" onclick="hacerPDF()">📄 Descargar la carta (PDF)</button><button onclick="window.print()">🖨️ Imprimir</button><button onclick="window.close();history.back()">Cerrar</button></div>
 <div class="hoja"><img class="fondo" id="fondo" alt=""><div class="zona"><h1 id="titulo"></h1><div class="fecha" id="fecha"></div><div class="saludo" id="saludo"></div><div class="texto" id="texto"></div><div class="firma" id="firma"></div></div></div>
 <script>
 var c = null; try { c = JSON.parse(localStorage.getItem('fm_carta_imprimir') || 'null'); } catch (e) {}
@@ -31,6 +31,22 @@ else {
   $('fecha').textContent = f; $('saludo').textContent = saludo; $('saludo').style.cssText = 'color:' + color + ';font-size:' + (tam + 6) + 'px';
   $('texto').textContent = cuerpo; $('texto').style.fontSize = tam + 'px';
   $('firma').innerHTML = (firma ? firma : '') + '<b style="font-size:' + (tam + 16) + 'px;color:' + color + '">Ava</b>'; $('firma').style.fontSize = (tam + 2) + 'px';
-  $('fondo').onload = function () { (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { setTimeout(function () { window.print(); }, 500); }); };
+  var listo = function (fn) { var ir = function () { (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { setTimeout(fn, 400); }); }; if ($('fondo').complete && $('fondo').naturalWidth) ir(); else $('fondo').onload = ir; };
+  /* 3.40 · ?pdf=1 descarga la carta en PDF directamente (así os llega en la app, sin correo) */
+  if (/[?&]pdf=1/.test(location.search)) listo(hacerPDF); else listo(function () { window.print(); });
+}
+function cargar(src) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+function hacerPDF() {
+  if (!c) return; var b = document.getElementById('b-pdf'); if (b) { b.disabled = true; b.textContent = 'Preparando el PDF…'; }
+  Promise.all([window.html2canvas ? 1 : cargar('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'), window.jspdf ? 1 : cargar('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')]).then(function () {
+    var hoja = document.querySelector('.hoja');
+    return html2canvas(hoja, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(function (cv) {
+      var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+      pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+      var reyes = /rey|melchor|gaspar|baltasar/i.test(c.para);
+      pdf.save('Carta de Ava a ' + (reyes ? 'los Reyes Magos' : /noel|santa/i.test(c.para) ? 'Papa Noel' : 'Lumi') + '.pdf');
+      if (b) { b.disabled = false; b.textContent = '✓ Descargada · otra vez'; }
+    });
+  }).catch(function () { if (b) { b.disabled = false; b.textContent = '📄 Descargar la carta (PDF)'; } alert('No se ha podido preparar el PDF. Usa Imprimir › Guardar como PDF.'); });
 }
 </script></body></html>

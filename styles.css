@@ -767,3 +767,8 @@ body.letra-g .wrap.apoyo{font-size:118%}
 .med-a{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #eee}
 .med-a>div{flex:1;min-width:0}.med-a small{display:block;color:#8E86B5}
 .med-a-i{width:64px;height:40px;border-radius:8px;background:#E9E4FA center/cover;display:flex;align-items:center;justify-content:center;flex:none}
+/* 3.40 · Carta nueva de Ava */
+.aviso-cartaN{background:linear-gradient(135deg,#FFF1E6,#FDE3EC);border-radius:18px;padding:14px 16px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 14px rgba(200,52,31,.12)}
+.aviso-cartaN b{font-size:17px;color:#C8341F}.aviso-cartaN span{color:#5B4E70;font-size:14px}
+.carta-prev{background:#FFFBF4;border:1px dashed #E8B9A8;border-radius:14px;padding:12px;font-family:'Caveat',cursive;font-size:22px;line-height:1.35;white-space:pre-wrap;margin:8px 0 12px;max-height:45vh;overflow:auto}
+.es-yt{position:fixed;right:8px;bottom:8px;width:160px;height:90px;border:0;border-radius:10px;opacity:.85;pointer-events:none}

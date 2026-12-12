@@ -721,3 +721,28 @@ body.letra-g .wrap.apoyo{font-size:118%}
 /* 3.39 · Pregunta de Lumi con dos respuestas grandes */
 .magia-resp{display:flex;flex-direction:column;gap:14px;align-items:center;margin-top:8px}
 .magia-ver.magia-no{background:#fff;color:#5B4BA8;box-shadow:0 6px 18px rgba(0,0,0,.18);animation:none;font-size:20px;padding:12px 30px}
+/* 3.40 · Quitar avisos con ✕ */
+.aviso-x{position:relative;padding-right:40px}
+.x-cerrar{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.08);color:inherit;font-size:15px;font-weight:800;cursor:pointer;line-height:30px;padding:0}
+/* Tareas que hoy no tocan por un plan, y peticiones al otro */
+.tarea.saltada{opacity:.55}
+.tarea.saltada .tnom{text-decoration:line-through}
+.tarea.pide{box-shadow:inset 4px 0 0 #F2A33A;background:#FFF8EC}
+/* Elegir monedas al validar */
+.mon-sel{display:flex;gap:10px;justify-content:center;margin:12px 0}
+.mon-sel button{width:52px;height:52px;border-radius:50%;border:2px solid #F2C14E;background:#FFF8E1;font-size:22px;font-weight:800;cursor:pointer;color:#6B4E00}
+.mon-sel button.on{background:#F2C14E;color:#fff}
+/* Dictado fluido */
+.dicta{position:fixed;inset:0;background:rgba(20,16,40,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9000;padding:12px}
+.dicta-tarj{background:#fff;border-radius:22px;width:100%;max-width:560px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3);margin-bottom:env(safe-area-inset-bottom)}
+.dicta-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:#C2185B}
+.dicta-onda{display:flex;gap:3px;align-items:center;height:26px}
+.dicta-onda i{width:5px;border-radius:3px;background:#E53975;animation:dOnda 1s ease-in-out infinite}
+.dicta-onda i:nth-child(2){animation-delay:.15s}.dicta-onda i:nth-child(3){animation-delay:.3s}.dicta-onda i:nth-child(4){animation-delay:.45s}.dicta-onda i:nth-child(5){animation-delay:.6s}
+@keyframes dOnda{0%,100%{height:6px}50%{height:24px}}
+.dicta-txt{min-height:70px;max-height:34vh;overflow:auto;font-size:19px;line-height:1.4;padding:10px 12px;border-radius:14px;background:#F6F4FB;color:#2A2150}
+.dicta-par{color:#8E86B5}
+.dicta-ph{color:#A9A3C6;font-style:italic}
+.dicta-bots{display:flex;gap:10px;margin-top:12px}
+.dicta-bots .btn{flex:1;margin:0}
+.mic.escuchando{background:#E53975!important;color:#fff!important;animation:pulsoMagia 1.2s ease-in-out infinite}

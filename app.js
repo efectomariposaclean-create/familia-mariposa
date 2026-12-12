@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.38';
-const VERSION_APP = '3.39';
+const SERVIDOR_ESPERADO = '3.40';
+const VERSION_APP = '3.40';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -308,8 +308,14 @@ function render() {
   if (!S.d) return;
   /* Las secciones desplegables que tenías abiertas siguen abiertas */
   const abiertos = [...document.querySelectorAll('#app details[open] > summary')].map((x) => x.textContent);
+  /* 3.40 · Los chats se quedan donde estabas: abajo del todo si estabas abajo (lo último a la vista) */
+  const SCR = ['.wk-lista', '#pareja-msgs', '.chat-ap', '.asis-msgs', '.ap-inf'], pos = {};
+  SCR.forEach((q) => { const el = document.querySelector('#app ' + q); if (el) pos[q] = { top: el.scrollTop, abajo: el.scrollHeight - el.scrollTop - el.clientHeight < 40 }; });
+  const wy = window.scrollY;
   if (S.d.modo === 'ava') renderAva(); else if (S.d.modo === 'apoyo') renderApoyo(); else if (S.d.modo === 'educa') renderEduca(); else renderAdulto();
   if (abiertos.length) document.querySelectorAll('#app details > summary').forEach((sm) => { if (abiertos.indexOf(sm.textContent) >= 0) sm.parentNode.open = true; });
+  SCR.forEach((q) => { const el = document.querySelector('#app ' + q); if (!el) return; const p = pos[q]; el.scrollTop = !p || p.abajo ? el.scrollHeight : p.top; });
+  if (Math.abs(window.scrollY - wy) > 2) window.scrollTo(0, wy);
 }
 
 /* ================= ADULTOS ================= */
@@ -346,15 +352,17 @@ function horaAhoraMin() { const n = new Date(); return n.getHours() * 60 + n.get
 function filaMia(t, marcaAhora) {
   const hecho = ['hecha', 'rescatada', 'cuidadora', 'otro'].includes(t.estado), espera = t.estado === 'validar';
   const otroN = S.d.otro.nombre;
-  let extra = { relevo: 'pediste relevo', cuidadora: 'otra persona', nohecha: 'no hecha: ' + (t.valida || ''), rescatada: 'te rescató ' + nombreDe(t.hechoPor) }[t.estado] || (t.hechoPor === 'juntos' ? 'juntos' : '');
+  let extra = { relevo: 'pediste relevo', pideRelevo: 'esperando a que ' + otroN + ' conteste', saltada: 'hoy no toca · ' + String(t.valida || '').replace(/^Plan: /, ''), cuidadora: 'otra persona', nohecha: 'no hecha: ' + (t.valida || ''), rescatada: 'te rescató ' + nombreDe(t.hechoPor) }[t.estado] || (t.hechoPor === 'juntos' ? 'juntos' : '');
+  if (t.estado === 'pendiente' && t.valida === 'pospuesta') extra = 'pospuesta';
+  if (t.estado === 'pendiente' && String(t.valida || '').indexOf('favor:') === 0) extra = 'se la haces a ' + nombreDe(t.valida.slice(6));
   if (espera) extra = t.hechoPor === S.d.yo.id ? `falta que ${otroN} la valide` : `${otroN} dice que ${t.valida === 'juntos' ? 'la habéis hecho juntos' : t.valida.indexOf('rescate') === 0 ? 'te la ha rescatado' : 'la ha hecho'}`;
   const sem = semaforo(t);
-  let h = `<div class="tarea${hecho ? ' ok' : ''}${espera ? ' espera' : ''}${marcaAhora ? ' ahora' : ''}${sem ? ' t-' + sem : ''}">`;
+  let h = `<div class="tarea${hecho ? ' ok' : ''}${espera || t.estado === 'pideRelevo' ? ' espera' : ''}${t.estado === 'saltada' ? ' saltada' : ''}${marcaAhora ? ' ahora' : ''}${sem ? ' t-' + sem : ''}">`;
   const puede = (['pendiente', 'hecha'].includes(t.estado) && t.hechoPor !== 'juntos') || (espera && t.hechoPor === S.d.yo.id);
   h += `<button class="check" ${puede ? '' : 'disabled '}data-id="${t.id}" onclick="marcar(this.dataset.id)" aria-label="Marcar hecha">${hecho ? '✓' : espera ? '⏳' : ''}</button>`;
   h += `<div class="tinfo"><div class="tnom">${esc(t.nombre)}${marcaAhora ? '<span class="etq ahora">AHORA</span>' : ''}${t.auto ? '<span class="etq gris">te tocó</span>' : ''}</div><div class="thora">${esc(t.hora || 'Durante el día')}${t.dur ? ' · ⏱ ' + t.dur + ' min' : ''}${extra ? ' · ' + esc(extra) : ''}${sem === 'tarde' ? ' · <b>⚠ debería estar hecha</b>' : sem === 'cerca' ? ' · <b>se acerca la hora</b>' : ''}</div></div>`;
   h += `<span class="coin">+${t.monedas}</span>`;
-  if (t.estado === 'pendiente') h += `<button class="mas" data-id="${t.id}" onclick="opciones(this.dataset.id)" aria-label="Más opciones">⋯</button>`;
+  if (t.estado === 'pendiente' || t.estado === 'pideRelevo') h += `<button class="mas" data-id="${t.id}" onclick="opciones(this.dataset.id)" aria-label="Más opciones">⋯</button>`;
   return h + '</div>';
 }
 /* Semáforo: naranja si falta poco o acaba de pasar la hora, rojo si ya pasó de largo */
@@ -375,6 +383,8 @@ function avisarTarde() {
 function filaSuya(t) {
   const d = S.d; let accion = '', info = t.hora || 'Durante el día';
   if (t.estado === 'relevo') { accion = `<button class="mini verde" data-id="${t.id}" onclick="marcar(this.dataset.id)">Hacerla +${t.monedas}</button>`; info += ' · te pide relevo'; }
+  else if (t.estado === 'pideRelevo') { accion = `<button class="mini verde" data-id="${t.id}" onclick="act('aceptarRelevo',{id:this.dataset.id},'¡Es tuya! Cobras ${t.monedas} cuando la hagas',()=>sonido('ok'))">Acepto</button><button class="mini gris" data-id="${t.id}" onclick="act('rechazarRelevo',{id:this.dataset.id},'Sin problema: se pospone y sigue siendo suya')">No puedo</button>`; info += ' · te pide que la hagas tú'; }
+  else if (t.estado === 'saltada') info += ' · hoy no toca (plan)';
   else if (t.estado === 'pendiente' && t.rescatable) accion = `<button class="mini oro" data-id="${t.id}" onclick="rescate(this.dataset.id)">Rescatar +${t.monedas * 2}</button>`;
   else if (t.estado === 'pendiente') info += ' · aún a tiempo';
   else if (t.estado === 'validar' && t.hechoPor !== d.yo.id) info += ' · por validar (arriba)';
@@ -383,7 +393,7 @@ function filaSuya(t) {
   else if (t.estado === 'rescatada') info += ' · la rescató ' + nombreDe(t.hechoPor);
   else if (t.estado === 'cuidadora') info += ' · la cuidadora';
   const ok = ['hecha', 'rescatada', 'cuidadora'].includes(t.estado);
-  return `<div class="tarea${ok ? ' ok' : ''}" style="--c:${esc(d.otro.color)}"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${esc(info)}</div></div>${accion || `<span class="coin">${t.monedas}</span>`}</div>`;
+  return `<div class="tarea${ok ? ' ok' : ''}${t.estado === 'pideRelevo' ? ' pide' : ''}${t.estado === 'saltada' ? ' saltada' : ''}" style="--c:${esc(d.otro.color)}"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${esc(info)}</div></div>${accion || `<span class="coin">${t.monedas}</span>`}</div>`;
 }
 function textoValida(t) {
   const v = t.valida || 'hecha', q = nombreDe(t.hechoPor);
@@ -392,7 +402,13 @@ function textoValida(t) {
   if (v.indexOf('rescate') === 0) return `${q} dice que te la ha rescatado (x${v.split(':')[1] || 2})`;
   return `${q} dice que la ha hecho`;
 }
-function botonesValidar(t) { return `<button class="mini verde" data-id="${t.id}" onclick="validarT(this.dataset.id,true)">✓ Sí</button><button class="mini gris" data-id="${t.id}" onclick="validarT(this.dataset.id,false)">✗ No</button>`; }
+function botonesValidar(t) { return `<button class="mini verde" data-id="${t.id}" onclick="validarT(this.dataset.id,true)">✓ Sí</button><button class="mini oro" data-id="${t.id}" onclick="valorarT(this.dataset.id)" aria-label="Proponer otras monedas">🪙</button><button class="mini gris" data-id="${t.id}" onclick="validarT(this.dataset.id,false)">✗ No</button>`; }
+/* 3.40 · Validar proponiendo otra cifra de monedas: se queda la de quien valida, de buen rollo */
+function valorarT(id) {
+  const t = (S.d.porValidar || []).concat(S.d.hoy).find((x) => x.id === id); if (!t) return;
+  const q = nombreDe(t.hechoPor);
+  modal(`<h3>🪙 ¿Cuánto vale?</h3><p class="nota"><b>${esc(t.nombre)}</b> · ${esc(q)} pone <b>${t.monedas}</b>. ¿Cuántas le das tú? Le llega con cariño: «${esc(S.d.yo.nombre)} cree que…».</p><div class="mon-sel">${[1, 2, 3, 4, 5].map((n) => `<button class="${n === t.monedas ? 'on' : ''}" onclick="cerrarModal();act('validar',{id:'${esc(id)}',ok:true,monedas:${n}},'${n === t.monedas ? '¡Validada!' : '¡Validada con ' + n + '! Le llega tu propuesta'}',()=>sonido('coin'))">${n}</button>`).join('')}</div><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
 function validarT(id, ok) {
   const t = (S.d.porValidar || []).concat(S.d.hoy).find((x) => x.id === id); if (!t) return;
   if (ok) { act('validar', { id, ok: true }, '¡Validada! Ya suma sus monedas', () => sonido('coin')); return; }
@@ -481,7 +497,10 @@ function opciones(id) {
   const t = buscarTarea(id), d = S.d;
   let h = `<h3>${esc(t.nombre)}</h3>`;
   h += `<button class="btn" data-id="${id}" onclick="cerrarModal();act('juntos',{id:this.dataset.id},'¡Hecha entre los dos! Falta que ${esc(d.otro.nombre)} lo valide',()=>{sonido('ok');confeti(25)})">La hemos hecho juntos (+${t.monedas} cada uno)</button>`;
-  if (t.quien === d.yo.id && t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('relevo',{id:this.dataset.id},'Relevo pedido. Le llega un aviso.')">Pedir relevo a ${esc(d.otro.nombre)} (pagas ${t.monedas})</button>`;
+  if (t.estado === 'pideRelevo') { modal(`<h3>${esc(t.nombre)}</h3><p class="nota">Le has pedido a ${esc(d.otro.nombre)} que la haga. Si no puede, se pospone sola y sigue siendo tuya, sin perder nada.</p><button class="btn sec" data-id="${id}" onclick="cerrarModal();act('posponer',{id:this.dataset.id},'Pospuesta, sin perder nada')">📅 Mejor la pospongo yo</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>`); return; }
+  const pos = t.fecha && t.fecha < d.fecha ? 'hoy' : 'mañana';
+  if ((t.quien === d.yo.id || t.quien === 'juntos') && t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('posponer',{id:this.dataset.id},'Pospuesta a ${pos}. Te la recuerdo, sin perder nada')">📅 Posponer a ${pos} · no pierdes nada</button>`;
+  if (t.quien === d.yo.id && t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('relevo',{id:this.dataset.id},'Petición enviada a ${esc(d.otro.nombre)}')">🙏 Pedir a ${esc(d.otro.nombre)} que la haga · si acepta, le pasas ${t.monedas}</button>`;
   if (['pendiente', 'relevo'].includes(t.estado)) {
     h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('cuidadora',{id:this.dataset.id},'Anotado: la hizo otra persona')">La ha hecho otra persona (abuela, cuidadora…) · ni suma ni resta</button>`;
     h += `<button class="btn sec" data-id="${id}" onclick="noLaHice(this.dataset.id)">No la he hecho porque no he querido · −1</button>`;
@@ -681,8 +700,8 @@ function tarjetaColeAhora(x) {
   const actAhora = acts.find((a) => m >= aM(a.inicio) && m < aM(a.fin)), c = actAhora ? { asig: actAhora.nombre + (actAhora.lugar === 'cole' ? ' (en el cole)' : actAhora.donde ? ' · ' + actAhora.donde : ''), prof: '', fin: actAhora.fin } : c0;
   const resto = acts.filter((a) => aM(a.fin) > m && a !== actAhora);
   if (!c && !av && !mh && !resto.length) return '';
-  if (resto.length) return `<div class="cole-ahora" onclick="S.avaSec='cole';render()">🏫 <span>${c ? `Ahora: <b>${esc(c.asig)}</b>${c.prof ? ' con ' + esc(c.prof) : ''} · hasta las ${esc(c.fin)}<br>` : ''}🩰 Hoy: ${resto.map((a) => `<b>${esc(a.nombre)}</b> ${esc(a.inicio)}–${esc(a.fin)}${a.necesitaRecoger && a.recogeNombre ? ' (la recoge ' + esc(a.recogeNombre) + ')' : ''}`).join(' · ')}${av ? `<br>📌 ${esc(av.texto)}` : ''}${mh ? `<br>🍽️ Hoy come: ${esc(mh)}` : ''}</span><b>›</b></div>`;
-  return `<div class="cole-ahora" onclick="S.avaSec='cole';render()">🏫 <span>${c ? `Ahora en el cole: <b>${esc(c.asig)}</b>${c.prof ? ' con ' + esc(c.prof) : ''} · hasta las ${esc(c.fin)}` : ''}${av ? `${c ? '<br>' : ''}📌 ${esc(av.texto)}` : ''}${mh ? `${c || av ? '<br>' : ''}🍽️ Hoy come: ${esc(mh)}` : ''}</span><b>›</b></div>`;
+  if (resto.length) return `<div class="cole-ahora" onclick="S.avaSec='agenda';render()">🏫 <span>${c ? `Ahora: <b>${esc(c.asig)}</b>${c.prof ? ' con ' + esc(c.prof) : ''} · hasta las ${esc(c.fin)}<br>` : ''}🩰 Hoy: ${resto.map((a) => `<b>${esc(a.nombre)}</b> ${esc(a.inicio)}–${esc(a.fin)}${a.necesitaRecoger && a.recogeNombre ? ' (la recoge ' + esc(a.recogeNombre) + ')' : ''}`).join(' · ')}${av ? `<br>📌 ${esc(av.texto)}` : ''}${mh ? `<br>🍽️ Hoy come: ${esc(mh)}` : ''}</span><b>›</b></div>`;
+  return `<div class="cole-ahora" onclick="S.avaSec='agenda';render()">🏫 <span>${c ? `Ahora en el cole: <b>${esc(c.asig)}</b>${c.prof ? ' con ' + esc(c.prof) : ''} · hasta las ${esc(c.fin)}` : ''}${av ? `${c ? '<br>' : ''}📌 ${esc(av.texto)}` : ''}${mh ? `${c || av ? '<br>' : ''}🍽️ Hoy come: ${esc(mh)}` : ''}</span><b>›</b></div>`;
 }
 function panelColeFicha(x) {
   const c = x.cole; if (!c) return '';
@@ -1054,9 +1073,13 @@ function iniciarRasca(id, previa) {
 function tabAva() {
   const d = S.d, x = d.avaExtra || {};
   S.avaSec = S.avaSec || 'hoy';
-  const secs = [['hoy', '☀️ Hoy'], ['cole', '🏫 Cole'], ['aprende', '📝 Aprende y juega'], ['familia', '👵 Familia'], ['salud', '🩺 Ficha'], ['conocer', '💜 Conocerla']];
-  const pendCole = ((x.profe || {}).mensajes || []).filter((m) => m.de === 'profe' && !m.leidoFamilia).length + nuevosCole(x);
-  let h = `<div class="ava-secs">${secs.map((s) => `<button class="${S.avaSec === s[0] ? 'on' : ''}" onclick="S.avaSec='${s[0]}';render();window.scrollTo(0,0)">${s[1]}${s[0] === 'cole' && pendCole ? ` <span class="punto-r">${pendCole}</span>` : ''}</button>`).join('')}</div>`;
+  if (S.avaSec === 'cole') S.avaSec = 'agenda';
+  const secs = [['hoy', '☀️ Hoy'], ['aprende', '📝 Aprende y juega'], ['agenda', '🗓️ Agenda de Ava'], ['familia', '👵 Familia'], ['salud', '🩺 Ficha'], ['conocer', '💜 Conocerla']];
+  const edsIds = (x.apoyos || []).filter((a) => a.tipo === 'educativo').map((a) => a.id);
+  let vistoAg = ''; try { vistoAg = localStorage.getItem('fm_agenda_' + S.user) || ''; } catch (e) {}
+  const pendAg = (x.apoyoChat || []).filter((m) => edsIds.indexOf(m.de) >= 0 && String(m.ts) > vistoAg).length;
+  if (S.avaSec === 'agenda' && (x.apoyoChat || []).length) setTimeout(() => { try { localStorage.setItem('fm_agenda_' + S.user, String(x.apoyoChat[x.apoyoChat.length - 1].ts)); } catch (e) {} }, 3000);
+  let h = `<div class="ava-secs">${secs.map((s) => `<button class="${S.avaSec === s[0] ? 'on' : ''}" onclick="S.avaSec='${s[0]}';render();window.scrollTo(0,0)">${s[1]}${s[0] === 'agenda' && pendAg ? ` <span class="punto-r">${pendAg}</span>` : ''}</button>`).join('')}</div>`;
   if (S.avaSec === 'hoy') {
     h += '<div class="cols"><div class="col">' + panelWalkie(d) + panelCartas(d);
   const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
@@ -1077,11 +1100,12 @@ function tabAva() {
   h += '</ul></details>';
     return h + '</div></div>';
   }
-  if (S.avaSec === 'cole') return h + tarjetaColeAhora(x) + '<div class="cols"><div class="col">' + panelComunicados(x) + panelProfe(x) + panelColeFicha(x) + '</div><div class="col">' + (x.profe && x.profe.activo ? panelAccesoProfes(x) : '') + panelHorarioCole(x) + panelMenu(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>` + '</div></div>';
+  /* 3.40 · Agenda de Ava: extraescolares, apoyo educativo, su acceso y el chat con ellos (el Cole se ha quitado) */
+  if (S.avaSec === 'agenda') return h + '<div class="cols"><div class="col">' + panelActividades(x) + '</div><div class="col">' + (panelEducaAdulto(x) || `<div class="sec-t">🎓 Apoyo educativo</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">¿Va a clases de apoyo o a una academia? Dale acceso a quien se las da: ve por dónde va Ava, os cuenta cada sesión y tenéis un chat para preguntarle cómo va.</p><button class="mini" onclick="formEduca('')">＋ Dar acceso a su profe de apoyo</button></div>`) + '</div></div>';
   if (S.avaSec === 'aprende') {
     h += `<div id="en-directo" class="en-directo">${txtDirecto(x.actividadAva && x.actividadAva.ahora)}</div>`; vigilarDirecto();
     h += `<div class="prueba-ava"><div><b>👀 Ver la pantalla de Ava</b><small>Pruébalo todo como ella: fichas, juegos, Lumi… En modo prueba no cuenta nada ni se guarda.</small></div><button class="btn" onclick="entrarComoAva()">Abrir</button></div>`;
-    h += '<div class="cols"><div class="col">' + panelAsignaturas(x) + panelEvaluacion(x) + panelJuegosAdulto(x.juegos) + panelActividadAva(x) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x);
+    h += '<div class="cols"><div class="col">' + panelAsignaturas(x) + panelEvaluacion(x) + panelJuegosAdulto(x.juegos) + panelActividadAva(x) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>`;
   if (d.dibujos.length) {
     h += `<div class="sec-t">Sus dibujos${x.carpetaDibujos ? ` <a class="mini gris" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/${esc(x.carpetaDibujos)}">Ver todos</a>` : ''}</div><div class="dibujos">`;
     h += d.dibujos.map((y, i) => `<button class="dibujo-btn" onclick="verDibujo(${i})"><img src="${esc(y.url)}" alt="Dibujo de Ava del ${esc(y.fecha)}" loading="lazy"><small>${esc(fechaCorta(y.fecha))}</small></button>`).join('') + '</div>';
@@ -1089,7 +1113,7 @@ function tabAva() {
     return h + '</div></div>';
   }
   if (S.avaSec === 'familia') {
-    h += '<div class="cols"><div class="col">' + panelActividades(x) + panelApoyoAdulto(x) + panelEducaAdulto(x) + `<div class="panel-j" style="margin-top:10px"><p class="nota" style="margin:0 0 6px">¿Queréis que un profe del cole vea sus fichas y os escriba? Es opcional.</p><button class="mini gris" onclick="formProfe()">🎓 ${x.profe && x.profe.activo ? 'Acceso del profesor (activo)' : 'Dar acceso a un profesor'}</button></div>` + '</div><div class="col">';
+    h += '<div class="cols"><div class="col">' + panelApoyoAdulto(x) + '</div><div class="col">';
   h += '<div class="sec-t">Cumpleaños y fechas <button class="mini gris" onclick="formCumple()">+ Añadir</button></div>';
   h += (x.cumples || []).length ? '<ul class="lista">' + x.cumples.map((c) => `<li><span>${esc(c.nombre)}${c.relacion ? ' · ' + esc(c.relacion) : ''}<br><small class="nota">${esc(fechaCumple(c.fecha))}</small></span><button class="mas" data-id="${c.id}" onclick="formCumple(this.dataset.id)" aria-label="Editar">⋯</button></li>`).join('') + '</ul>' : '<div class="vacio">Añade el cumple de Ava, el vuestro, los abuelos… Lumi le dirá cuánto falta y le recordará felicitar.</div>';
 
@@ -1655,7 +1679,7 @@ function guardaPlan(id) { const t = $('pl-t').value.trim(); if (!t) { toast('Esc
 /* asistente por voz para los adultos */
 function abrirAsistente() {
   S.asis = S.asis || [];
-  modal(`<h3>🎤 Dímelo hablando</h3><p class="nota">Ej.: «Esta semana libro el martes y el jueves; el resto, de 9:30 a 13:30 y de 17:30 a 21:30», «Apunta médico de Ava el lunes a las 10» o «Me he gastado 45 € en el súper, para casa».</p><div class="asis-msgs" id="asis-msgs"></div><div class="chat-input"><input id="as-t" class="campo" placeholder="Escribe o pulsa el micro…" onkeydown="if(event.key==='Enter')enviaAsis()"><button class="mini gris" onclick="dictar('as-t',()=>enviaAsis())" aria-label="Hablar">🎤</button><button class="mini" onclick="enviaAsis()">Enviar</button></div><button class="btn sec" onclick="cerrarModal();S.cal=null;render()">Cerrar</button>`);
+  modal(`<h3>🎤 Dímelo hablando</h3><p class="nota">Te pregunto lo que me falte, hablando o por escrito. Ej.: «Esta semana libro el martes y el jueves; el resto, de 9:30 a 13:30 y de 17:30 a 21:30», «Apunta médico de Ava el lunes a las 10» o «Me he gastado 45 € en el súper, para casa».</p><div class="asis-msgs" id="asis-msgs"></div><div class="chat-input"><input id="as-t" class="campo" placeholder="Escribe o pulsa el micro…" onkeydown="if(event.key==='Enter')enviaAsis()"><button class="mini gris mic" onclick="dictar('as-t',()=>{S.asisVoz=true;enviaAsis()})" aria-label="Hablar">🎤</button><button class="mini" onclick="enviaAsis()">Enviar</button></div><button class="btn sec" onclick="cerrarModal();S.cal=null;render()">Cerrar</button>`);
   pintaAsis();
 }
 function pintaAsis() { const z = $('asis-msgs'); if (!z) return; z.innerHTML = S.asis.slice(-8).map((m) => `<div class="pm ${m.q === 'yo' ? 'mio' : ''}">${esc(m.t)}${m.h && m.h.length ? `<small>✓ ${esc(m.h.join(' · '))}</small>` : ''}</div>`).join('') || '<div class="nota">Pulsa 🎤 y habla.</div>'; z.scrollTop = z.scrollHeight; }
@@ -1664,6 +1688,7 @@ function enviaAsis() {
   i.value = ''; const hist = S.asis.slice(-8); S.asis.push({ q: 'yo', t }); S.asis.push({ q: 'as', t: 'Pensando…' }); pintaAsis();
   call('asistente', { texto: t, historial: hist }, (r) => {
     S.asis.pop(); const a = r.asistente || {}; S.asis.push({ q: 'as', t: a.respuesta || 'Hecho.', h: a.hecho || [] }); pintaAsis();
+    if (S.asisVoz) { S.asisVoz = false; try { hablarAdulto(a.respuesta || 'Hecho.'); } catch (e) {} }
     delete r.asistente; S.d = r; S.cal = null; if (S.tab === 'dinero' || S.tab === 'nos') render();
   });
 }
@@ -2011,16 +2036,54 @@ function escribirA(id) {
   modal(`<h3>Escribir a ${quien}</h3><p class="nota">Escribe o pulsa el micrófono y habla.</p><textarea class="campo" id="msg-ava" rows="3" style="font-size:20px"></textarea><button class="btn sec" onclick="dictar('msg-ava')">🎤 Hablar</button><button class="btn" data-id="${id}" onclick="enviaMsgAva(this.dataset.id)">Enviar a ${quien}</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function enviaMsgAva(id) { const t = $('msg-ava').value.trim(); if (!t) return; cerrarModal(); sonido('ok'); hablar('¡Enviado! Le va a encantar.'); call('escribir', { para: id, texto: t }, (r) => { S.d = r; render(); toast('¡Mensaje enviado!'); }); }
+/* 3.40 · Dictar con fluidez: se ve que escucha, se va escribiendo lo que dices, aguanta las pausas y tú decides cuándo enviar */
 function dictar(campo, alTerminar) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { toast('Esta tablet no deja usar el micrófono aquí'); return; }
-  const r = new SR(); r.lang = 'es-ES'; r.interimResults = false; r.maxAlternatives = 1;
-  sonido('pop'); const btn = document.querySelector('.mic'); if (btn) btn.classList.add('escuchando');
-  r.onresult = (e) => { const t = e.results[0][0].transcript; const el = $(campo); if (el) el.value = (el.value ? el.value + ' ' : '') + t; if (alTerminar) alTerminar(t); };
-  r.onend = () => { const b = document.querySelector('.mic'); if (b) b.classList.remove('escuchando'); };
-  r.onerror = () => toast('No te he oído bien, prueba otra vez');
+  if (!SR) { toast('Este navegador no deja usar el micrófono aquí. Escríbelo y dale a enviar'); const el = $(campo); if (el) el.focus(); return; }
+  if (DICTA.vivo) { dictaFin(true); return; }
   pararVoz();
-  r.start();
+  const el = $(campo), base = el ? el.value.trim() : '';
+  DICTA.vivo = true; DICTA.campo = campo; DICTA.fin = alTerminar; DICTA.base = base; DICTA.final = ''; DICTA.parcial = '';
+  let c = $('dicta'); if (c) c.remove();
+  c = document.createElement('div'); c.id = 'dicta'; c.className = 'dicta';
+  c.innerHTML = `<div class="dicta-tarj"><div class="dicta-top"><span class="dicta-onda"><i></i><i></i><i></i><i></i><i></i></span><b id="dicta-est">Te escucho… habla tranquilo</b></div><div class="dicta-txt" id="dicta-txt"><span class="dicta-ph">Lo que digas va saliendo aquí</span></div><div class="dicta-bots"><button class="btn sec" onclick="dictaFin(false)">Cancelar</button><button class="btn" onclick="dictaFin(true)">${alTerminar ? '✓ Enviar' : '✓ Listo'}</button></div></div>`;
+  document.body.appendChild(c);
+  try { sonido('pop'); } catch (e) {}
+  document.querySelectorAll('.mic').forEach((b) => b.classList.add('escuchando'));
+  const arrancar = () => {
+    if (!DICTA.vivo) return;
+    const r = new SR(); DICTA.r = r; r.lang = 'es-ES'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    r.onresult = (e) => {
+      let par = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) DICTA.final = (DICTA.final + ' ' + t).trim(); else par += t; }
+      DICTA.parcial = par.trim(); pintaDicta();
+    };
+    r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Dale permiso al micrófono para poder hablar'); dictaFin(false); } };
+    /* Los móviles cortan solos en cada pausa: volvemos a escuchar hasta que tú le des a Enviar */
+    r.onend = () => { if (DICTA.vivo) { if (DICTA.parcial) { DICTA.final = (DICTA.final + ' ' + DICTA.parcial).trim(); DICTA.parcial = ''; pintaDicta(); } setTimeout(arrancar, 250); } };
+    try { r.start(); } catch (e) {}
+  };
+  arrancar();
+}
+const DICTA = { vivo: false };
+function hablarAdulto(t) { try { if (!window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(t).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '')); u.lang = 'es-ES'; u.rate = 1.05; const v = speechSynthesis.getVoices().find((x) => /^es(-ES)?/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {} }
+function pintaDicta() {
+  const z = $('dicta-txt'); if (!z) return;
+  const t = (DICTA.final + ' ' + DICTA.parcial).trim();
+  z.innerHTML = t ? `${esc(DICTA.final)} <span class="dicta-par">${esc(DICTA.parcial)}</span>` : '<span class="dicta-ph">Lo que digas va saliendo aquí</span>';
+  z.scrollTop = z.scrollHeight;
+  const el = $(DICTA.campo); if (el) el.value = (DICTA.base ? DICTA.base + ' ' : '') + t;
+}
+function dictaFin(ok) {
+  if (!DICTA.vivo) return;
+  DICTA.vivo = false; try { DICTA.r && DICTA.r.stop(); } catch (e) {}
+  document.querySelectorAll('.mic').forEach((b) => b.classList.remove('escuchando'));
+  const c = $('dicta'); if (c) c.remove();
+  const t = (DICTA.final + ' ' + DICTA.parcial).trim(), el = $(DICTA.campo);
+  if (!ok) { if (el) el.value = DICTA.base; return; }
+  if (el) el.value = (DICTA.base ? DICTA.base + ' ' : '') + t;
+  if (!t) { toast('No te he oído. Prueba otra vez o escríbelo'); return; }
+  if (DICTA.fin) DICTA.fin(t);
 }
 
 /* ---------- chat con Lumi ---------- */
@@ -2945,7 +3008,7 @@ function opcionesQuien(sel, conCole) {
 }
 function panelActividades(x) {
   const l = x.actividades || [], av = x.avisosActividades || [];
-  let h = `<div class="sec-t">🩰 Actividades de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Extraescolares y apoyos. Salen en el calendario, crean la tarea de llevarla o recogerla y la profe las ve en su ficha.</p>`;
+  let h = `<div class="sec-t">🩰 Actividades de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Extraescolares y clases de apoyo. Salen en el calendario como citas y crean la tarea de llevarla o recogerla a quien toque.</p>`;
   if (av.length) h += av.map((a) => `<div class="aviso oro" style="margin:0 0 6px" data-id="${a.id}" onclick="formActividad(this.dataset.id)"><b>⚠️ ${esc(a.txt)}</b>${esc(fechaCorta(a.fecha))} · toca para asignar a alguien</div>`).join('');
   h += l.map((a) => `<div class="act-i${a.activa ? '' : ' off'}" data-id="${a.id}" onclick="formActividad(this.dataset.id)"><span class="act-e">${a.tipo === 'apoyo' ? '🎓' : '🩰'}</span><div><b>${esc(a.nombre)}</b><small>${DIAS_L.filter((d) => a.dias.indexOf(d[0]) >= 0).map((d) => d[1]).join(', ')} · ${esc(a.inicio)}–${esc(a.fin)} · ${a.lugar === 'cole' ? 'en el cole' : esc(a.donde || 'fuera')}</small><small>${a.lugar === 'fuera' ? 'Lleva: ' + esc(a.llevaNombre || '¿?') + ' · ' : ''}Recoge: ${esc(a.recogeNombre || '¿?')}${a.precio ? ' · ' + euros(a.precio) + '/mes' : ''}</small>${a.minutos ? `<small>🚗 ${a.minutos} min desde ${a.origen === 'casa' ? 'casa' : 'el cole'}</small>` : ''}</div><b>›</b></div>`).join('') || '<p class="nota">Todavía no hay actividades.</p>';
   return h + `<button class="mini" onclick="formActividad('')">＋ Añadir actividad</button></div>`;
@@ -3126,7 +3189,8 @@ function panelWalkie(d) {
 function avisoLlamada(d) {
   const yo = d.yo && d.yo.id, u = (d.walkie || []).filter((w) => w.de === 'ava' && w.para === yo).slice(-1)[0];
   if (!u || u.tipo !== 'llamada' || String(u.ts).slice(0, 10) !== new Date().toISOString().slice(0, 10)) return '';
-  return `<div class="aviso rojo"><b>📞 Ava te ha llamado (${esc(String(u.ts).slice(-5))})</b><button class="mini" style="margin-top:6px" onclick="iniciarLlamada('ava')">📹 Devolver la llamada</button></div>`;
+  try { if (localStorage.getItem('fm_llq_' + yo) === u.id) return ''; } catch (e) {}
+  return `<div class="aviso rojo aviso-x"><button class="x-cerrar" aria-label="Quitar aviso" onclick="try{localStorage.setItem('fm_llq_${esc(yo)}','${esc(u.id)}')}catch(e){};this.parentNode.remove()">✕</button><b>📞 Ava te ha llamado (${esc(String(u.ts).slice(-5))})</b><button class="mini" style="margin-top:6px" onclick="iniciarLlamada('ava')">📹 Devolver la llamada</button></div>`;
 }
 function walkieAva(d) {
   let h = `<div class="panel"><h3>📻 Hablar con papá y mamá</h3><div class="contactos">`;

@@ -674,16 +674,16 @@ body.letra-g .wrap.apoyo{font-size:118%}
 .wk-play{border:0;background:#2A2150;color:#fff;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;margin-top:3px}
 .wk-rec.grabando{background:#E0442B!important;color:#fff!important;animation:latido 1.4s infinite}
 .wk-ava{display:flex;flex-direction:column;gap:8px;margin-top:10px}.wk-play.grande{font-size:18px;padding:12px 16px;border-radius:16px;text-align:left;background:#7C5CFF}.wk-play.grande.nuevo{background:#FF8A3D}
-.llamada-ava{display:block;text-align:center;background:linear-gradient(135deg,#3FA556,#2E8B57);color:#fff;border-radius:22px;padding:18px;font-size:24px;font-weight:800;text-decoration:none;margin-bottom:12px;animation:latido 1.4s infinite}.llamada-ava span{display:block;font-size:15px;font-weight:600;opacity:.9}
+.llamada-ava{display:block;text-align:center;background:linear-gradient(135deg,#3FA556,#2E8B57);color:#fff;border-radius:22px;padding:18px;font-size:24px;font-weight:800;text-decoration:none;margin-bottom:12px;animation:pulsoMagia 1.4s ease-in-out infinite}.llamada-ava span{display:block;font-size:15px;font-weight:600;opacity:.9}
 .cbot.wk-rec{font-size:22px}
 /* 3.26 · Llamadas tipo teléfono */
 .ll-capa{position:fixed;inset:0;z-index:9000;background:linear-gradient(160deg,#2A2150,#4B3A8C 60%,#7C5CFF);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px}
 .ll-capa.oculta{display:none}
 .ll-tarj{text-align:center;max-width:420px;width:100%}.ll-tarj h2{font-size:28px;margin:18px 0 6px;line-height:1.2}.ll-tarj p{opacity:.85;margin:0 0 40px;font-size:16px}
-.ll-cara{display:inline-block;border-radius:50%;box-shadow:0 0 0 10px rgba(255,255,255,.12),0 0 0 22px rgba(255,255,255,.06);animation:latido 1.6s infinite}
+.ll-cara{display:inline-block;border-radius:50%;box-shadow:0 0 0 10px rgba(255,255,255,.12),0 0 0 22px rgba(255,255,255,.06);animation:pulsoMagia 1.6s ease-in-out infinite}
 .ll-bots{display:flex;justify-content:space-around;gap:30px}
 .ll-b{width:84px;height:84px;border-radius:50%;border:0;font-size:36px;color:#fff;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3)}
-.ll-b.verde{background:#2FB65A;animation:latido 1.2s infinite}.ll-b.rojo{background:#E0442B}.ll-b.rojo{transform:rotate(135deg)}
+.ll-b.verde{background:#2FB65A;animation:pulsoMagia 1.2s ease-in-out infinite}.ll-b.rojo{background:#E0442B}.ll-b.rojo{transform:rotate(135deg)}
 #ll-video{position:fixed;inset:0;z-index:8999;background:#111}
 .ll-colgar{position:absolute;left:50%;bottom:28px;margin-left:-42px;z-index:2}
 .cbot.cverde{background:#2FB65A;color:#fff}
@@ -695,3 +695,18 @@ body.letra-g .wrap.apoyo{font-size:118%}
 .ll-tiempo{position:absolute;top:calc(16px + env(safe-area-inset-top));left:16px;color:#fff;background:rgba(0,0,0,.4);padding:4px 10px;border-radius:999px;font-weight:700;z-index:2}
 .ll-ctrl{position:absolute;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:18px;z-index:2}
 .ll-c{width:58px;height:58px;border-radius:50%;border:0;background:rgba(255,255,255,.22);color:#fff;font-size:24px;backdrop-filter:blur(6px)}.ll-c.off{background:#fff;color:#111;opacity:.85}
+/* 3.29 · Mensajes mágicos */
+.magia-capa{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 30%,#4B3A8C,#1B1438 75%);color:#fff;overflow:hidden}
+.magia-capa.video{background:#000;padding:0}
+.magia-capa video{width:100%;height:100%;object-fit:contain;background:#000}
+.magia-tarj{position:relative;text-align:center;max-width:520px;animation:magiaEntra .8s ease-out}
+.magia-tarj h2{font-size:30px;line-height:1.2;margin:14px 0 8px}.magia-tarj p{opacity:.85;font-size:18px;margin:0 0 28px}
+.magia-lumi{animation:flotaMagia 2.4s ease-in-out infinite}
+.magia-ver{border:0;border-radius:999px;padding:18px 40px;font-size:26px;font-weight:800;background:linear-gradient(135deg,#FFC94D,#FF8A3D);color:#2A2150;box-shadow:0 10px 30px rgba(255,170,60,.45);cursor:pointer;animation:pulsoMagia 1.2s ease-in-out infinite}
+.magia-cerrar{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:22px;z-index:2}
+.magia-chispas{position:absolute;inset:-50%;background-image:radial-gradient(2px 2px at 20% 30%,#fff,transparent),radial-gradient(2px 2px at 70% 20%,#FFE9A8,transparent),radial-gradient(3px 3px at 40% 70%,#fff,transparent),radial-gradient(2px 2px at 85% 60%,#FFE9A8,transparent),radial-gradient(2px 2px at 10% 85%,#fff,transparent);background-size:300px 300px;animation:chispas 18s linear infinite;opacity:.8}
+@keyframes chispas{to{transform:translateY(300px)}}@keyframes magiaEntra{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.magia-boton{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:900;border:0;border-radius:999px;padding:12px 18px;font-size:16px;font-weight:800;background:linear-gradient(135deg,#FFC94D,#FF8A3D);color:#2A2150;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.magia-lumi{display:flex;justify-content:center;border:0;outline:0;box-shadow:none}.magia-lumi .lumi-img{margin:0 auto;border:0;outline:0}
+
+@keyframes pulsoMagia{50%{transform:scale(1.06)}}@keyframes flotaMagia{50%{transform:translateY(-8px)}}

@@ -35,6 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.28';
+const VERSION_APP = '3.29';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -1937,7 +1938,7 @@ function renderAva() {
     const si = d.yo.saldo >= p.estrellas, pedido = (d.pedidos || {})[p.id], pct = Math.min(100, Math.round(d.yo.saldo / Math.max(1, p.estrellas) * 100));
     h += `<button class="tpremio${si ? ' si' : ''}${pedido ? ' pedido' : ''}" data-id="${p.id}" onclick="tocaPremio(this.dataset.id)"><span class="pemo">${emojiPremio(p)}</span><span class="pnom">${esc(p.nombre)}</span><span class="pcoste">${p.estrellas} ⭐</span><span class="pbar"><i style="width:${pct}%"></i></span><small>${pedido ? '¡Pedido! 💌' : si ? '¡Te llega!' : 'Faltan ' + (p.estrellas - d.yo.saldo)}</small></button>`;
   });
-  h += '</div></div></div><button class="salir" onclick="salir()">Cambiar de usuario</button><div style="text-align:center;font-size:11px;opacity:.45;margin-top:4px">versión ' + SERVIDOR_ESPERADO + '</div></div>';
+  h += '</div></div></div><button class="salir" onclick="salir()">Cambiar de usuario</button><div style="text-align:center;font-size:11px;opacity:.45;margin-top:4px">versión ' + VERSION_APP + '</div></div>';
   $('app').innerHTML = h;
   if (!document.querySelector('.pizarra')) avaAhora('Inicio', `${hechas} de ${d.tareas.length} misiones hechas`);
   avaAlAbrir();
@@ -3283,3 +3284,46 @@ function aceptarInv(cod) {
     S.user = r.user; S.token = r.token; S.pin = ''; guardarSesion(); history.replaceState(null, '', location.pathname); toast('¡Ya estás dentro!'); inicio();
   }).catch(() => toast('Sin conexión. Inténtalo otra vez.'));
 }
+
+/* ===================== 3.29 · MENSAJES MÁGICOS (Ratoncito Pérez, Papá Noel, Reyes) presentados por Lumi ===================== */
+const MAGIA = { lista: null, t: 0, abierto: false };
+const MAGIA_FORZAR = new URLSearchParams(location.search).get('magia');
+function magiaActiva() {
+  const l = MAGIA.lista || [], ahora = new Date();
+  if (MAGIA_FORZAR) return l.find((m) => m.id === MAGIA_FORZAR) || l[0] || null;
+  return l.find((m) => (!m.para || m.para === 'ava') && new Date(m.desde) <= ahora && ahora < new Date(m.hasta)) || null;
+}
+function magiaVista(id) { try { return localStorage.getItem('fm_magia_' + id) === '1'; } catch (e) { return false; } }
+function magiaMarcar(id) { try { localStorage.setItem('fm_magia_' + id, '1'); } catch (e) {} }
+function comprobarMagia() {
+  const enAva = S.d && (S.d.modo === 'ava' || S.comoAva) && !LL.vivo;
+  const b = $('magia-boton');
+  if (!enAva) { if (b) b.remove(); return; }
+  const usar = () => {
+    const m = magiaActiva();
+    if (!m) { if (b) b.remove(); return; }
+    if ((!magiaVista(m.id) || (MAGIA_FORZAR && !MAGIA.forzadoVisto)) && !MAGIA.abierto && !$('magia')) { MAGIA.forzadoVisto = true; anunciarMagia(m); return; }
+    if (!$('magia-boton') && !$('magia')) { const x = document.createElement('button'); x.id = 'magia-boton'; x.className = 'magia-boton'; x.innerHTML = '✨ Ver otra vez el mensaje ' + esc(m.de || ''); x.onclick = () => verMagia(m); document.body.appendChild(x); }
+  };
+  if (MAGIA.lista && Date.now() - MAGIA.t < 300000) return usar();
+  fetch('magia.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((l) => { MAGIA.lista = Array.isArray(l) ? l : []; MAGIA.t = Date.now(); usar(); }).catch(() => {});
+}
+function anunciarMagia(m) {
+  const c = document.createElement('div'); c.id = 'magia'; c.className = 'magia-capa';
+  c.innerHTML = `<div class="magia-chispas"></div><div class="magia-tarj"><div class="magia-lumi">${lumiImg(130, 'celebra')}</div><h2>${esc(m.anuncio || '¡Tienes un mensaje mágico!')}</h2><p>${esc(m.sub || 'Toca para verlo')}</p><button class="magia-ver" onclick="verMagia(magiaActiva())">▶️ ¡Verlo!</button></div>`;
+  document.body.appendChild(c);
+  try { sonido('ok'); } catch (e) {}
+  setTimeout(() => { try { if ($('magia') && !MAGIA.abierto) hablar(m.anuncio || '¡Tienes un mensaje mágico!'); } catch (e) {} }, 600);
+}
+function verMagia(m) {
+  if (!m) return; MAGIA.abierto = true; magiaMarcar(m.id);
+  const a = $('magia'); if (a) a.remove(); const b = $('magia-boton'); if (b) b.remove();
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+  const c = document.createElement('div'); c.id = 'magia'; c.className = 'magia-capa video';
+  c.innerHTML = `<video id="magia-v" src="${esc(m.video)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} playsinline controls autoplay></video><button class="magia-cerrar" onclick="cerrarMagia()" aria-label="Cerrar">✕</button>`;
+  document.body.appendChild(c);
+  const v = $('magia-v'); v.play().catch(() => {});
+  v.onended = () => { setTimeout(() => { cerrarMagia(); try { lumiDice(m.despues || '¡Qué emoción! ¿Has visto lo que te ha dicho?'); } catch (e) {} }, 800); };
+}
+function cerrarMagia() { const c = $('magia'); if (c) c.remove(); MAGIA.abierto = false; comprobarMagia(); }
+setInterval(comprobarMagia, 20000); setTimeout(comprobarMagia, 1500);

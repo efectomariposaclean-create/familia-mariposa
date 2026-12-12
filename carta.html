@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Carta de Ava</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#fff;font-family:'Caveat',cursive;color:#2b2340}
+.hoja{width:210mm;height:297mm;position:relative;overflow:hidden;background:#fff}
+.hoja img.fondo{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.zona{position:absolute;left:15%;right:15%;top:21%;bottom:19%;display:flex;flex-direction:column}
+h1{font-family:'Fredoka',sans-serif;text-align:center;font-size:30px;margin:0 0 1mm}
+.fecha{text-align:center;font-family:'Fredoka',sans-serif;color:#9a8fb8;font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-bottom:5mm}
+.saludo{font-weight:700;margin:0 0 2mm}.texto{line-height:1.45;white-space:pre-wrap;flex:1;overflow:hidden}
+.firma{text-align:right;margin-top:3mm}.firma b{display:block;line-height:1}
+.barra{position:fixed;top:10px;right:10px;display:flex;gap:8px;z-index:5}.barra button{border:0;border-radius:999px;padding:10px 16px;font:600 15px 'Fredoka',sans-serif;background:#2A2150;color:#fff;cursor:pointer}
+@media screen{body{background:#eee}.hoja{margin:10px auto;box-shadow:0 4px 20px rgba(0,0,0,.15)}}
+@media print{.barra{display:none}}</style></head>
+<body><div class="barra"><button onclick="window.print()">🖨️ Imprimir o guardar PDF</button><button onclick="window.close();history.back()">Cerrar</button></div>
+<div class="hoja"><img class="fondo" id="fondo" alt=""><div class="zona"><h1 id="titulo"></h1><div class="fecha" id="fecha"></div><div class="saludo" id="saludo"></div><div class="texto" id="texto"></div><div class="firma" id="firma"></div></div></div>
+<script>
+var c = null; try { c = JSON.parse(localStorage.getItem('fm_carta_imprimir') || 'null'); } catch (e) {}
+if (!c) { document.body.innerHTML = '<p style="font-family:sans-serif;padding:30px">No encuentro la carta. Vuelve a la app y pulsa Imprimir otra vez.</p>'; }
+else {
+  var reyes = /rey|melchor|gaspar|baltasar/i.test(c.para), noel = /noel|santa/i.test(c.para);
+  var color = reyes ? '#4A2FA8' : '#C8341F';
+  var saludo = reyes ? 'Queridos Reyes Magos:' : noel ? 'Querido Papá Noel:' : 'Querido ' + c.para + ':';
+  var cuerpo = String(c.texto || '').trim().replace(/^(querid[oa]s?[^:,\n]*[:,]\s*)/i, '');
+  cuerpo = cuerpo.replace(/[,.\s]*\bava\b[.!\s]*$/i, '').trim(); cuerpo = cuerpo.charAt(0).toUpperCase() + cuerpo.slice(1); if (!/[.!?]$/.test(cuerpo)) cuerpo += '.';
+  var firma = /(besos|un beso|abrazos|te quiero)[^.]*[.!]?\s*$/i.test(cuerpo) ? '' : 'Con mucho cariño,';
+  var tam = cuerpo.length > 650 ? 22 : cuerpo.length > 450 ? 25 : cuerpo.length > 280 ? 28 : 31;
+  var f = new Date(c.fecha + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+  var $ = function (i) { return document.getElementById(i); };
+  $('fondo').src = 'img/carta-' + (reyes ? 'reyes' : 'noel') + '.jpg';
+  $('titulo').textContent = reyes ? 'Mi carta a los Reyes Magos' : noel ? 'Mi carta a Papá Noel' : 'Mi carta'; $('titulo').style.color = color;
+  $('fecha').textContent = f; $('saludo').textContent = saludo; $('saludo').style.cssText = 'color:' + color + ';font-size:' + (tam + 6) + 'px';
+  $('texto').textContent = cuerpo; $('texto').style.fontSize = tam + 'px';
+  $('firma').innerHTML = (firma ? firma : '') + '<b style="font-size:' + (tam + 16) + 'px;color:' + color + '">Ava</b>'; $('firma').style.fontSize = (tam + 2) + 'px';
+  $('fondo').onload = function () { (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { setTimeout(function () { window.print(); }, 500); }); };
+}
+</script></body></html>

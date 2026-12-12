@@ -717,3 +717,4 @@ body.letra-g .wrap.apoyo{font-size:118%}
 /* 3.34 · Cartas de Ava */
 .carta-fila{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}.carta-fila:last-of-type{border-bottom:0}
 .carta-fila small{display:block;color:#7A7391;font-size:12px}.carta-fila p{margin:3px 0 0;font-size:14px}
+.navi-chip.carta{background:linear-gradient(135deg,#FFC94D,#FF8A3D);color:#2A2150;animation:pulsoMagia 1.8s ease-in-out infinite}

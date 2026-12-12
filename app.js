@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.34';
-const VERSION_APP = '3.34';
+const SERVIDOR_ESPERADO = '3.35';
+const VERSION_APP = '3.35';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -3386,8 +3386,12 @@ function cuentaNavidad() {
   else if (n === 0) partes.push('<span class="navi-chip">🎄 ¡Hoy es Navidad!</span>');
   if (r > 0) partes.push(`<button class="navi-chip reyes" onclick="hablar('¡Faltan ${r} noches de dormir para que vengan los Reyes Magos!')">👑 <b>${r}</b> ${r === 1 ? 'noche' : 'noches'} para los Reyes</button>`);
   else if (r === 0) partes.push('<span class="navi-chip reyes">👑 ¡Hoy es el día de Reyes!</span>');
+  const ch = (S.d && S.d.cartasHechas) || {};
+  if (n > 0 && ch.noel === false) partes.push(`<button class="navi-chip carta" onclick="empezarCarta('Papá Noel')">✉️ ¡Escribe tu carta a Papá Noel!</button>`);
+  else if (r > 0 && ch.reyes === false) partes.push(`<button class="navi-chip carta" onclick="empezarCarta('los Reyes Magos')">✉️ ¡Escribe tu carta a los Reyes!</button>`);
   return partes.length ? `<div class="navi-cuenta">${partes.join('')}</div>` : '';
 }
+function empezarCarta(a) { abrirLumi(); setTimeout(() => { const i = $('chat-t'); if (i) { i.value = 'Lumi, quiero escribir mi carta a ' + a; enviarLumi(); } }, 700); }
 
 /* 3.34 · Cartas a Papá Noel y los Reyes dictadas a Lumi, para imprimir */
 function panelCartas(d) {
@@ -3396,34 +3400,7 @@ function panelCartas(d) {
 }
 function imprimirCarta(id) {
   const c = (S.d.cartasMagia || []).find((x) => x.id === id); if (!c) return;
-  const reyes = /rey|melchor|gaspar|baltasar/i.test(c.para), noel = /noel|santa/i.test(c.para);
-  const saludo = reyes ? 'Queridos Reyes Magos:' : noel ? 'Querido Papá Noel:' : 'Querido ' + c.para + ':';
-  let cuerpo = String(c.texto).trim().replace(/^(querid[oa]s?[^:,\n]*[:,]\s*)/i, '');
-  cuerpo = cuerpo.replace(/[,.\s]*\bava\b[.!\s]*$/i, '').trim(); cuerpo = cuerpo.charAt(0).toUpperCase() + cuerpo.slice(1); if (!/[.!?]$/.test(cuerpo)) cuerpo += '.';
-  const firma = /(besos|un beso|abrazos|te quiero)[^.]*[.!]?\s*$/i.test(cuerpo) ? '' : 'Con mucho cariño,';
-  const fecha = new Date(c.fecha + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
-  const color = reyes ? '#5B3FC4' : '#C8341F', acento = reyes ? '#E3B341' : '#2E8B57';
-  const deco = reyes ? '👑 ⭐ 🐪 ⭐ 👑' : '🎄 ❄️ 🎁 ❄️ 🎄';
-  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Carta de Ava</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
-<style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;background:#fff;font-family:'Caveat',cursive;color:#2b2340}
-.hoja{width:210mm;min-height:297mm;padding:16mm 18mm;position:relative;background:#fff}
-.marco{position:absolute;inset:8mm;border:3px solid ${color};border-radius:10mm;outline:1.5px dashed ${acento};outline-offset:-5mm}
-.deco{text-align:center;font-size:26px;letter-spacing:10px;margin-top:4mm}
-h1{font-family:'Fredoka',sans-serif;text-align:center;color:${color};font-size:40px;margin:4mm 0 2mm}
-.sub{text-align:center;font-family:'Fredoka',sans-serif;color:${acento};font-size:15px;letter-spacing:2px;text-transform:uppercase;margin-bottom:8mm}
-.saludo{font-size:38px;font-weight:700;color:${color};margin:0 6mm 4mm}
-.texto{font-size:31px;line-height:1.55;margin:0 6mm;white-space:pre-wrap;background:repeating-linear-gradient(transparent,transparent 47px,#e9e3f5 47px,#e9e3f5 48px)}
-.firma{margin:10mm 6mm 0;font-size:32px;text-align:right}.firma b{font-size:46px;color:${color}}
-.dibujo{margin:10mm 6mm 0;border:2px dashed #cfc6e6;border-radius:6mm;height:55mm;display:flex;align-items:flex-start;justify-content:flex-start;padding:4mm;font-family:'Fredoka';color:#a99fc7;font-size:14px}
-.pie{position:absolute;left:0;right:0;bottom:14mm;text-align:center;font-family:'Fredoka';font-size:12px;color:#a99fc7}
-@media screen{body{background:#eee}.hoja{margin:10px auto;box-shadow:0 4px 20px rgba(0,0,0,.15)}}</style></head>
-<body><div class="hoja"><div class="marco"></div><div class="deco">${deco}</div><h1>${reyes ? 'Carta a los Reyes Magos' : noel ? 'Carta a Papá Noel' : 'Mi carta'}</h1><div class="sub">${esc(fecha)}</div>
-<div class="saludo">${esc(saludo)}</div><div class="texto">${esc(cuerpo)}</div>
-<div class="firma">${firma ? esc(firma) + '<br>' : ''}<b>Ava</b></div>
-<div class="dibujo">Aquí puedo hacer un dibujo ✏️</div><div class="pie">Escrita con la ayuda de Lumi ✨</div></div>
-<script>document.fonts.ready.then(function(){setTimeout(function(){window.print()},300)});<\/script></body></html>`;
-  const w = window.open('', '_blank');
-  if (!w) { toast('Permite las ventanas emergentes para imprimir la carta'); return; }
-  w.document.open(); w.document.write(html); w.document.close();
+  try { localStorage.setItem('fm_carta_imprimir', JSON.stringify(c)); } catch (e) {}
+  const w = window.open('carta.html?id=' + encodeURIComponent(c.id), '_blank');
+  if (!w) location.href = 'carta.html?id=' + encodeURIComponent(c.id);
 }

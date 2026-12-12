@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.41';
-const VERSION_APP = '3.41';
+const VERSION_APP = '3.42';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -2602,29 +2602,38 @@ function esperarVoz(cb, max) {
   const mira = () => { if (!S.juego) return; const habla = document.body.classList.contains('lumi-habla') || (window.speechSynthesis && speechSynthesis.speaking); if (!habla && Date.now() - t0 > 700) cb(); else if (Date.now() - t0 > max) cb(); else setTimeout(mira, 200); };
   setTimeout(mira, 300);
 }
-function jEstatuas() {
+function jEstatuas(cancionId) {
   const canciones = (S.d.medios || []).filter((m) => m.tipo === 'musica' && m.yt.indexOf('list:') !== 0);
-  S.juego = { tipo: 'estatuas', n: 0, rondas: 0, fin: Date.now() + 10 * 60000, yt: canciones.length ? canciones[rnd(0, canciones.length - 1)] : null, sonando: false };
-  const div = document.querySelector('.juegos');
-  div.innerHTML = cabeceraJuego('Estatuas', '<span id="es-r">0</span> 🗿') + `<div class="dep-zona"><div class="es-lumi" id="es-l">${lumiImg(170, 'hola')}</div><h2 id="es-t">👂 Escucha a Lumi…</h2><p class="nota" id="es-c" style="text-align:center"></p></div>${S.juego.yt ? `<iframe id="es-yt" class="es-yt" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(S.juego.yt.yt)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&loop=1&playlist=${encodeURIComponent(S.juego.yt.yt)}&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media" title="Música"></iframe>` : ''}`;
-  if (S.juego.yt) { const f = $('es-yt'); f.onload = () => { esYT('listening'); }; window.addEventListener('message', esEstadoYT); }
+  const div = document.querySelector('.juegos'); ytApi();
+  if (cancionId === undefined && canciones.length) {
+    S.juego = { tipo: 'elegir' };
+    div.innerHTML = cabeceraJuego('Estatuas') + `<div class="mus-zona"><div class="es-lumi baila">${lumiImg(130, 'canta')}</div><h2>¿Con qué canción bailamos?</h2><div class="med-grid" style="width:100%">${canciones.map((m) => `<button class="med-c" onclick="jEstatuas('${m.id}')"><span class="med-img" style="background-image:url('https://i.ytimg.com/vi/${esc(m.yt)}/hqdefault.jpg')"></span><span class="med-t">${esc(m.titulo)}</span></button>`).join('')}<button class="med-c" onclick="jEstatuas('')"><span class="med-img">🎹</span><span class="med-t">La música de Lumi</span></button></div></div>`;
+    hablar('¿Con qué canción bailamos?');
+    return;
+  }
+  const yt = canciones.find((m) => m.id === cancionId) || null;
+  S.juego = { tipo: 'estatuas', n: 0, rondas: 0, fin: Date.now() + 10 * 60000, yt, sonando: false };
+  div.innerHTML = cabeceraJuego('Estatuas', '<span id="es-r">0</span> 🗿') + `<div class="dep-zona"><div class="es-lumi" id="es-l">${lumiImg(170, 'hola')}</div><h2 id="es-t">👂 Escucha a Lumi…</h2></div>${yt ? '<div class="es-yt"><div id="es-yt"></div></div>' : ''}`;
+  if (yt) { const j0 = S.juego; ytApi().then(() => { if (!$('es-yt') || S.juego !== j0) return; j0.p = new YT.Player('es-yt', { width: '160', height: '90', videoId: yt.yt, playerVars: { autoplay: 0, playsinline: 1, controls: 0, rel: 0, disablekb: 1, fs: 0, iv_load_policy: 3, loop: 1, playlist: yt.yt, origin: location.origin },
+    events: { onStateChange: (e) => { j0.sonando = e.data === 1; } } }); }); }
   hablar('Vamos a jugar a las estatuas. Cuando suene la música, ¡baila! Cuando pare, te quedas quieta como una estatua. ¿Preparada?');
   esperarVoz(() => { const t = $('es-t'); if (t) t.textContent = '¡Preparada…!'; setTimeout(esBaila, 900); });
 }
-function esYT(func) { const f = $('es-yt'); if (!f) return; try { f.contentWindow.postMessage(JSON.stringify(func === 'listening' ? { event: 'listening', id: 'es' } : { event: 'command', func, args: [] }), '*'); } catch (e) {} }
-function esEstadoYT(e) { try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d && d.info && d.info.playerState === 1 && S.juego) S.juego.sonando = true; } catch (x) {} }
+function esYT(func) { const j = S.juego; try { if (j && j.p && j.p[func]) j.p[func](); } catch (e) {} }
+function esEstadoYT() {}
 function esBaila() {
   const j = S.juego; if (!j || j.tipo !== 'estatuas') return;
   const t = $('es-t'), l = $('es-l'); if (!t) return;
   if (Date.now() > j.fin) { esFin(); return; }
   t.textContent = '¡A BAILAR! 💃'; l.className = 'es-lumi baila'; l.innerHTML = lumiImg(170, 'canta');
   const dur = (6 + rnd(0, 10)) * 1000; clearInterval(S.jLoop); clearTimeout(j.tPara);
-  if (j.yt) {
+  if (j.yt && !j.melodia) {
     esYT('playVideo');
-    /* Si la canción no arranca (tablet sin permiso de sonido), suena la melodía de Lumi */
-    setTimeout(() => { if (S.juego === j && !j.sonando && !j.melodia) { j.melodia = true; esMelodia(); } else if (j.melodia) esMelodia(); }, 1500);
-  } else { j.melodia = true; esMelodia(); }
-  j.tPara = setTimeout(esPara, dur);
+    /* Esperamos a que la canción suene de verdad (puede haber un anuncio al principio) antes de contar el tiempo */
+    const t0 = Date.now();
+    const espera = () => { if (S.juego !== j) return; if (j.sonando) { t.textContent = '¡A BAILAR! 💃'; j.tPara = setTimeout(esPara, dur); return; } if (Date.now() - t0 > 15000) { j.melodia = true; esYT('pauseVideo'); esMelodia(); t.textContent = '¡A BAILAR! 💃'; j.tPara = setTimeout(esPara, dur); return; } t.textContent = '🎵 Poniendo tu canción…'; setTimeout(espera, 300); };
+    espera();
+  } else { j.melodia = true; esMelodia(); j.tPara = setTimeout(esPara, dur); }
 }
 function esMelodia() { const j = S.juego; clearInterval(S.jLoop); S.jLoop = setInterval(() => { if (!S.juego) { clearInterval(S.jLoop); return; } tono(MELODIA[j.n++ % MELODIA.length], .22, 0, 'triangle', .18); if (j.n % 2 === 0) tono(130, .12, 0, 'sine', .25); }, 260); }
 function esPara() {
@@ -2643,13 +2652,13 @@ function esPara() {
 function esFin() {
   const j = S.juego; clearInterval(S.jLoop); if (j && j.yt) esYT('pauseVideo'); window.removeEventListener('message', esEstadoYT);
   const t = $('es-t'), l = $('es-l'); if (t) t.textContent = `¡Qué bien has bailado! ${j ? j.rondas : 0} estatuas 🗿`; if (l) { l.className = 'es-lumi baila'; l.innerHTML = lumiImg(170, 'celebra'); }
-  confeti(40); hablar('¡Qué bien has bailado, Ava! ¡Eres una estatua campeona!'); const f = $('es-yt'); if (f) f.remove(); if (S.juego) S.juego.tipo = 'fin';
+  confeti(40); hablar('¡Qué bien has bailado, Ava! ¡Eres una estatua campeona!'); try { if (j && j.p && j.p.destroy) j.p.destroy(); } catch (e) {} if (S.juego) S.juego.tipo = 'fin';
 }
 
 /* ===== 3.13 · Música con Lumi: abre vuestro Spotify y Lumi baila ===== */
 function abrirMusica() {
   const l = (S.d.medios || []).filter((m) => m.tipo === 'musica');
-  sonido('burbuja'); avaAhora('Música', 'eligiendo canción');
+  sonido('burbuja'); avaAhora('Música', 'eligiendo canción'); ytApi();
   const div = document.createElement('div'); div.className = 'pizarra musica';
   div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">🎵 Mi música</b><button class="pbtn" onclick="cerrarMusica()">Salir</button></div><div class="mus-zona"><div class="es-lumi baila">${lumiImg(130, 'canta')}</div>
   ${gridMedios(l, 'musica')}
@@ -2660,7 +2669,7 @@ function abrirMusica() {
 /* 3.40 · Mis dibujos: solo lo que han elegido papá y mamá, dentro de la app */
 function abrirDibujos(idDirecto) {
   const l = (S.d.medios || []).filter((m) => m.tipo === 'dibujos'), di = S.d.dibujos || {};
-  sonido('burbuja'); avaAhora('Dibujos', 'eligiendo');
+  sonido('burbuja'); avaAhora('Dibujos', 'eligiendo'); ytApi();
   const p0 = document.querySelector('.dibujos-p'); if (p0) p0.remove();
   const div = document.createElement('div'); div.className = 'pizarra musica dibujos-p';
   let aviso = '';
@@ -2680,30 +2689,49 @@ function gridMedios(l, tipo) {
   const grupos = {}; l.forEach((m) => { (grupos[m.lista || 'Otros'] = grupos[m.lista || 'Otros'] || []).push(m); });
   return Object.keys(grupos).map((g) => `<div class="med-g"><b>${esc(g)}</b><div class="med-grid">${grupos[g].map((m) => `<button class="med-c" data-id="${m.id}" onclick="verMedio(this.dataset.id)"><span class="med-img" style="background-image:url('${m.yt.indexOf('list:') === 0 ? '' : 'https://i.ytimg.com/vi/' + esc(m.yt) + '/hqdefault.jpg'}')">${m.yt.indexOf('list:') === 0 ? (tipo === 'musica' ? '🎶' : '📚') : ''}</span><span class="med-t">${esc(m.titulo)}</span></button>`).join('')}</div></div>`).join('');
 }
+/* 3.42 · Reproductor con la API oficial de YouTube: arranca antes, sabemos cuándo suena y cuándo acaba */
+function ytApi() {
+  if (window.YT && YT.Player) return Promise.resolve();
+  if (!ytApi.p) ytApi.p = new Promise((ok) => { const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { if (prev) try { prev(); } catch (e) {} ok(); }; const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc); });
+  return ytApi.p;
+}
+function ytVars(m) {
+  const v = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, fs: 0, disablekb: 1, hl: 'es', origin: location.origin };
+  if (m.yt.indexOf('list:') === 0) { v.listType = 'playlist'; v.list = m.yt.slice(5); }
+  return v;
+}
 function verMedio(id) {
   const m = (S.d.medios || []).find((x) => x.id === id); if (!m) return;
   const di = S.d.dibujos || {};
   if (m.tipo === 'dibujos' && !di.quedanSeg && S.comoAva) { di.quedanSeg = (di.minutos || 30) * 60; S.d.dibujos = di; }
   if (m.tipo === 'dibujos' && !di.quedanSeg) {
     if (di.motivo) { abrirDibujos(); return; }
-    preguntarAva(`¿Ver dibujos ${di.minutos} minutos por ${di.precio} estrellas?`, () => call('dibujos', {}, (r) => { S.d = r; sonido('coin'); verMedio(id); }, true));
+    /* Se cobra en segundo plano para que el vídeo empiece ya */
+    preguntarAva(`¿Ver dibujos ${di.minutos} minutos por ${di.precio} estrellas?`, () => {
+      di.quedanSeg = (di.minutos || 30) * 60; S.d.dibujos = di; sonido('coin'); verMedio(id);
+      call('dibujos', {}, (r) => { if (r && r.dibujos) { S.d.yo = r.yo; S.d.dibujos = r.dibujos; MEDIO.fin2 = Date.now() + r.dibujos.quedanSeg * 1000; } }, true);
+    });
     return;
   }
   pararVoz(); cerrarMedio();
-  const esL = m.yt.indexOf('list:') === 0, src = 'https://www.youtube-nocookie.com/embed/' + (esL ? 'videoseries?list=' + encodeURIComponent(m.yt.slice(5)) + '&' : encodeURIComponent(m.yt) + '?') + 'autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&enablejsapi=1&hl=es&origin=' + encodeURIComponent(location.origin);
+  const esL = m.yt.indexOf('list:') === 0;
   const c = document.createElement('div'); c.id = 'medio'; c.className = 'medio-capa';
-  c.innerHTML = `<div class="medio-caja"><iframe id="medio-f" src="${src}" allow="autoplay; encrypted-media" title="${esc(m.titulo)}"></iframe><div class="medio-tapa arriba"></div><div class="medio-tapa logo"></div></div><div class="medio-bar"><b>${esc(m.titulo)}</b><button class="pbtn" onclick="cerrarMedio(true)">✕ Cerrar</button></div>`;
+  c.innerHTML = `<div class="medio-caja"><div id="medio-f"></div><div class="medio-tapa arriba"></div><div class="medio-tapa logo"></div><div class="medio-carga" id="medio-carga">${lumiImg(120, 'canta')}<b>¡Ya va, Ava!</b></div></div><div class="medio-bar"><b>${esc(m.titulo)}</b><button class="pbtn" onclick="cerrarMedio(true)">✕ Cerrar</button></div>`;
   document.body.appendChild(c);
   call('viendo', { tipo: m.tipo, titulo: m.titulo }, () => {}, true);
-  /* Al terminar el vídeo se cierra solo (así no salen recomendaciones de YouTube) */
-  MEDIO.fin = (e) => { try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d && d.event === 'onStateChange' && d.info === 0 && !esL) cerrarMedio(true); } catch (x) {} };
-  window.addEventListener('message', MEDIO.fin);
-  const f = $('medio-f'); f.onload = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'medio' }), '*'); } catch (x) {} };
+  const quitaCarga = () => { const z = $('medio-carga'); if (z) z.remove(); };
+  setTimeout(quitaCarga, 7000);
+  ytApi().then(() => {
+    if (!$('medio-f')) return;
+    MEDIO.p = new YT.Player('medio-f', { width: '100%', height: '100%', videoId: esL ? undefined : m.yt, playerVars: ytVars(m),
+      events: { onReady: (e) => { try { e.target.playVideo(); } catch (x) {} }, onStateChange: (e) => { if (e.data === 1 || e.data === 3) quitaCarga(); if (e.data === 0 && !esL) cerrarMedio(true); } } });
+  });
   if (m.tipo === 'dibujos') { clearInterval(MEDIO.t); MEDIO.fin2 = Date.now() + (S.d.dibujos.quedanSeg || 0) * 1000; MEDIO.t = setInterval(() => { const q = Math.max(0, Math.round((MEDIO.fin2 - Date.now()) / 1000)); const z = $('dib-t'); if (z) z.textContent = '⏱ ' + Math.ceil(q / 60) + ' min'; if (!q) { clearInterval(MEDIO.t); cerrarMedio(); S.d.dibujos.quedanSeg = 0; const p = document.querySelector('.dibujos-p'); if (p) p.remove(); lumiDice('¡Se acabó el rato de dibujos, Ava! ¿Hacemos una ficha o jugamos a otra cosa?'); render(); } }, 1000); }
 }
 const MEDIO = {};
 function cerrarMedio(volver) {
-  const c = $('medio'); if (c) c.remove(); if (MEDIO.fin) window.removeEventListener('message', MEDIO.fin); MEDIO.fin = null;
+  try { if (MEDIO.p && MEDIO.p.destroy) MEDIO.p.destroy(); } catch (e) {} MEDIO.p = null;
+  const c = $('medio'); if (c) c.remove();
   if (volver) { try { sonido('pop'); } catch (e) {} }
 }
 function preguntarAva(txt, si) {
@@ -2772,7 +2800,7 @@ function finJuegos() {
   sonido('ok'); hablar('¡Se acabó el rato de juegos, Ava! Ahora a descansar los ojos. ¿Dibujamos o jugamos con papá y mamá?');
   avaAhora('Juegos', 'se acabó el tiempo');
 }
-function cerrarJuegos() { clearInterval(S.jTimer); clearInterval(S.jLoop); try { if (S.juego) clearTimeout(S.juego.tPara); window.removeEventListener('message', esEstadoYT); } catch (e) {} S.juego = null; pararVoz(); const p = document.querySelector('.juegos'); if (p) p.remove(); render(); }
+function cerrarJuegos() { clearInterval(S.jTimer); clearInterval(S.jLoop); try { if (S.juego) { clearTimeout(S.juego.tPara); if (S.juego.p && S.juego.p.destroy) S.juego.p.destroy(); } } catch (e) {} S.juego = null; pararVoz(); const p = document.querySelector('.juegos'); if (p) p.remove(); render(); }
 function cabeceraJuego(nombre, extra) { return `<div class="barra-p"><b style="font-size:22px;flex:1">${nombre}${extra ? ' · ' + extra : ''}</b><span class="j-tiempo" id="j-tiempo"></span><button class="pbtn" onclick="pintarJuegos()">Otros juegos</button></div>`; }
 function empezarJuego(id) {
   clearInterval(S.jLoop);

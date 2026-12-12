@@ -772,3 +772,10 @@ body.letra-g .wrap.apoyo{font-size:118%}
 .aviso-cartaN b{font-size:17px;color:#C8341F}.aviso-cartaN span{color:#5B4E70;font-size:14px}
 .carta-prev{background:#FFFBF4;border:1px dashed #E8B9A8;border-radius:14px;padding:12px;font-family:'Caveat',cursive;font-size:22px;line-height:1.35;white-space:pre-wrap;margin:8px 0 12px;max-height:45vh;overflow:auto}
 .es-yt{position:fixed;right:8px;bottom:8px;width:160px;height:90px;border:0;border-radius:10px;opacity:.85;pointer-events:none}
+/* 3.42 · Música y dibujos: se puede bajar en tablet y móvil; carga con Lumi */
+.pizarra.musica .mus-zona{overflow-y:auto;-webkit-overflow-scrolling:touch;justify-content:flex-start;min-height:0;padding-bottom:40px}
+.pizarra.juegos .mus-zona{overflow-y:auto;-webkit-overflow-scrolling:touch;justify-content:flex-start;min-height:0}
+.medio-caja>div:first-child,.medio-caja iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.medio-carga{position:absolute;inset:0;background:#2A2150;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;font-size:24px;z-index:2}
+.es-yt{position:fixed;right:8px;bottom:8px;width:160px;height:90px;border-radius:10px;overflow:hidden;opacity:.85;pointer-events:none}
+.es-yt iframe{width:160px;height:90px;border:0}

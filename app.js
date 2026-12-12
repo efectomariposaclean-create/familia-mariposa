@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.38';
-const VERSION_APP = '3.38';
+const VERSION_APP = '3.39';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -3333,18 +3333,30 @@ function magiaExpandida() {
   });
   return out;
 }
+/* 3.39 · Encadenados: un vídeo que sale después de ver otro (trasVisto), y solo si Ava ha contestado que sí (trasSi) */
+function magiaDesbloqueada(m) {
+  if (!m.trasVisto) return true;
+  if (!magiaVista(m.trasVisto)) return false;
+  const t0 = m.trasSi ? magiaSi(m.trasVisto) : magiaVistaCuando(m.trasVisto);
+  if (!t0) return false;
+  return Date.now() - t0 >= (m.esperaMin || 0) * 60000;
+}
 function magiaActiva() {
   const l = magiaExpandida(), ahora = new Date();
   if (MAGIA_FORZAR) return l.find((m) => m.id === MAGIA_FORZAR) || l[0] || null;
-  return l.find((m) => (!m.para || m.para === 'ava') && new Date(m.desde) <= ahora && ahora < new Date(m.hasta)) || null;
+  const act = l.filter((m) => (!m.para || m.para === 'ava') && new Date(m.desde) <= ahora && ahora < new Date(m.hasta) && magiaDesbloqueada(m));
+  return act.find((m) => !magiaVista(m.id)) || act[0] || null;
 }
 function magiaVista(id) { try { return localStorage.getItem('fm_magia_' + id) === '1'; } catch (e) { return false; } }
-function magiaMarcar(id) { try { localStorage.setItem('fm_magia_' + id, '1'); } catch (e) {} }
+function magiaVistaCuando(id) { try { return +localStorage.getItem('fm_magiat_' + id) || (magiaVista(id) ? 1 : 0); } catch (e) { return 0; } }
+function magiaMarcar(id) { try { if (!magiaVista(id)) localStorage.setItem('fm_magiat_' + id, String(Date.now())); localStorage.setItem('fm_magia_' + id, '1'); } catch (e) {} }
+function magiaSi(id) { try { return +localStorage.getItem('fm_si_' + id) || 0; } catch (e) { return 0; } }
 function comprobarMagia() {
   const enAva = S.d && (S.d.modo === 'ava' || S.comoAva) && !LL.vivo;
   const b = $('magia-boton');
   if (!enAva) { if (b) b.remove(); return; }
   const usar = () => {
+    if (!MAGIA.abierto && !$('magia') && preguntaMagia()) return;
     const m = magiaActiva();
     if (!m) { if (b) b.remove(); return; }
     if ((!magiaVista(m.id) || (MAGIA_FORZAR && !MAGIA.forzadoVisto)) && !MAGIA.abierto && !$('magia')) { MAGIA.forzadoVisto = true; anunciarMagia(m); return; }
@@ -3384,6 +3396,40 @@ function cerrarMagia(acabado) {
   comprobarMagia();
 }
 setInterval(comprobarMagia, 20000); setTimeout(comprobarMagia, 1500);
+
+/* 3.39 · Lumi le hace una pregunta a Ava un rato después de un vídeo (p. ej. "¿has visto ya todos los regalos?").
+   Si dice que sí, se desbloquea el siguiente vídeo; si dice que todavía no, se lo vuelve a preguntar más tarde. */
+function preguntaMagia() {
+  if (MAGIA_FORZAR) return false;
+  const ahora = Date.now();
+  const m = (MAGIA.lista || []).find((x) => {
+    const p = x.pregunta; if (!p || !magiaVista(x.id) || magiaSi(x.id)) return false;
+    const fin = new Date(x.hasta).getTime() + (p.horasExtra || 6) * 3600000; if (ahora > fin) return false;
+    const visto = magiaVistaCuando(x.id); if (ahora - visto < (p.tras || 15) * 60000) return false;
+    let no = 0; try { no = +localStorage.getItem('fm_no_' + x.id) || 0; } catch (e) {}
+    return ahora - no >= (p.reintentar || 10) * 60000;
+  });
+  if (!m) return false;
+  const p = m.pregunta;
+  const c = document.createElement('div'); c.id = 'magia'; c.className = 'magia-capa';
+  c.innerHTML = `<div class="magia-chispas"></div><div class="magia-tarj"><div class="magia-lumi">${lumiImg(130, 'celebra')}</div><h2>${esc(p.texto)}</h2><div class="magia-resp"><button class="magia-ver" id="magia-si">${esc(p.si || '¡Sí!')}</button><button class="magia-ver magia-no" id="magia-no">${esc(p.no || 'Todavía no')}</button></div></div>`;
+  document.body.appendChild(c);
+  try { sonido('ok'); } catch (e) {}
+  const decir = () => { try { if ($('magia') && !MAGIA.abierto) lumiHablaMagia(p.voz || p.texto); } catch (e) {} };
+  setTimeout(decir, 600); let n = 0; clearInterval(MAGIA.rep);
+  MAGIA.rep = setInterval(() => { n++; if (!$('magia') || n > (p.repetir || 6)) { clearInterval(MAGIA.rep); return; } decir(); }, Math.max(45, p.cada || 60) * 1000);
+  let oido = false;
+  c.addEventListener('click', (e) => { if (!e.target.closest('button') && !oido) { oido = true; decir(); } });
+  $('magia-si').onclick = () => {
+    clearInterval(MAGIA.rep); try { localStorage.setItem('fm_si_' + m.id, String(Date.now())); } catch (e) {}
+    c.remove(); MAGIA.t = Date.now(); setTimeout(comprobarMagia, 400);
+  };
+  $('magia-no').onclick = () => {
+    clearInterval(MAGIA.rep); try { localStorage.setItem('fm_no_' + m.id, String(Date.now())); } catch (e) {}
+    c.remove(); try { lumiDice(p.noDice || '¡Pues corre a verlos! Luego te lo vuelvo a preguntar.'); } catch (e) {}
+  };
+  return true;
+}
 
 /* 3.31 · Ava puede pedirle a Lumi que le vuelva a poner un mensaje mágico */
 function sinTildes(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }

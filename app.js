@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.41';
-const VERSION_APP = '3.42';
+const VERSION_APP = '3.43';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -2751,7 +2751,7 @@ function bailarConLumi() {
 }
 
 /* ---------- juegos de Ava (cuestan estrellas, duran un rato y tienen un máximo al día) ---------- */
-const JUEGOS = [['deporte', '¡A moverse!', '🤸‍♀️', '#FF8A3D'], ['estatuas', 'Estatuas', '🗿', '#2A2150'], ['semaforo', 'Semáforo', '🚦', '#E0442B'], ['oido', 'Oído fino', '👂', '#2EA3A3'], ['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#3F5BD9'], ['topos', 'Topitos', '🐹', '#3FA556'], ['estrellas', 'Atrapa estrellas', '🌟', '#4D8DF7'], ['sombras', 'Sombras', '👤', '#8E2A4B']];
+const JUEGOS = [['deporte', '¡A moverse!', '🤸‍♀️', '#FF8A3D'], ['estatuas', 'Estatuas', '🗿', '#2A2150'], ['semaforo', 'Semáforo', '🚦', '#E0442B'], ['oido', 'Oído fino', '👂', '#2EA3A3'], ['parejas', 'Parejas', '🃏', '#7C5CFF'], ['globos', 'Globos', '🎈', '#E85D9A'], ['simon', 'Lumi canta', '🎵', '#3F5BD9'], ['topos', 'Topitos', '🐹', '#3FA556'], ['estrellas', 'Atrapa estrellas', '🌟', '#4D8DF7'], ['sombras', 'Sombras', '👤', '#8E2A4B'], ['helados', 'Heladería', '🍦', '#FF8FB1'], ['colorear', 'Colorear', '🎨', '#FFC23D']];
 function abrirJuegos() {
   if (siNoche()) return;
   sonido('burbuja');
@@ -2805,7 +2805,7 @@ function cabeceraJuego(nombre, extra) { return `<div class="barra-p"><b style="f
 function empezarJuego(id) {
   clearInterval(S.jLoop);
   const g = JUEGOS.find((x) => x[0] === id); avaAhora('Juegos', 'jugando a ' + g[1]);
-  ({ parejas: jParejas, globos: jGlobos, simon: jSimon, topos: jTopos, estrellas: jEstrellas, sombras: jSombras, semaforo: jSemaforo, oido: jOido, deporte: jDeporte, estatuas: jEstatuas })[id]();
+  ({ parejas: jParejas, globos: jGlobos, simon: jSimon, topos: jTopos, estrellas: jEstrellas, sombras: jSombras, semaforo: jSemaforo, oido: jOido, deporte: jDeporte, estatuas: jEstatuas, helados: () => jHeladeria(1), colorear: () => { cerrarJuegos(); abrirColorear(); } })[id]();
   relojJuegos();
 }
 /* Parejas: memoria con dibujitos */
@@ -2951,6 +2951,12 @@ const PCOL = ['#2A2150', '#E0442B', '#FF7A59', '#FFC23D', '#3FA556', '#4D8DF7', 
 const P = { color: PCOL[1], grosor: 8, goma: false, pasos: [] };
 function abrirPizarra() {
   if (siNoche()) return;
+  sonido('burbuja');
+  const div = document.createElement('div'); div.className = 'pizarra musica';
+  div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">🎨 Pizarra</b><button class="pbtn" onclick="pCerrar()">Salir</button></div><div class="mus-zona"><div class="es-lumi baila">${lumiImg(120, 'canta')}</div><h2>¿Qué quieres hacer?</h2><div class="mus-grid"><button class="mus-btn" style="background:#E85D9A" onclick="pCerrar();pizarraLibre()"><span>✏️</span>Dibujo libre</button><button class="mus-btn" style="background:#FFC23D;color:#2A2150" onclick="abrirColorear()"><span>🖍️</span>Colorear</button></div></div>`;
+  document.body.appendChild(div); hablar('¿Dibujo libre o colorear?');
+}
+function pizarraLibre() {
   sonido('burbuja');
   const div = document.createElement('div'); div.className = 'pizarra';
   div.innerHTML = `<div class="barra-p">${PCOL.map((c) => `<button class="pcol${c === P.color ? ' on' : ''}" style="background:${c}" data-c="${c}" onclick="pColor(this)" aria-label="Color"></button>`).join('')}
@@ -3725,3 +3731,180 @@ function imprimirCarta(id) {
   const w = window.open('carta.html?id=' + encodeURIComponent(c.id), '_blank');
   if (!w) location.href = 'carta.html?id=' + encodeURIComponent(c.id);
 }
+
+/* ===================== 3.43 · COLOREAR: libro de dibujos para pintar, con rueda de colores ===================== */
+const LAM = (cuerpo) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><g fill="none" stroke="#1d1a2b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${cuerpo}</g></svg>`;
+const LAMINAS = [
+  ['Mariposa', '🦋', LAM('<ellipse cx="140" cy="110" rx="70" ry="60"/><ellipse cx="260" cy="110" rx="70" ry="60"/><ellipse cx="150" cy="205" rx="50" ry="45"/><ellipse cx="250" cy="205" rx="50" ry="45"/><circle cx="140" cy="110" r="22"/><circle cx="260" cy="110" r="22"/><circle cx="150" cy="205" r="15"/><circle cx="250" cy="205" r="15"/><ellipse cx="200" cy="160" rx="16" ry="85"/><path d="M193 80 Q170 30 150 25"/><path d="M207 80 Q230 30 250 25"/><circle cx="148" cy="24" r="9"/><circle cx="252" cy="24" r="9"/>')],
+  ['Casa', '🏠', LAM('<rect x="110" y="130" width="180" height="140"/><path d="M95 135 L200 50 L305 135 Z"/><rect x="180" y="195" width="45" height="75"/><rect x="128" y="155" width="40" height="40"/><path d="M148 155 V195 M128 175 H168"/><rect x="235" y="155" width="40" height="40"/><path d="M255 155 V195 M235 175 H275"/><rect x="240" y="65" width="22" height="45"/><circle cx="345" cy="55" r="28"/><path d="M10 272 H390"/><circle cx="60" cy="235" r="30"/><rect x="54" y="262" width="12" height="10"/>')],
+  ['Pez', '🐟', LAM('<ellipse cx="190" cy="150" rx="110" ry="70"/><path d="M295 150 L370 95 L360 150 L370 205 Z"/><circle cx="130" cy="130" r="16"/><circle cx="130" cy="130" r="6"/><path d="M175 85 Q200 40 240 88"/><path d="M190 215 Q205 250 235 210"/><path d="M160 95 Q150 150 160 205"/><path d="M215 92 Q205 150 215 208"/><circle cx="60" cy="80" r="14"/><circle cx="45" cy="40" r="9"/><circle cx="75" cy="20" r="6"/>')],
+  ['Flor', '🌷', LAM('<circle cx="200" cy="100" r="30"/><ellipse cx="200" cy="40" rx="24" ry="32"/><ellipse cx="200" cy="160" rx="24" ry="32"/><ellipse cx="140" cy="100" rx="32" ry="24"/><ellipse cx="260" cy="100" rx="32" ry="24"/><ellipse cx="158" cy="58" rx="22" ry="28" transform="rotate(-45 158 58)"/><ellipse cx="242" cy="58" rx="22" ry="28" transform="rotate(45 242 58)"/><ellipse cx="158" cy="142" rx="22" ry="28" transform="rotate(45 158 142)"/><ellipse cx="242" cy="142" rx="22" ry="28" transform="rotate(-45 242 142)"/><rect x="194" y="192" width="12" height="90"/><path d="M194 245 Q140 220 130 250 Q160 265 194 255 Z"/><path d="M206 230 Q260 200 272 230 Q240 248 206 240 Z"/><path d="M40 285 H360"/>')],
+  ['Cohete', '🚀', LAM('<path d="M200 25 Q255 80 250 200 H150 Q145 80 200 25 Z"/><circle cx="200" cy="110" r="25"/><path d="M150 160 L110 225 L152 210 Z"/><path d="M250 160 L290 225 L248 210 Z"/><path d="M165 200 Q200 290 235 200 Z"/><path d="M180 205 Q200 255 220 205"/><path d="M60 60 l8 18 l18 3 l-14 12 l4 18 l-16 -10 l-16 10 l4 -18 l-14 -12 l18 -3 Z"/><path d="M330 120 l6 14 l14 2 l-10 9 l3 14 l-13 -8 l-13 8 l3 -14 l-10 -9 l14 -2 Z"/><circle cx="320" cy="40" r="14"/>')],
+  ['Helado', '🍦', LAM('<path d="M150 150 L200 285 L250 150 Z"/><path d="M165 175 L235 175 M178 210 L222 210 M163 160 L215 245 M237 160 L185 245"/><circle cx="200" cy="130" r="48"/><circle cx="200" cy="70" r="40"/><circle cx="200" cy="28" r="12"/><path d="M200 16 Q210 0 222 4"/><path d="M160 150 Q172 168 185 150 Q198 170 212 150 Q226 168 240 150"/>')],
+  ['Gato', '🐱', LAM('<ellipse cx="210" cy="215" rx="85" ry="60"/><circle cx="160" cy="120" r="62"/><path d="M110 85 L112 35 L145 65 Z"/><path d="M210 85 L208 35 L175 65 Z"/><circle cx="138" cy="112" r="10"/><circle cx="182" cy="112" r="10"/><path d="M152 135 L168 135 L160 146 Z"/><path d="M160 146 Q150 158 140 152 M160 146 Q170 158 180 152"/><path d="M290 220 Q350 210 340 150 Q335 125 320 130"/><path d="M100 140 H60 M102 150 H62 M220 140 H260 M218 150 H258"/><ellipse cx="160" cy="272" rx="22" ry="12"/><ellipse cx="250" cy="272" rx="22" ry="12"/>')],
+  ['Arcoíris', '🌈', LAM('<path d="M40 240 A160 160 0 0 1 360 240 L335 240 A135 135 0 0 0 65 240 Z"/><path d="M65 240 A135 135 0 0 1 335 240 L310 240 A110 110 0 0 0 90 240 Z"/><path d="M90 240 A110 110 0 0 1 310 240 L285 240 A85 85 0 0 0 115 240 Z"/><path d="M115 240 A85 85 0 0 1 285 240 L260 240 A60 60 0 0 0 140 240 Z"/><path d="M20 260 Q20 225 55 228 Q65 200 95 215 Q125 210 120 245 Q130 275 95 272 H45 Q20 275 20 260 Z"/><path d="M280 260 Q280 225 315 228 Q325 200 355 215 Q385 210 380 245 Q390 275 355 272 H305 Q280 275 280 260 Z"/>')],
+  ['Coche', '🚗', LAM('<path d="M40 200 V160 Q45 140 80 138 L125 90 Q140 75 170 75 H250 Q280 75 300 100 L330 138 Q365 142 365 170 V200 Z"/><path d="M135 135 L165 95 H200 V135 Z"/><path d="M215 135 V95 H250 Q268 95 280 110 L300 135 Z"/><circle cx="110" cy="205" r="35"/><circle cx="110" cy="205" r="14"/><circle cx="295" cy="205" r="35"/><circle cx="295" cy="205" r="14"/><rect x="340" y="160" width="20" height="14"/><path d="M10 245 H390"/>')],
+  ['Unicornio', '🦄', LAM('<ellipse cx="220" cy="200" rx="95" ry="55"/><path d="M140 175 Q110 120 125 85 Q140 60 170 70 Q200 80 190 120 Q185 150 170 175"/><path d="M135 80 L120 25 L155 70"/><circle cx="150" cy="95" r="7"/><path d="M175 80 Q215 75 210 120 Q205 140 185 150"/><rect x="150" y="245" width="20" height="40"/><rect x="190" y="248" width="20" height="38"/><rect x="250" y="248" width="20" height="38"/><rect x="285" y="243" width="20" height="40"/><path d="M312 185 Q360 170 355 230 Q345 250 330 240 Q340 205 312 205"/>')]
+];
+const CZ = { color: '#E0442B', grosor: 14, herr: 'cubo', pasos: [], lam: 0 };
+const CZ_COL = ['#E0442B', '#FF7A59', '#FFC23D', '#FFE36E', '#3FA556', '#8BD17C', '#4D8DF7', '#7FD3F7', '#7C5CFF', '#E85D9A', '#FFB3D1', '#8B5A2B', '#2A2150', '#9E9E9E', '#FFFFFF'];
+function abrirColorear(i) {
+  const p0 = document.querySelector('.pizarra'); if (p0) p0.remove();
+  sonido('burbuja'); avaAhora('Pizarra', 'coloreando');
+  const div = document.createElement('div'); div.className = 'pizarra colorear';
+  if (i === undefined) {
+    div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">🎨 ¿Qué quieres colorear?</b><button class="pbtn" onclick="pCerrar()">Salir</button></div><div class="mus-zona"><div class="lam-grid">${LAMINAS.map((l, k) => `<button class="lam-c" onclick="abrirColorear(${k})"><span class="lam-img">${l[2]}</span><b>${l[1]} ${esc(l[0])}</b></button>`).join('')}</div></div>`;
+    document.body.appendChild(div); hablar('¿Qué dibujo quieres colorear?'); return;
+  }
+  CZ.lam = i; CZ.herr = 'cubo';
+  div.innerHTML = `<div class="barra-p cz-barra"><button class="pbtn" onclick="abrirColorear()">‹ Dibujos</button><button class="czh on" data-h="cubo" onclick="czHerr(this)">🪣 Rellenar</button><button class="czh" data-h="pincel" onclick="czHerr(this)">🖌️ Pincel</button><button class="czh" data-h="goma" onclick="czHerr(this)">🧽 Goma</button><span class="cz-gros">${[6, 14, 28].map((g) => `<button class="czg${g === CZ.grosor ? ' on' : ''}" data-g="${g}" onclick="czGros(this)"><i style="width:${g * .7 + 4}px;height:${g * .7 + 4}px"></i></button>`).join('')}</span><button class="pbtn" onclick="czDeshacer()">↩️</button><button class="pbtn verde" onclick="czGuardar()">Guardar</button><button class="pbtn" onclick="pCerrar()">Salir</button></div>
+  <div class="cz-pal"><button class="cz-rueda" id="cz-act" style="background:${CZ.color}" onclick="czRueda()" aria-label="Rueda de colores">🎨</button>${CZ_COL.map((c) => `<button class="cz-c${c === CZ.color ? ' on' : ''}" style="background:${c}" data-c="${c}" onclick="czColor(this.dataset.c)"></button>`).join('')}</div>
+  <div class="cz-hoja" id="cz-hoja"><canvas id="cz"></canvas><canvas id="cz-l"></canvas></div>`;
+  document.body.appendChild(div);
+  const hoja = $('cz-hoja'), r = hoja.getBoundingClientRect(), k = Math.min(1.5, window.devicePixelRatio || 1);
+  const W = Math.round(r.width * k), H = Math.round(r.height * k), cv = $('cz'), cl = $('cz-l');
+  [cv, cl].forEach((c) => { c.width = W; c.height = H; });
+  const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const img = new Image();
+  img.onload = () => { const s = Math.min(W / 400, H / 300) * .94, w = 400 * s, h = 300 * s; cl.getContext('2d').drawImage(img, (W - w) / 2, (H - h) / 2, w, h); CZ.muro = cl.getContext('2d').getImageData(0, 0, W, H).data; };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LAMINAS[i][2]);
+  CZ.pasos = [ctx.getImageData(0, 0, W, H)]; CZ.k = k;
+  let pinta = false, ult = null;
+  const pos = (e) => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) * k, y: (e.clientY - b.top) * k }; };
+  cv.addEventListener('pointerdown', (e) => {
+    const p = pos(e); cv.setPointerCapture(e.pointerId);
+    if (CZ.herr === 'cubo') { czRellenar(Math.round(p.x), Math.round(p.y)); return; }
+    pinta = true; ult = p; czTrazo(ult, p);
+  });
+  cv.addEventListener('pointermove', (e) => { if (!pinta) return; const p = pos(e); czTrazo(ult, p); ult = p; });
+  const fin = () => { if (pinta) { pinta = false; czPaso(); } };
+  cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+  hablar(al(['¡A colorear! Elige un color y toca dentro del dibujo.', '¡Qué bonito va a quedar! Toca un color y luego el dibujo.']));
+}
+function czPaso() { const cv = $('cz'); CZ.pasos.push(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height)); if (CZ.pasos.length > 12) CZ.pasos.splice(1, 1); }
+function czTrazo(a, b) { const ctx = $('cz').getContext('2d'); ctx.strokeStyle = CZ.herr === 'goma' ? '#fff' : CZ.color; ctx.lineWidth = CZ.grosor * CZ.k * (CZ.herr === 'goma' ? 1.6 : 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x + .01, b.y + .01); ctx.stroke(); }
+function czHex(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c); const n = parseInt(m ? m[1] : 'ffffff', 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+/* Rellenar: pinta la zona tocada hasta las rayas del dibujo */
+function czRellenar(x, y) {
+  const cv = $('cz'), W = cv.width, H = cv.height, ctx = cv.getContext('2d'), muro = CZ.muro;
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  if (!muro) { setTimeout(() => czRellenar(x, y), 300); return; }
+  const im = ctx.getImageData(0, 0, W, H), d = im.data, i0 = (y * W + x) * 4;
+  if (muro && muro[i0 + 3] > 90) return;
+  const [r0, g0, b0] = [d[i0], d[i0 + 1], d[i0 + 2]], [r, g, b] = czHex(CZ.color);
+  if (Math.abs(r0 - r) + Math.abs(g0 - g) + Math.abs(b0 - b) < 6) return;
+  const igual = (i) => (!muro || muro[i + 3] <= 90) && Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) < 60;
+  const hecho = new Uint8Array(W * H), pila = [[x, y]];
+  while (pila.length) {
+    let [px, py] = pila.pop(); let i = py * W + px;
+    while (px >= 0 && !hecho[i] && igual(i * 4)) { px--; i--; } px++; i++;
+    let arriba = false, abajo = false;
+    while (px < W && !hecho[i] && igual(i * 4)) {
+      hecho[i] = 1; const q = i * 4; d[q] = r; d[q + 1] = g; d[q + 2] = b; d[q + 3] = 255;
+      if (py > 0) { const u = i - W; if (!hecho[u] && igual(u * 4)) { if (!arriba) { pila.push([px, py - 1]); arriba = true; } } else arriba = false; }
+      if (py < H - 1) { const v = i + W; if (!hecho[v] && igual(v * 4)) { if (!abajo) { pila.push([px, py + 1]); abajo = true; } } else abajo = false; }
+      px++; i++;
+    }
+  }
+  /* Tapa el filito blanco que queda pegado a las rayas */
+  for (let yy = 1; yy < H - 1; yy++) for (let xx = 1; xx < W - 1; xx++) { const i = yy * W + xx; if (hecho[i] || !muro || muro[i * 4 + 3] < 20) continue; if (hecho[i - 1] || hecho[i + 1] || hecho[i - W] || hecho[i + W]) { const q = i * 4; d[q] = r; d[q + 1] = g; d[q + 2] = b; } }
+  ctx.putImageData(im, 0, 0); czPaso(); sonido('pop');
+}
+function czHerr(b) { CZ.herr = b.dataset.h; document.querySelectorAll('.czh').forEach((x) => x.classList.toggle('on', x === b)); sonido('pop'); }
+function czGros(b) { CZ.grosor = +b.dataset.g; document.querySelectorAll('.czg').forEach((x) => x.classList.toggle('on', x === b)); if (CZ.herr === 'cubo') czHerr(document.querySelector('.czh[data-h="pincel"]')); }
+function czColor(c) { CZ.color = c; const a = $('cz-act'); if (a) a.style.background = c; document.querySelectorAll('.cz-c').forEach((x) => x.classList.toggle('on', x.dataset.c === c)); if (CZ.herr === 'goma') czHerr(document.querySelector('.czh[data-h="cubo"]')); sonido('pop'); }
+function czDeshacer() { if (CZ.pasos.length > 1) { CZ.pasos.pop(); $('cz').getContext('2d').putImageData(CZ.pasos[CZ.pasos.length - 1], 0, 0); sonido('burbuja'); } }
+/* Rueda de colores: toca el color que quieras y elige si más claro o más oscuro */
+function czRueda() {
+  const c = document.createElement('div'); c.className = 'magia-capa'; c.id = 'cz-rd';
+  c.innerHTML = `<div class="magia-tarj cz-rd"><h2>Elige tu color</h2><canvas id="cz-w" width="280" height="280"></canvas><label class="cz-luz">🌙<input type="range" id="cz-v" min="15" max="100" value="100">☀️</label><div class="cz-prev" id="cz-p"></div><div class="magia-resp"><button class="magia-ver" onclick="czColor(document.getElementById('cz-p').dataset.c||CZ.color);document.getElementById('cz-rd').remove()">¡Este!</button></div></div>`;
+  document.body.appendChild(c);
+  const cv = $('cz-w'), ctx = cv.getContext('2d'), R = 140;
+  const pinta = (v) => { const im = ctx.createImageData(280, 280); for (let y = 0; y < 280; y++) for (let x = 0; x < 280; x++) { const dx = x - R, dy = y - R, d = Math.sqrt(dx * dx + dy * dy); if (d > R) continue; const h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, sat = d / R; const [r, g, b] = hsv(h, sat, v / 100); const q = (y * 280 + x) * 4; im.data[q] = r; im.data[q + 1] = g; im.data[q + 2] = b; im.data[q + 3] = 255; } ctx.putImageData(im, 0, 0); };
+  let sel = null; const v = $('cz-v');
+  const elegir = (x, y) => { const dx = x - R, dy = y - R, d = Math.min(R, Math.sqrt(dx * dx + dy * dy)); sel = [(Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, d / R]; mostrar(); };
+  const mostrar = () => { if (!sel) return; const [r, g, b] = hsv(sel[0], sel[1], v.value / 100), hx = '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join(''); const p = $('cz-p'); p.style.background = hx; p.dataset.c = hx; };
+  pinta(100); v.oninput = () => { pinta(v.value); mostrar(); };
+  cv.addEventListener('pointerdown', (e) => { const b = cv.getBoundingClientRect(); elegir((e.clientX - b.left) * 280 / b.width, (e.clientY - b.top) * 280 / b.height); sonido('pop'); });
+  cv.addEventListener('pointermove', (e) => { if (!e.buttons && e.pointerType === 'mouse') return; const b = cv.getBoundingClientRect(); elegir((e.clientX - b.left) * 280 / b.width, (e.clientY - b.top) * 280 / b.height); });
+}
+function hsv(h, s, v) { const f = (n) => { const k = (n + h / 60) % 6; return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255); }; return [f(5), f(3), f(1)]; }
+function czGuardar() {
+  const cv = $('cz'), cl = $('cz-l'), max = 1000, k = Math.min(1, max / Math.max(cv.width, cv.height));
+  const c2 = document.createElement('canvas'); c2.width = Math.round(cv.width * k); c2.height = Math.round(cv.height * k);
+  const x = c2.getContext('2d'); x.drawImage(cv, 0, 0, c2.width, c2.height); x.drawImage(cl, 0, 0, c2.width, c2.height);
+  sonido('premio'); confeti(); hablar('¡Qué bonito lo has coloreado! Se lo guardo a papá y a mamá.');
+  call('dibujo', { data: c2.toDataURL('image/jpeg', .85) }, (r) => { S.d = r; toast('¡Dibujo guardado!'); });
+}
+
+/* ===================== 3.43 · LA HELADERÍA DE LUMI: colores, contar, leer y sumar ===================== */
+const SABORES = [['fresa', '#FF8FB1', 'de fresa'], ['chocolate', '#7B4A2E', 'de chocolate'], ['vainilla', '#FFF1C9', 'de vainilla'], ['menta', '#9FE3C1', 'de menta'], ['limon', '#FFE86B', 'de limón'], ['mora', '#9C6BD3', 'de mora']];
+const TOPPINGS = [['nada', '', 'sin nada'], ['cereza', '🍒', 'con una cereza'], ['chispas', '✨', 'con chispas de colores'], ['sirope', '🍫', 'con sirope de chocolate']];
+const CLIENTES = ['🐻', '🐰', '🦊', '🐼', '🐸', '🐱', '🐶', '🦁', '🐷', '🐨', '🐯', '🐵'];
+function jHeladeria(nivel) {
+  const j = S.juego && S.juego.tipo === 'helados' ? S.juego : { tipo: 'helados', nivel: nivel || 1, bien: 0, total: 0 };
+  if (nivel) j.nivel = nivel;
+  S.juego = j;
+  const nB = j.nivel === 1 ? rnd(1, 2) : rnd(2, 3);
+  j.pedido = { base: al(['cono', 'tarrina']), bolas: Array.from({ length: nB }, () => SABORES[rnd(0, j.nivel === 1 ? 3 : 5)][0]), top: TOPPINGS[rnd(0, 3)][0], cliente: al(CLIENTES) };
+  j.hecho = { base: '', bolas: [], top: 'nada' };
+  if (j.nivel >= 3) j.pedido.precio = j.pedido.bolas.length + (j.pedido.top !== 'nada' ? 1 : 0) + (j.pedido.base === 'cono' ? 1 : 0);
+  pintaHeladeria(); hablar(frasePedido(j.pedido, true));
+}
+function frasePedido(p, conHola) {
+  const cuenta = {}; p.bolas.forEach((b) => { cuenta[b] = (cuenta[b] || 0) + 1; });
+  const partes = Object.keys(cuenta).map((b) => (cuenta[b] === 1 ? 'una bola' : cuenta[b] === 2 ? 'dos bolas' : 'tres bolas') + ' ' + SABORES.find((s) => s[0] === b)[2]);
+  const lista = partes.length > 1 ? partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1] : partes[0];
+  return (conHola ? al(['¡Hola! Quiero ', '¡Buenas! Me pones ', '¡Hola, heladera! Quiero ']) : '') + (p.base === 'cono' ? 'un cono' : 'una tarrina') + ' con ' + lista + ', ' + TOPPINGS.find((t) => t[0] === p.top)[2] + '.';
+}
+function svgHelado(h, peq) {
+  const W = 160, cx = 80; let s = '';
+  const n = h.bolas.length, baseY = h.base === 'tarrina' ? 150 : 140;
+  h.bolas.forEach((b, i) => { const col = SABORES.find((x) => x[0] === b)[1], y = baseY - 18 - i * 34; s += `<circle cx="${cx}" cy="${y}" r="30" fill="${col}" stroke="#5a4636" stroke-width="2.5"/><circle cx="${cx - 10}" cy="${y - 10}" r="7" fill="#fff" opacity=".45"/>`; });
+  const topY = baseY - 18 - (n - 1) * 34 - 28;
+  if (n && h.top === 'sirope') s += `<path d="M${cx - 26} ${topY + 14} Q${cx - 18} ${topY + 34} ${cx - 10} ${topY + 16} Q${cx} ${topY + 40} ${cx + 10} ${topY + 16} Q${cx + 18} ${topY + 32} ${cx + 26} ${topY + 14} Q${cx} ${topY - 6} ${cx - 26} ${topY + 14} Z" fill="#5b3420"/>`;
+  if (n && h.top === 'chispas') ['#E0442B', '#4D8DF7', '#FFC23D', '#3FA556', '#E85D9A', '#7C5CFF'].forEach((c, k) => { s += `<rect x="${cx - 20 + k * 7}" y="${topY + 8 + (k % 2) * 8}" width="7" height="3" rx="1.5" fill="${c}" transform="rotate(${k * 37} ${cx - 17 + k * 7} ${topY + 10})"/>`; });
+  if (n && h.top === 'cereza') s += `<path d="M${cx} ${topY - 2} Q${cx + 6} ${topY - 22} ${cx + 18} ${topY - 26}" stroke="#3a7a2a" stroke-width="3" fill="none"/><circle cx="${cx}" cy="${topY + 2}" r="10" fill="#D7263D" stroke="#7a1020" stroke-width="2"/>`;
+  if (h.base === 'cono') s += `<path d="M${cx - 30} ${baseY - 8} L${cx} 230 L${cx + 30} ${baseY - 8} Z" fill="#E9B46A" stroke="#9a6a2a" stroke-width="2.5"/><path d="M${cx - 22} ${baseY + 8} L${cx + 14} ${baseY + 58} M${cx + 22} ${baseY + 8} L${cx - 14} ${baseY + 58} M${cx - 26} ${baseY + 2} L${cx + 26} ${baseY + 2}" stroke="#b98440" stroke-width="2"/>`;
+  if (h.base === 'tarrina') s += `<path d="M${cx - 44} ${baseY - 6} H${cx + 44} L${cx + 34} 225 H${cx - 34} Z" fill="#7FD3F7" stroke="#2b6f8f" stroke-width="2.5"/><path d="M${cx - 40} ${baseY + 12} H${cx + 40}" stroke="#fff" stroke-width="4" opacity=".7"/>`;
+  if (!h.base && !n) s += `<text x="${cx}" y="130" text-anchor="middle" font-size="16" fill="#8E86B5">Elige cono o tarrina</text>`;
+  return `<svg viewBox="0 0 ${W} 240" class="${peq ? 'hel-peq' : 'hel-svg'}">${s}</svg>`;
+}
+function pintaHeladeria() {
+  const j = S.juego, p = j.pedido, div = document.querySelector('.juegos'); if (!div) return;
+  const verPedido = j.nivel === 1 ? svgHelado(p, true) : `<p class="hel-txt">${esc(frasePedido(p, false))}</p>`;
+  div.innerHTML = cabeceraJuego('🍦 Heladería de Lumi', `nivel ${j.nivel} · ${j.bien} 😋`) + `<div class="hel-zona">
+  <div class="hel-cliente"><span class="hel-cara">${p.cliente}</span><div class="hel-bocadillo">${verPedido}<button class="mini gris" onclick="hablar(frasePedido(S.juego.pedido,true))">🔊 Otra vez</button></div></div>
+  <div class="hel-mostrador"><div class="hel-hecho" id="hel-hecho">${svgHelado(j.hecho)}</div>
+  <div class="hel-btns"><div class="hel-fila">${[['cono', '🍦 Cono'], ['tarrina', '🥣 Tarrina']].map((b) => `<button class="hel-b${j.hecho.base === b[0] ? ' on' : ''}" onclick="helBase('${b[0]}')">${b[1]}</button>`).join('')}</div>
+  <div class="hel-fila">${SABORES.slice(0, j.nivel === 1 ? 4 : 6).map((s) => `<button class="hel-sab" style="background:${s[1]}" onclick="helBola('${s[0]}')" aria-label="${s[2]}"><span>${s[0] === 'limon' ? 'limón' : s[0]}</span></button>`).join('')}</div>
+  <div class="hel-fila">${TOPPINGS.map((t) => `<button class="hel-b${j.hecho.top === t[0] ? ' on' : ''}" onclick="helTop('${t[0]}')">${t[1] || '🚫'} ${t[0] === 'nada' ? 'Nada' : t[0] === 'cereza' ? 'Cereza' : t[0] === 'chispas' ? 'Chispas' : 'Sirope'}</button>`).join('')}</div>
+  <div class="hel-fila"><button class="hel-b" onclick="helQuitar()">↩️ Quitar</button><button class="hel-b hel-servir" onclick="helServir()">¡Servir! 🛎️</button></div></div></div></div>`;
+}
+function helBase(b) { S.juego.hecho.base = b; sonido('pop'); pintaHeladeria(); }
+function helBola(b) { const h = S.juego.hecho; if (!h.base) { hablar('Primero elige: ¿cono o tarrina?'); return; } if (h.bolas.length >= 3) { hablar('¡Uy! Más de tres bolas se caen.'); return; } h.bolas.push(b); sonido('burbuja'); pintaHeladeria(); }
+function helTop(t) { S.juego.hecho.top = t; sonido('pop'); pintaHeladeria(); }
+function helQuitar() { const h = S.juego.hecho; if (h.top !== 'nada') h.top = 'nada'; else if (h.bolas.length) h.bolas.pop(); else h.base = ''; sonido('burbuja'); pintaHeladeria(); }
+function helServir() {
+  const j = S.juego, p = j.pedido, h = j.hecho;
+  const ord = (l) => l.slice().sort().join(',');
+  let fallo = '';
+  if (h.base !== p.base) fallo = p.base === 'cono' ? '¡Yo quería un cono!' : '¡Yo quería una tarrina!';
+  else if (h.bolas.length !== p.bolas.length) fallo = `¡Yo quería ${p.bolas.length === 1 ? 'una bola' : p.bolas.length === 2 ? 'dos bolas' : 'tres bolas'}! Cuéntalas otra vez.`;
+  else if (ord(h.bolas) !== ord(p.bolas)) fallo = '¡Uy, algún sabor no es el que pedí! Mira bien los colores.';
+  else if (h.top !== p.top) fallo = p.top === 'nada' ? '¡Lo quería sin nada encima!' : '¡Me falta lo de encima! ' + TOPPINGS.find((t) => t[0] === p.top)[2] + '.';
+  if (fallo) { sonido('error'); hablar(fallo); return; }
+  if (j.nivel >= 3 && !j.pagado) { helCobrar(); return; }
+  j.bien++; j.total++; j.pagado = false; sonido('premio'); confeti(20);
+  hablar(al(['¡Mmm, qué rico! ¡Gracias!', '¡Está buenísimo! ¡Eres la mejor heladera!', '¡Justo lo que quería!']));
+  if (j.bien % 4 === 0 && j.nivel < 3) { setTimeout(() => { hablar('¡Subes de nivel! Ahora los pedidos son más difíciles.'); jHeladeria(j.nivel + 1); }, 2200); return; }
+  setTimeout(() => { if (S.juego === j) jHeladeria(); }, 2200);
+}
+/* Nivel 3: cobrar. Cada bola 1 €, el cono 1 €, lo de encima 1 € */
+function helCobrar() {
+  const j = S.juego, p = j.pedido, ok = p.precio, ops = mezcla([...new Set([ok, ok + 1, Math.max(1, ok - 1), ok + 2])].slice(0, 3));
+  const div = document.querySelector('.hel-btns'); if (!div) return;
+  div.innerHTML = `<p class="hel-txt">¿Cuánto cuesta? 🍨 Cada bola 1 €${p.base === 'cono' ? ', el cono 1 €' : ', la tarrina gratis'}${p.top !== 'nada' ? ', lo de encima 1 €' : ''}.</p><div class="hel-fila">${ops.map((n) => `<button class="hel-b hel-euro" onclick="helPaga(${n})">${n} €</button>`).join('')}</div>`;
+  hablar('¿Cuánto cuesta? Cuenta: cada bola un euro' + (p.base === 'cono' ? ', el cono un euro' : '') + (p.top !== 'nada' ? ' y lo de encima otro euro' : '') + '.');
+}
+function helPaga(n) { const j = S.juego; if (n !== j.pedido.precio) { sonido('error'); hablar('Mmm, cuenta otra vez con los dedos.'); return; } j.pagado = true; sonido('coin'); helServir(); }

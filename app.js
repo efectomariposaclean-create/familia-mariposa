@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.32';
-const VERSION_APP = '3.32';
+const SERVIDOR_ESPERADO = '3.33';
+const VERSION_APP = '3.33';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -1909,6 +1909,7 @@ function renderAva() {
   let h = `<div class="ava"><header><div class="yo">${avatar(d.yo, 66)}<div><div class="ahola">¡Hola, ${esc(d.yo.nombre)}!</div><div class="asub">${quedan ? `Te ${quedan === 1 ? 'queda' : 'quedan'} <b>${quedan}</b> ${quedan === 1 ? 'misión' : 'misiones'}` : '¡Todas las misiones hechas!'} ${'<span class="bolita on"></span>'.repeat(hechas)}${'<span class="bolita"></span>'.repeat(quedan)}</div></div></div><button class="estrellas" id="mis-estrellas" onclick="verMisEstrellas()" aria-label="Mis estrellas">${STAR} ${d.yo.saldo}</button></header>`;
   h += '<div class="acol">';
   h += `<div class="lumi-card"><button class="lumi-btn" onclick="abrirLumi()" aria-label="Hablar con Lumi">${lumiImg(96)}</button><div class="lumi-txt"><b>Lumi</b><p id="lumi-bocadillo">${esc(S.lumiTexto || saludoLumi(d))}</p></div></div>`;
+  h += cuentaNavidad();
   const preg = preguntaAnimo(d);
   if (preg) h += `<div class="panel animo-q"><h3>${preg}</h3><div class="caras">${CARAS.map((c) => `<button data-e="${c[0]}" onclick="avaCara(this.dataset.e)"><span class="emo">${c[2]}</span>${c[1]}</button>`).join('')}</div></div>`;
   h += '<div class="agrid">';
@@ -3367,4 +3368,21 @@ function pideMagia(t) {
   };
   if (MAGIA.lista) seguir(); else fetch('magia.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((l) => { MAGIA.lista = Array.isArray(l) ? l : []; MAGIA.t = Date.now(); seguir(); }).catch(() => { MAGIA.lista = []; seguir(); });
   return true;
+}
+
+/* 3.33 · Cuenta atrás de Papá Noel y Reyes en la pantalla de Ava */
+function nochesHasta(m, d) {
+  const h = new Date(); h.setHours(12, 0, 0, 0);
+  let y = h.getFullYear(); if (m === 1 && h.getMonth() === 11) y++; if (m === 12 && h.getMonth() === 0) y--;
+  return Math.round((new Date(y, m - 1, d, 12) - h) / 864e5);
+}
+function cuentaNavidad() {
+  const h = new Date(), mes = h.getMonth() + 1, dia = h.getDate();
+  if (!((mes === 12) || (mes === 1 && dia <= 6))) return '';
+  const n = nochesHasta(12, 25), r = nochesHasta(1, 6), partes = [];
+  if (n > 0) partes.push(`<button class="navi-chip" onclick="hablar('¡Faltan ${n} noches de dormir para que venga Papá Noel!')">🎅 <b>${n}</b> ${n === 1 ? 'noche' : 'noches'} para Papá Noel</button>`);
+  else if (n === 0) partes.push('<span class="navi-chip">🎄 ¡Hoy es Navidad!</span>');
+  if (r > 0) partes.push(`<button class="navi-chip reyes" onclick="hablar('¡Faltan ${r} noches de dormir para que vengan los Reyes Magos!')">👑 <b>${r}</b> ${r === 1 ? 'noche' : 'noches'} para los Reyes</button>`);
+  else if (r === 0) partes.push('<span class="navi-chip reyes">👑 ¡Hoy es el día de Reyes!</span>');
+  return partes.length ? `<div class="navi-cuenta">${partes.join('')}</div>` : '';
 }

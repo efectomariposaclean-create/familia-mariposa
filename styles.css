@@ -710,3 +710,7 @@ body.letra-g .wrap.apoyo{font-size:118%}
 .magia-lumi{display:flex;justify-content:center;border:0;outline:0;box-shadow:none}.magia-lumi .lumi-img{margin:0 auto;border:0;outline:0}
 
 @keyframes pulsoMagia{50%{transform:scale(1.06)}}@keyframes flotaMagia{50%{transform:translateY(-8px)}}
+/* 3.33 · Cuenta atrás de Navidad */
+.navi-cuenta{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.navi-chip{border:0;border-radius:999px;padding:9px 14px;font-size:15px;font-weight:700;background:linear-gradient(135deg,#E0442B,#B5281A);color:#fff;box-shadow:0 4px 12px rgba(181,40,26,.25);cursor:pointer}
+.navi-chip b{font-size:18px}.navi-chip.reyes{background:linear-gradient(135deg,#7C5CFF,#3F2BAF);box-shadow:0 4px 12px rgba(63,43,175,.25)}

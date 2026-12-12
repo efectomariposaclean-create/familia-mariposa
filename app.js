@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.35';
-const VERSION_APP = '3.36';
+const SERVIDOR_ESPERADO = '3.37';
+const VERSION_APP = '3.37';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -2048,15 +2048,33 @@ function tarjeta(i, si) {
   call('gusto', { texto: m.emoji + ' ' + m.t, si }, (r) => { delete r.lumi; S.d = r; }, true);
 }
 function toggleTeclado() { const t = $('chat-teclado'); t.style.display = t.style.display === 'none' ? 'flex' : 'none'; }
+let ESCUCHA = null;
 function hablarConLumi() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toggleTeclado(); toast('Esta tablet no deja usar el micrófono aquí'); return; }
+  const btn = document.querySelector('.mic.grande');
+  if (ESCUCHA) { ESCUCHA.enviar(); return; } /* segundo toque: envía ya lo que ha dicho */
   pararVoz();
-  const r = new SR(); r.lang = 'es-ES'; r.interimResults = false;
-  const btn = document.querySelector('.mic.grande'); btn.classList.add('escuchando'); $('mic-txt').textContent = 'Te escucho…'; sonido('pop');
-  r.onresult = (e) => { const t = e.results[0][0].transcript; $('chat-t').value = t; enviarLumi(); };
-  r.onerror = () => { $('mic-txt').textContent = 'No te he oído, prueba otra vez'; };
-  r.onend = () => { btn.classList.remove('escuchando'); if ($('mic-txt').textContent === 'Te escucho…') $('mic-txt').textContent = 'Pulsa y habla'; };
+  const r = new SR(); r.lang = 'es-ES'; r.interimResults = true; r.continuous = true;
+  let texto = '', provisional = '', timer = null, fin = false;
+  const PAUSA = 3200; /* Ava piensa: esperamos más de 3 s de silencio antes de mandar */
+  const mostrar = () => { $('mic-txt').textContent = (texto + ' ' + provisional).trim() || 'Te escucho… (toca otra vez para mandar)'; };
+  const enviar = () => {
+    if (fin) return; fin = true; clearTimeout(timer); clearTimeout(ESCUCHA && ESCUCHA.max); ESCUCHA = null;
+    try { r.stop(); } catch (e) {}
+    btn.classList.remove('escuchando');
+    const t = (texto + ' ' + provisional).trim();
+    if (t) { $('chat-t').value = t; enviarLumi(); } else $('mic-txt').textContent = 'No te he oído, prueba otra vez';
+  };
+  ESCUCHA = { enviar, max: setTimeout(enviar, 45000) };
+  btn.classList.add('escuchando'); mostrar(); sonido('pop');
+  r.onresult = (e) => {
+    provisional = '';
+    for (let k = e.resultIndex; k < e.results.length; k++) { const tr = e.results[k][0].transcript; if (e.results[k].isFinal) texto += ' ' + tr; else provisional += tr; }
+    mostrar(); clearTimeout(timer); timer = setTimeout(enviar, PAUSA);
+  };
+  r.onerror = (e) => { if (e.error === 'no-speech') return; enviar(); };
+  r.onend = () => { if (!fin) { if ((texto + provisional).trim()) { timer = setTimeout(enviar, 600); } else { try { r.start(); } catch (e) { enviar(); } } } };
   r.start();
 }
 function pintarChat() {

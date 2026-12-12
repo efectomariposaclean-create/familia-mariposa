@@ -16,5 +16,21 @@
   "cada": 20,
   "otraVez": "¡Qué bonito! Cuando quieras verlo otra vez, pídemelo.",
   "resumen": "Se le cayó la paleta de arriba (diente de delante). El Ratoncito Pérez se la llevó, le dijo que había sido muy valiente, le dejó unas moneditas y un sobrecito con forma de corazón con una sorpresa debajo de la almohada, le contó que alguno de sus dientes ya se mueve y que volverán a verse pronto, y le pidió que se cepille los dientes cada noche."
+ },
+ {
+  "id": "noel-66f4f00e37f4",
+  "para": "ava",
+  "desde": "2026-12-13T07:00:00+01:00",
+  "hasta": "2026-12-13T21:00:00+01:00",
+  "de": "de Papá Noel",
+  "anuncio": "¡Buenos días, Ava! ¡Mensaje del Polo Norte!",
+  "sub": "Papá Noel te ha mandado un vídeo…",
+  "voz": "¡Buenos días, Ava! ¡Despierta! Papá Noel te ha mandado un mensaje desde el Polo Norte. ¡Toca el botón para verlo!",
+  "despues": "¡Qué emoción, Ava! ¡Papá Noel sabe lo de Chocolate! Este vídeo se lo he mandado también a tus papás, y si quieres verlo otra vez, pídemelo. ¿Escribimos tu carta ahora? ¡Yo te ayudo!",
+  "otraVez": "¡Jo, jo, jo! Qué bonito. Cuando quieras verlo otra vez, pídemelo.",
+  "resumen": "Papá Noel saludó a Ava desde su casa del Polo Norte: quedan doce noches para Nochebuena y sus renos entrenan para el gran viaje; preguntó por Chocolate, su renito bebé, que duerme con Ava, y le dio las gracias por cuidarlo y darle mimos; contó que sus elfos están en casa de Ava con una misión muy importante y que espera que no la líen demasiado; le preguntó si ya ha escrito su carta y le dijo que aún está a tiempo y que se la pida a Lumi.",
+  "unaVez": true,
+  "repetir": 12,
+  "cada": 45
  }
 ]

@@ -911,9 +911,26 @@ function panelMusicaAdulto(x) {
   const l = x.musica || [], fi = x.fichasInfo;
   let h = '';
   if (fi) h += `<div class="sec-t">📝 Fichas de Ava</div><div class="panel-j"><p class="nota" style="margin:0">Hoy Lumi le recomienda: <b>${fi.recomendadas.map((t) => esc(nombreFichaA(t))).join(', ')}</b>. Abiertas: ${fi.abiertas.length} de ${Object.keys(x.fichasMax || {}).length}${fi.dominadas.length ? ` · Dominadas 👑: ${fi.dominadas.map((t) => esc(nombreFichaA(t))).join(', ')}` : ''}. Las nuevas se abren solas cuando sube de nivel y cambian cada día.</p></div>`;
-  h += `<div class="sec-t">🎵 Música de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Botones que abren vuestro Spotify en la tablet. Pega el enlace de una lista (Spotify › Compartir › Copiar enlace). Por la noche solo sale lo marcado como "para dormir".</p>`;
-  h += `<details class="aj-j"><summary>Cambiar las listas (${l.length})</summary><div id="mus-ed">${l.map((m, i) => filaMusica(m, i)).join('')}</div><button class="mini gris" onclick="masMusica()">+ Añadir lista</button><button class="btn sec" style="margin-top:8px" onclick="guardaMusica()">Guardar listas</button></details></div>`;
+  h += panelMediosAdulto(x);
   return h;
+}
+/* 3.40 · Dibujos y música de Ava: solo lo que elegís vosotros, se ve dentro de la app */
+function panelMediosAdulto(x) {
+  const l = x.medios || [], d = x.dibujos || {};
+  const fila = (m) => `<div class="med-a"><span class="med-a-i" style="background-image:url('${m.yt.indexOf('list:') === 0 ? '' : 'https://i.ytimg.com/vi/' + esc(m.yt) + '/default.jpg'}')">${m.yt.indexOf('list:') === 0 ? '📚' : ''}</span><div><b>${esc(m.titulo)}</b><small>${esc(m.lista || '')}${m.autor ? ' · ' + esc(m.autor) : ''}</small></div><button class="mas" data-id="${m.id}" onclick="preguntar('Quitar','Ava ya no lo verá en su lista.','Quitar',()=>act('borrarMedio',{id:'${m.id}'},'Quitado'))" aria-label="Quitar">✕</button></div>`;
+  let h = `<div class="sec-t">📺 Dibujos y 🎵 música de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Solo ve lo que pongáis aquí, dentro de la app y sin recomendaciones. Los dibujos cuestan ${d.precio || 2} ⭐ por ${d.minutos || 30} min y van después de los deberes. La música es gratis. Lumi se lo propone y se lo prepara.</p>`;
+  h += `<button class="btn" onclick="formMedio()">＋ Añadir un vídeo o una lista de YouTube</button>`;
+  ['dibujos', 'musica'].forEach((t) => { const z = l.filter((m) => m.tipo === t); h += `<details class="det"${z.length ? '' : ' open'}><summary>${t === 'dibujos' ? '📺 Dibujos' : '🎵 Música'} (${z.length})</summary>${z.map(fila).join('') || '<p class="nota">Nada todavía.</p>'}</details>`; });
+  return h + `<button class="mini gris" style="margin-top:6px" onclick="act('mediosInicio',{},'Pack de inicio añadido')">Volver a poner el pack de inicio</button></div>`;
+}
+function formMedio() {
+  const listas = [...new Set((S.d.avaExtra.medios || []).map((m) => m.lista).filter(Boolean))];
+  modal(`<h3>Añadir para Ava</h3><p class="nota">En YouTube: abre el vídeo (o la lista) › Compartir › Copiar enlace, y pégalo aquí. Mejor de canales oficiales.</p>
+  <input class="campo" id="md-u" placeholder="https://youtu.be/…" inputmode="url">
+  <div class="segm" id="md-t"><button data-v="dibujos" class="on" onclick="segm(this)">📺 Dibujos</button><button data-v="musica" onclick="segm(this)">🎵 Música</button></div>
+  <label class="lab">Nombre que verá Ava (si lo dejas vacío, el de YouTube)</label><input class="campo" id="md-n" placeholder="Ej. Los animales del mar">
+  <label class="lab">Grupo</label><input class="campo" id="md-l" list="md-ls" placeholder="Animales, Aprender, K-pop, Bailar…"><datalist id="md-ls">${listas.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+  <button class="btn" onclick="if(!$('md-u').value.trim()){toast('Pega el enlace');return;}const p={url:$('md-u').value,tipo:valSegm('md-t'),titulo:$('md-n').value,lista:$('md-l').value};cerrarModal();act('medio',p,'✓ Añadido para Ava')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function nombreFichaA(t) { const f = FICHAS.find((x) => x[1] === t); return f ? f[2] : t; }
 function filaMusica(m, i) { return `<div class="mus-f"><input class="campo" style="max-width:60px" value="${esc(m.icono || '🎵')}" data-k="icono"><input class="campo" value="${esc(m.nombre || '')}" placeholder="Nombre" data-k="nombre"><input class="campo" value="${esc(m.url || '')}" placeholder="https://open.spotify.com/playlist/…" data-k="url"><label class="ext-emp"><input type="checkbox" data-k="noche" ${m.noche ? 'checked' : ''}> para dormir</label><button class="mini gris" onclick="this.parentNode.remove()">✕</button></div>`; }
@@ -1946,7 +1963,7 @@ function renderAva() {
   if (!d.tareas.length) h += '<div class="panel">¡Hoy no hay misiones!</div>';
   h += '</div>';
   const cerrado = !d.deberesOk;
-  h += `<div class="botones3 b4 b5"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()"><span class="bemo">📝</span>Fichas</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#E85D9A" onclick="${cerrado ? "primeroDeberes('pizarra')" : 'abrirPizarra()'}"><span class="bemo">${cerrado ? '🔒' : '🎨'}</span>Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()"><span class="bemo">💬</span>Lumi</button><button class="botonazo" style="background:#3F5BD9" onclick="abrirMusica()"><span class="bemo">🎵</span>Música</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#FF8A3D" onclick="${cerrado ? "primeroDeberes('juegos')" : 'abrirJuegos()'}"><span class="bemo">${cerrado ? '🔒' : '🎮'}</span>Juegos</button></div>`;
+  h += `<div class="botones3 b4 b5 b6"><button class="botonazo" style="background:#7C5CFF" onclick="abrirFichas()"><span class="bemo">📝</span>Fichas</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#E85D9A" onclick="${cerrado ? "primeroDeberes('pizarra')" : 'abrirPizarra()'}"><span class="bemo">${cerrado ? '🔒' : '🎨'}</span>Pizarra</button><button class="botonazo" style="background:#2EA3A3" onclick="abrirLumi()"><span class="bemo">💬</span>Lumi</button><button class="botonazo" style="background:#3F5BD9" onclick="abrirMusica()"><span class="bemo">🎵</span>Música</button><button class="botonazo" style="background:#E0442B" onclick="abrirDibujos()"><span class="bemo">📺</span>Dibujos</button><button class="botonazo${cerrado ? ' cerrado' : ''}" style="background:#FF8A3D" onclick="${cerrado ? "primeroDeberes('juegos')" : 'abrirJuegos()'}"><span class="bemo">${cerrado ? '🔒' : '🎮'}</span>Juegos</button></div>`;
   h += walkieAva(d) + '</div><div class="alado">';
   if (d.mensajes && d.mensajes.length) h += '<div class="panel" style="background:#FFF0F6"><h3>💌 Mensaje de ' + esc(d.mensajes[0].deNombre || (d.mensajes[0].de === 'enrique' ? 'papá' : 'mamá')) + '</h3><p style="margin:0;font-size:18px">' + esc(d.mensajes[0].texto) + '</p><button class="pbtn" style="margin-top:8px" data-id="' + d.mensajes[0].id + '" onclick="leerMensaje(this.dataset.id)">🔊 Escuchar otra vez</button></div>';
   const prox = (d.proximos || []).slice(0, 3);
@@ -2156,6 +2173,8 @@ function enviarLumi() {
   const i = $('chat-t'); const t = i.value.trim(); if (!t) return;
   if (pideMagia(t)) { i.value = ''; return; }
   i.value = ''; S.chat.push({ q: 'nina', t }); S.chat.push({ q: 'lumi pensando', t: 'Lumi está pensando…' }); pintarChat();
+  /* 3.40 · Si tarda, Lumi va diciendo que está buscando */
+  clearInterval(S.piensaT); let np = 0; S.piensaT = setInterval(() => { const m = S.chat.find((x) => x.q === 'lumi pensando'); if (!m) { clearInterval(S.piensaT); return; } m.t = PIENSA[np++ % PIENSA.length]; pintarChat(); }, 2200);
   $('mic-txt').textContent = 'Lumi está pensando…';
   ponPose('piensa');
   const mg = magiasParaVer().slice(0, 5).map((m) => ({ id: m.id, de: m.de, fecha: m.desde, resumen: m.resumen || '' }));
@@ -2164,7 +2183,9 @@ function enviarLumi() {
     S.chat = S.chat.filter((m) => m.q !== 'lumi pensando');
     const lm = r.lumi || {}, resp = lm.respuesta || '¿Me lo repites, Ava?';
     S.chat.push({ q: 'lumi', t: resp }); pintarChat(); hablar(resp);
+    clearInterval(S.piensaT);
     if (lm.palabra) mostrarPalabra(lm.palabra);
+    if (lm.abrir) setTimeout(() => lumiPrepara(lm.abrir), 1800);
     if (lm.video) { const mv = magiaExpandida().find((z) => z.id === lm.video) || magiasParaVer()[0]; if (mv) setTimeout(() => { pararVoz(); MAGIA.repeticion = true; verMagia(mv); }, 2800); }
     if (lm.mostrar) { S.chat.push({ q: 'tarjeta', emoji: lm.mostrar.emoji, t: lm.mostrar.texto }); pintarChat(); }
     $('mic-txt').textContent = 'Pulsa y habla';
@@ -2172,6 +2193,23 @@ function enviarLumi() {
   }, true);
 }
 function cerrarLumi() { pararVoz(); const p = document.querySelector('.lumichat'); if (p) p.remove(); render(); }
+const PIENSA = ['Dame un segundo, que estoy pensando…', 'Estoy buscando en mi baúl… 🧰', 'Uy, ¿dónde lo guardé? 🤔', 'Mirando en mi galería mágica… ✨', '¡Ya casi lo tengo!'];
+/* 3.40 · Lumi te lo prepara: enseña que está buscando y abre la pantalla que toca, sin salir de la app */
+function lumiPrepara(a) {
+  const c = document.createElement('div'); c.className = 'magia-capa'; c.id = 'lumi-prep';
+  c.innerHTML = `<div class="magia-chispas"></div><div class="magia-tarj"><div class="magia-lumi">${lumiImg(130, 'piensa')}</div><h2 id="lp-t">${PIENSA[1]}</h2></div>`;
+  document.body.appendChild(c);
+  let n = 2; const t = setInterval(() => { const h = $('lp-t'); if (h) h.textContent = PIENSA[n++ % PIENSA.length]; }, 900);
+  setTimeout(() => {
+    clearInterval(t); c.remove(); pararVoz();
+    const lc = document.querySelector('.lumichat'); if (lc) lc.remove();
+    if (a.que === 'musica') { abrirMusica(); const m = (S.d.medios || []).find((x) => x.id === a.id); if (m) setTimeout(() => verMedio(m.id), 600); }
+    else if (a.que === 'dibujos') abrirDibujos(a.id);
+    else if (a.que === 'juegos') { if ((S.d.juegos || {}).cerrados || !deberesHechos()) primeroDeberes('juegos'); else abrirJuegos(); }
+    else if (a.que === 'fichas') abrirFichas();
+  }, 2800);
+}
+function deberesHechos() { const d = S.d; return !(d.tareas || []).some((t) => /deberes/i.test(t.nombre) && t.estado !== 'aprobada'); }
 
 /* ---------- fichas y dibujos en la vista de papá y mamá ---------- */
 function fechaCorta(f) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f || '')); return m ? `${+m[3]}/${+m[2]}` : String(f || ''); }
@@ -2582,16 +2620,69 @@ function esPara() {
 
 /* ===== 3.13 · Música con Lumi: abre vuestro Spotify y Lumi baila ===== */
 function abrirMusica() {
-  const noche = esNoche(), lista = (S.d.musica || []).filter((m) => !noche || m.noche);
-  sonido('burbuja');
+  const l = (S.d.medios || []).filter((m) => m.tipo === 'musica');
+  sonido('burbuja'); avaAhora('Música', 'eligiendo canción');
   const div = document.createElement('div'); div.className = 'pizarra musica';
-  div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">🎵 Música con Lumi</b><button class="pbtn" onclick="cerrarMusica()">Salir</button></div><div class="mus-zona"><div class="es-lumi baila">${lumiImg(150, 'canta')}</div>
-  <div class="mus-grid">${lista.map((m, i) => `<button class="mus-btn" style="background:${COL_F[i % COL_F.length]}" data-u="${esc(m.url)}" data-n="${esc(m.nombre)}" onclick="ponerMusica(this.dataset.u,this.dataset.n)"><span>${esc(m.icono || '🎵')}</span>${esc(m.nombre)}</button>`).join('')}
-  ${noche ? '' : `<button class="mus-btn" style="background:#2A2150" onclick="cerrarMusica();bailarConLumi()"><span>🗿</span>Estatuas con Lumi</button>`}</div>
-  <p class="nota" style="text-align:center">Se abre Spotify. Cuando termines, vuelve aquí.</p></div>`;
+  div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">🎵 Mi música</b><button class="pbtn" onclick="cerrarMusica()">Salir</button></div><div class="mus-zona"><div class="es-lumi baila">${lumiImg(130, 'canta')}</div>
+  ${gridMedios(l, 'musica')}
+  ${esNoche() ? '' : `<div class="mus-grid" style="margin-top:10px"><button class="mus-btn" style="background:#2A2150" onclick="cerrarMusica();bailarConLumi()"><span>🗿</span>Estatuas con Lumi</button></div>`}</div>`;
   document.body.appendChild(div);
-  avaAhora('Música', 'eligiendo música');
-  hablar(noche ? 'Es tarde, Ava. Pongo música tranquila para dormir.' : '¿Qué música ponemos, Ava? ¡Vamos a bailar!');
+  hablar(l.length ? '¿Qué canción te pongo?' : 'Todavía no tengo canciones. ¡Pídeselas a papá y mamá!');
+}
+/* 3.40 · Mis dibujos: solo lo que han elegido papá y mamá, dentro de la app */
+function abrirDibujos(idDirecto) {
+  const l = (S.d.medios || []).filter((m) => m.tipo === 'dibujos'), di = S.d.dibujos || {};
+  sonido('burbuja'); avaAhora('Dibujos', 'eligiendo');
+  const p0 = document.querySelector('.dibujos-p'); if (p0) p0.remove();
+  const div = document.createElement('div'); div.className = 'pizarra musica dibujos-p';
+  let aviso = '';
+  if (!di.quedanSeg) {
+    if (di.motivo === 'deberes') aviso = '📚 Primero los deberes. Cuando papá o mamá los aprueben, ¡a ver dibujos!';
+    else if (di.motivo === 'dormir') aviso = '🌙 Ya es tarde. ¡Mañana más dibujos!';
+    else if (di.motivo === 'estrellas') aviso = `⭐ Los dibujos cuestan ${di.precio} estrellas. ¡Haz una misión o una ficha!`;
+  }
+  div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">📺 Mis dibujos</b>${di.quedanSeg ? `<span class="dib-tiempo" id="dib-t">⏱ ${Math.ceil(di.quedanSeg / 60)} min</span>` : ''}<button class="pbtn" onclick="cerrarDibujos()">Salir</button></div><div class="mus-zona">
+  ${aviso ? `<div class="dib-aviso">${esc(aviso)}</div><div class="mus-grid"><button class="mus-btn" style="background:#7C5CFF" onclick="cerrarDibujos();abrirFichas()"><span>📝</span>Hacer una ficha</button><button class="mus-btn" style="background:#3F5BD9" onclick="cerrarDibujos();abrirMusica()"><span>🎵</span>Poner música</button></div>` : (di.quedanSeg ? '' : `<p class="dib-precio">${di.minutos} minutos de dibujos por ${di.precio} ⭐${di.fichaAntes ? '<br><small>Hoy no hay deberes… ¿y si antes haces una ficha?</small>' : ''}</p>`) + gridMedios(l, 'dibujos')}</div>`;
+  document.body.appendChild(div);
+  if (aviso) hablar(aviso.replace(/^\S+\s/, '')); else if (idDirecto) { const m = l.find((x) => x.id === idDirecto); if (m) verMedio(m.id); } else hablar(l.length ? '¿Qué quieres ver?' : 'Todavía no tengo dibujos guardados. ¡Pídeselos a papá y mamá!');
+}
+function cerrarDibujos() { pararVoz(); cerrarMedio(); const p = document.querySelector('.dibujos-p'); if (p) p.remove(); render(); }
+function gridMedios(l, tipo) {
+  if (!l.length) return '<p class="nota" style="text-align:center">Papá y mamá todavía no han elegido nada.</p>';
+  const grupos = {}; l.forEach((m) => { (grupos[m.lista || 'Otros'] = grupos[m.lista || 'Otros'] || []).push(m); });
+  return Object.keys(grupos).map((g) => `<div class="med-g"><b>${esc(g)}</b><div class="med-grid">${grupos[g].map((m) => `<button class="med-c" data-id="${m.id}" onclick="verMedio(this.dataset.id)"><span class="med-img" style="background-image:url('${m.yt.indexOf('list:') === 0 ? '' : 'https://i.ytimg.com/vi/' + esc(m.yt) + '/hqdefault.jpg'}')">${m.yt.indexOf('list:') === 0 ? (tipo === 'musica' ? '🎶' : '📚') : ''}</span><span class="med-t">${esc(m.titulo)}</span></button>`).join('')}</div></div>`).join('');
+}
+function verMedio(id) {
+  const m = (S.d.medios || []).find((x) => x.id === id); if (!m) return;
+  const di = S.d.dibujos || {};
+  if (m.tipo === 'dibujos' && !di.quedanSeg && S.comoAva) { di.quedanSeg = (di.minutos || 30) * 60; S.d.dibujos = di; }
+  if (m.tipo === 'dibujos' && !di.quedanSeg) {
+    if (di.motivo) { abrirDibujos(); return; }
+    preguntarAva(`¿Ver dibujos ${di.minutos} minutos por ${di.precio} estrellas?`, () => call('dibujos', {}, (r) => { S.d = r; sonido('coin'); verMedio(id); }, true));
+    return;
+  }
+  pararVoz(); cerrarMedio();
+  const esL = m.yt.indexOf('list:') === 0, src = 'https://www.youtube-nocookie.com/embed/' + (esL ? 'videoseries?list=' + encodeURIComponent(m.yt.slice(5)) + '&' : encodeURIComponent(m.yt) + '?') + 'autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&enablejsapi=1&hl=es&origin=' + encodeURIComponent(location.origin);
+  const c = document.createElement('div'); c.id = 'medio'; c.className = 'medio-capa';
+  c.innerHTML = `<div class="medio-caja"><iframe id="medio-f" src="${src}" allow="autoplay; encrypted-media" title="${esc(m.titulo)}"></iframe><div class="medio-tapa arriba"></div><div class="medio-tapa logo"></div></div><div class="medio-bar"><b>${esc(m.titulo)}</b><button class="pbtn" onclick="cerrarMedio(true)">✕ Cerrar</button></div>`;
+  document.body.appendChild(c);
+  call('viendo', { tipo: m.tipo, titulo: m.titulo }, () => {}, true);
+  /* Al terminar el vídeo se cierra solo (así no salen recomendaciones de YouTube) */
+  MEDIO.fin = (e) => { try { const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (d && d.event === 'onStateChange' && d.info === 0 && !esL) cerrarMedio(true); } catch (x) {} };
+  window.addEventListener('message', MEDIO.fin);
+  const f = $('medio-f'); f.onload = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'medio' }), '*'); } catch (x) {} };
+  if (m.tipo === 'dibujos') { clearInterval(MEDIO.t); MEDIO.fin2 = Date.now() + (S.d.dibujos.quedanSeg || 0) * 1000; MEDIO.t = setInterval(() => { const q = Math.max(0, Math.round((MEDIO.fin2 - Date.now()) / 1000)); const z = $('dib-t'); if (z) z.textContent = '⏱ ' + Math.ceil(q / 60) + ' min'; if (!q) { clearInterval(MEDIO.t); cerrarMedio(); S.d.dibujos.quedanSeg = 0; const p = document.querySelector('.dibujos-p'); if (p) p.remove(); lumiDice('¡Se acabó el rato de dibujos, Ava! ¿Hacemos una ficha o jugamos a otra cosa?'); render(); } }, 1000); }
+}
+const MEDIO = {};
+function cerrarMedio(volver) {
+  const c = $('medio'); if (c) c.remove(); if (MEDIO.fin) window.removeEventListener('message', MEDIO.fin); MEDIO.fin = null;
+  if (volver) { try { sonido('pop'); } catch (e) {} }
+}
+function preguntarAva(txt, si) {
+  const c = document.createElement('div'); c.className = 'magia-capa'; c.id = 'preg-ava';
+  c.innerHTML = `<div class="magia-tarj"><div class="magia-lumi">${lumiImg(110, 'hola')}</div><h2>${esc(txt)}</h2><div class="magia-resp"><button class="magia-ver" id="pa-si">¡Sí!</button><button class="magia-ver magia-no" id="pa-no">Ahora no</button></div></div>`;
+  document.body.appendChild(c); hablar(txt);
+  $('pa-si').onclick = () => { c.remove(); si(); }; $('pa-no').onclick = () => c.remove();
 }
 function ponerMusica(url, nombre) { avaAhora('Música', 'escuchando ' + nombre); hablar('¡Allá va! ' + nombre + '.'); setTimeout(() => { window.open(url, '_blank'); }, 900); }
 function cerrarMusica() { pararVoz(); const p = document.querySelector('.musica'); if (p) p.remove(); render(); }

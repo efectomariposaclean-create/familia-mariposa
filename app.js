@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.28';
-const VERSION_APP = '3.30';
+const VERSION_APP = '3.31';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -2071,6 +2071,7 @@ function mostrarPalabra(p) {
 function deletrear(p) { hablar([...p].map((l) => (LETRAS[l] || l)).join(', ') + '. ' + p + '.'); mostrarPalabra(p); }
 function enviarLumi() {
   const i = $('chat-t'); const t = i.value.trim(); if (!t) return;
+  if (pideMagia(t)) { i.value = ''; return; }
   i.value = ''; S.chat.push({ q: 'nina', t }); S.chat.push({ q: 'lumi pensando', t: 'Lumi está pensando…' }); pintarChat();
   $('mic-txt').textContent = 'Lumi está pensando…';
   ponPose('piensa');
@@ -3333,7 +3334,33 @@ function verMagia(m) {
 }
 function cerrarMagia(acabado) {
   const c = $('magia'); if (c) c.remove(); MAGIA.abierto = false; const m = MAGIA.actual;
-  if (m && magiaVista(m.id)) { try { lumiDice(m.despues || '¡Qué emoción! ¿Has visto lo que te ha dicho?'); } catch (e) {} }
+  if (m && magiaVista(m.id)) { try { lumiDice(MAGIA.repeticion ? (m.otraVez || '¡Qué bonito! Cuando quieras verlo otra vez, pídemelo.') : (m.despues || '¡Qué emoción! ¿Has visto lo que te ha dicho?')); } catch (e) {} }
+  MAGIA.repeticion = false;
   comprobarMagia();
 }
 setInterval(comprobarMagia, 20000); setTimeout(comprobarMagia, 1500);
+
+/* 3.31 · Ava puede pedirle a Lumi que le vuelva a poner un mensaje mágico */
+function sinTildes(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function magiasParaVer() {
+  const ahora = new Date();
+  return (MAGIA.lista || []).filter((m) => (!m.para || m.para === 'ava') && new Date(m.desde) <= ahora && (m.verHasta ? ahora < new Date(m.verHasta) : ahora - new Date(m.desde) < 60 * 864e5))
+    .sort((a, b) => new Date(b.desde) - new Date(a.desde));
+}
+function pideMagia(t) {
+  const x = sinTildes(t);
+  const personaje = /ratoncito|raton|perez|papa noel|santa|reyes|rey mago|melchor|gaspar|baltasar/.test(x);
+  const verbo = /\bver\b|verlo|otra vez|ensena|pon|ponme|mira|mirar|repite|volver/.test(x);
+  if (!(personaje && (verbo || /video|mensaje/.test(x))) && !(/video|mensaje magico/.test(x) && verbo)) return false;
+  const seguir = () => {
+    const l = magiasParaVer();
+    const m = l.find((z) => sinTildes(z.de + ' ' + (z.anuncio || '') + ' ' + z.id).split(/\W+/).some((w) => w.length > 4 && x.indexOf(w) >= 0)) || l[0];
+    S.chat.push({ q: 'nina', t });
+    if (!m) { const r = 'Ahora mismo no tengo ningún mensaje mágico guardado, Ava. ¡Pero seguro que pronto llega alguno!'; S.chat.push({ q: 'lumi', t: r }); pintarChat(); hablar(r); return; }
+    const r = '¡Claro que sí, Ava! Aquí tienes el mensaje ' + (m.de || 'mágico') + '.';
+    S.chat.push({ q: 'lumi', t: r }); pintarChat(); hablar(r);
+    setTimeout(() => { pararVoz(); MAGIA.repeticion = true; verMagia(m); }, 2600);
+  };
+  if (MAGIA.lista) seguir(); else fetch('magia.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((l) => { MAGIA.lista = Array.isArray(l) ? l : []; MAGIA.t = Date.now(); seguir(); }).catch(() => { MAGIA.lista = []; seguir(); });
+  return true;
+}

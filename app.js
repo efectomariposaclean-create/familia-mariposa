@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.45';
-const VERSION_APP = '3.51';
+const VERSION_APP = '3.52';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -443,7 +443,7 @@ function colorEv(e) {
   return colorTipo(e.tipo);
 }
 function tabHoy() {
-  const d = S.d; let h = '';
+  const d = S.d; let h = portadaHoy();
   if (d.yo.pinDefecto) h += `<div class="aviso oro"><b>Cambia tu PIN</b>Aún tienes el PIN de prueba. Toca tu foto, arriba, para cambiarlo.</div>`;
   if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Canjes bloqueados para toda la familia</b>Hay tareas pasadas de plazo: ${esc(d.bloqueos.join(', '))}. Ponedlas al día para volver a jugar cartas y canjear.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
@@ -467,7 +467,7 @@ function tabHoy() {
       h += `<div class="tarea atras"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${esc(t.hora || '')} · ${esc(motivo)}</div></div><button class="mini" data-id="${t.id}" onclick="act('tomar',{id:this.dataset.id},'¡Te encargas tú!')">Yo</button><button class="mini gris" data-id="${t.id}" onclick="act('cuidadora',{id:this.dataset.id},'Anotado: cuidadora o abuelos')">Cuidadora</button></div>`;
     });
   }
-  if (d.eventosHoy.length) {
+  if (false && d.eventosHoy.length) {
     h += '<div class="sec-t">Agenda de hoy</div><div class="agenda">';
     d.eventosHoy.forEach((e) => { h += `<div class="chip" style="border-left-color:${colorEv(e)}"><b>${esc(e.inicio ? e.inicio + (e.fin ? '–' + e.fin : '') : 'Todo el día')} · ${esc(quienTxt(e.quien))}</b>${esc(e.titulo)}</div>`; });
     h += '</div>';
@@ -475,7 +475,7 @@ function tabHoy() {
   const mias = d.hoy.filter((t) => t.quien === d.yo.id).sort(ordenHora);
   const ahoraM = horaAhoraMin();
   const sig = mias.find((t) => t.estado === 'pendiente' && (aMin(t.hora) < 0 || aMin(t.hora) >= ahoraM - 30));
-  h += `<div class="sec-t">Tus tareas de hoy <span>${mias.filter((t) => t.estado !== 'pendiente').length}/${mias.length}</span></div>`;
+  h += `<div class="sec-t" id="pt-tareas">Tus tareas de hoy <span>${mias.filter((t) => t.estado !== 'pendiente').length}/${mias.length}</span></div>`;
   const minDe = (q) => d.hoy.filter((t) => t.quien === q || t.quien === 'juntos').reduce((a, t) => a + (t.dur || 0), 0), mY = minDe(d.yo.id), mO = minDe(d.otro.id), hm = (m) => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min';
   if (mY + mO) h += `<div class="carga"><div class="carga-b"><i style="width:${mY / (mY + mO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${mO / (mY + mO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(mY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(mO)}</b></span><button class="mini gris" onclick="preguntar('Recalcular el reparto','Vuelve a repartir lo que queda de hoy según cómo estáis ahora (horario, trabajo en casa, descanso). Lo que ya está hecho no cambia.','Recalcular',()=>act('replanificar',{},'Reparto recalculado'))">🔄 Recalcular</button></div><p class="nota" style="margin:4px 0 0">Cada tarea lleva su tiempo y 10 min de margen. Trabajando en casa solo te salen tareas de 5 min.</p></div>`;
   h += mias.length ? mias.map((t) => filaMia(t, sig && t.id === sig.id && aMin(t.hora) >= 0)).join('') : '<div class="vacio">Hoy no tienes nada asignado.</div>';
@@ -583,6 +583,7 @@ function tabCal() {
     return h;
   }
   const dias = []; for (let x = a; x <= b; x = masDias(x, 1)) dias.push(x);
+  if (S.calVista === 'semana') h += '<div class="semtira">' + dias.map((x) => { const n = evDia(x).length; return `<button class="${x === d.fecha ? 'hoy' : ''}" onclick="calDia('${x}')"><small>${'LMXJVSD'[(fD(x).getDay() + 6) % 7]}</small><b>${fD(x).getDate()}</b><i class="${n ? 'si' : ''}"></i></button>`; }).join('') + '</div>';
   if (S.calVista === 'semana') h += '<div class="semgrid">';
   dias.forEach((x) => {
     const evs = evDia(x), ts = taDia(x), hs = c.horario.filter((y) => y.fecha === x);
@@ -4187,3 +4188,61 @@ function fmGuardarRetratos(){
   }
   if(cambio)try{localStorage.setItem('fm_retratos_familia',JSON.stringify(r));}catch(e){}
 }
+
+
+/* ================= 3.52 · Portada nueva de Hoy: tarjetas por día y cuadros de acceso ================= */
+const FM_MARIPOSA = '<svg class="pt-mari" viewBox="0 0 120 110" aria-hidden="true"><ellipse cx="44" cy="44" rx="30" ry="36" fill="#FFC23D" transform="rotate(-20 44 44)"/><ellipse cx="80" cy="44" rx="30" ry="36" fill="#FF8FB8" transform="rotate(20 80 44)"/><ellipse cx="48" cy="84" rx="18" ry="20" fill="#7C5CFF" transform="rotate(25 48 84)"/><ellipse cx="76" cy="84" rx="18" ry="20" fill="#3FA556" transform="rotate(-25 76 84)"/><rect x="57" y="30" width="10" height="70" rx="5" fill="#2A2150"/><path d="M60 32 Q52 14 44 12 M64 32 Q72 14 80 12" stroke="#2A2150" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+const FM_ICO = {
+  cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  tareas: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>',
+  ava: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/>',
+  dinero: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2M3 10h18"/>',
+  listas: '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  nos: '<path d="M4 5h16v11H9l-5 4z"/>'
+};
+function cargarPortada() {
+  const d = S.d, desde = masDias(d.fecha, 1), hasta = masDias(d.fecha, 3);
+  if (S.ptPidiendo || (S.calHoy && S.calHoy.desde === desde)) return;
+  S.ptPidiendo = true;
+  call('cal', { desde, hasta }, (r) => { S.ptPidiendo = false; if (r && r.eventos) { S.calHoy = { desde, eventos: r.eventos, horario: r.horario || [] }; if (S.tab === 'hoy' && !$('modal').classList.contains('show')) { const y = window.scrollY; render(); window.scrollTo(0, y); } } }, true);
+  setTimeout(() => { S.ptPidiendo = false; }, 20000);
+}
+function ptDia(f, evs, i) {
+  const fd = fD(f), dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const et = i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : 'Pasado mañana';
+  const titulo = fd.getDate() + ' de ' + MESES[fd.getMonth()];
+  const max = 4, l = evs.slice(0, max);
+  let h = `<button class="pt-dia pt-c${i % 4}" onclick="calDiaDesdeHoy('${f}')"><span class="pt-et">${i < 3 ? et + ' · ' : ''}${dias[fd.getDay()]}</span><span class="pt-fecha">${titulo}</span><span class="pt-evs">`;
+  if (!l.length) h += `<span class="pt-vacio">Día tranquilo: nada en el calendario</span>`;
+  l.forEach((e) => { h += `<span class="pt-ev"><i style="background:${colorEv(e)}"></i><span><b>${esc(e.titulo)}</b><small>${esc(quienTxt(e.quien))}${e.inicio ? ' · ' + esc(e.inicio) + (e.fin ? ' – ' + esc(e.fin) : '') : ' · todo el día'}</small></span></span>`; });
+  if (evs.length > max) h += `<span class="pt-mas">y ${evs.length - max} más</span>`;
+  return h + `</span>${i === 0 ? FM_MARIPOSA : ''}</button>`;
+}
+function calDiaDesdeHoy(f) { S.tab = 'cal'; S.calVista = 'dia'; S.calFecha = f; S.cal = null; render(); window.scrollTo(0, 0); }
+function ptIrTareas() { const el = document.getElementById('pt-tareas'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function portadaHoy() {
+  const d = S.d; if (!d || !d.yo) return '';
+  cargarPortada();
+  const dias = [[d.fecha, agendaOrdenada((d.eventosHoy || []).filter((e) => e.origen !== 'horario'), [])]];
+  for (let i = 1; i <= 3; i++) {
+    const f = masDias(d.fecha, i), c = S.calHoy;
+    dias.push([f, c ? agendaOrdenada(c.eventos.filter((e) => e.fecha === f && e.origen !== 'horario'), c.horario.filter((y) => y.fecha === f)) : []]);
+  }
+  let h = '<section class="portada"><div class="pt-carrusel" onscroll="ptPuntos(this)">' + dias.map((x, i) => ptDia(x[0], x[1], i)).join('') + '</div>';
+  h += '<div class="pt-puntos" aria-hidden="true">' + dias.map((x, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') + '</div>';
+  const mias = (d.hoy || []).filter((t) => t.quien === d.yo.id), hechas = mias.filter((t) => t.estado !== 'pendiente').length;
+  const av = d.avaHoy || [], avHechas = av.filter((t) => t.estado === 'aprobada').length;
+  const compra = d.listas ? d.listas.items.filter((x) => x.estado === 'falta' && x.lista === 'compra').length : null;
+  const nos = typeof sinLeerPareja === 'function' ? sinLeerPareja() : 0;
+  const semana = (d.eventosHoy || []).length;
+  const cuadro = (ico, color, tit, txt, accion) => `<button class="pt-cuadro" onclick="${accion}"><span class="pt-ct"><b>${tit}</b><small>${txt}</small></span><span class="pt-ico ${color}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FM_ICO[ico]}</svg></span></button>`;
+  h += '<div class="pt-cuadros">';
+  h += cuadro('cal', 'morado', 'Calendario', semana ? semana + (semana === 1 ? ' plan hoy' : ' planes hoy') : 'Ver día, semana y mes', "irTab('cal')");
+  h += cuadro('tareas', 'verde', 'Mis tareas', `${hechas} de ${mias.length} hechas · ${d.yo.saldo} monedas`, 'ptIrTareas()');
+  h += cuadro('ava', 'oro', 'Ava', `${avHechas} de ${av.length} misiones · ${d.ava ? d.ava.saldo : 0} estrellas`, "irTab('ava')");
+  h += cuadro('dinero', 'verde', 'Dinero', 'Caja: ' + (typeof d.caja === 'number' ? euros(d.caja) : '—'), "irTab('dinero')");
+  h += cuadro('listas', 'oro', 'Listas', compra === null ? 'Compra y notas' : (compra ? 'Compra: ' + compra + (compra === 1 ? ' cosa' : ' cosas') : 'Compra al día'), "irTab('listas')");
+  h += cuadro('nos', 'rosa', 'Pareja', nos ? nos + (nos === 1 ? ' mensaje nuevo' : ' mensajes nuevos') : 'Chat y planes', "irTab('nos')");
+  return h + '</div></section>';
+}
+function ptPuntos(el) { const i = Math.round(el.scrollLeft / Math.max(1, el.firstElementChild ? el.firstElementChild.offsetWidth + 12 : 1)); el.parentNode.querySelectorAll('.pt-puntos i').forEach((p, k) => p.classList.toggle('on', k === i)); }

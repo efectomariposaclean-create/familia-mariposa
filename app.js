@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.45';
-const VERSION_APP = '3.46';
+const VERSION_APP = '3.50';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -79,6 +79,7 @@ function pildora(t, ok) {
 }
 const SIN_PILDORA = ['estado', 'usuarios', 'cal', 'voz', 'ahora', 'leerExtracto', 'asesor', 'lumi', 'avisosLeidos', 'novedadesVistas', 'probarIA', 'dinMes'];
 S.envios = {};
+let FM350_BUSY = 0;
 function call(action, p, cb, silencioso) {
   if (S.comoAva) {
     if (action === 'estado') action = 'verComoAva';
@@ -91,6 +92,7 @@ function call(action, p, cb, silencioso) {
   }
   if (!API || API === 'PENDIENTE') { $('app').innerHTML = '<div class="logo">' + logoSvg(120) + tituloLogo() + '<p class="nota">Falta conectar el servidor.</p></div>'; return; }
   if (!silencioso) barra(true);
+  FM350_BUSY++;
   fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo(action, p) })
     .then((r) => r.json())
     .then((r) => {
@@ -107,10 +109,10 @@ function call(action, p, cb, silencioso) {
       if (!silencioso && SIN_PILDORA.indexOf(action) < 0) pildora('✓ Guardado', true);
       if (cb) cb(r);
     })
-    .catch((e) => { barra(false); delete S.envios[firma]; if ($('guardando')) $('guardando').className = ''; if (!silencioso) toast('Sin conexión. Inténtalo otra vez.'); });
+    .catch((e) => { barra(false); delete S.envios[firma]; if ($('guardando')) $('guardando').className = ''; if (!silencioso) toast('Sin conexión. Inténtalo otra vez.'); }).finally(() => { FM350_BUSY = Math.max(0, FM350_BUSY - 1); });
 }
 function act(a, p, msg, efecto) { call(a, p, (r) => { S.d = r; render(); if (msg) toast(msg); if (efecto) efecto(); }); }
-function refrescar(silencioso) { if (S.comoAva || REC || LL.vivo) return; call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
+function refrescar(silencioso) { if (S.comoAva || REC || LL.vivo || (silencioso && (FM350_BUSY || document.hidden || document.querySelector('.pizarra') || Object.keys(S.envios || {}).length))) return; call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
 
 function modal(h) { S.modalGen = (S.modalGen || 0) + 1; $('modal').innerHTML = '<div class="mbox">' + h + '</div>'; $('modal').className = 'show'; }
 /* Se oculta al momento, pero el contenido se borra un instante después: así los botones "Guardar" que cierran y luego leen lo escrito siempre envían bien los datos */
@@ -514,13 +516,13 @@ function noLaHice(id) {
 function nuevoMenu() {
   modal(`<h3>Añadir</h3><button class="btn" onclick="formTarea()">Una tarea</button><button class="btn sec" onclick="formEvento()">Algo en el calendario</button><button class="btn sec" onclick="formNota()">Una nota</button><button class="btn sec" onclick="cerrarModal();S.tab='listas';S.lis='compra';render()">Algo que falta comprar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
-function formTarea() {
+function formTarea(para) {
   const d = S.d;
   modal(`<h3>Nueva tarea</h3>
   <label class="lab">Qué hay que hacer</label><input class="campo" id="nt-n" placeholder="Ej. Llevar a Ava al médico">
-  <label class="lab">Para quién</label><div class="segm" id="nt-p">${[['yo', 'Para mí'], ['otro', d.otro.nombre], ['auto', 'Que reparta la app'], ['ava', 'Ava']].map((x, i) => `<button data-v="${x[0]}" class="${i === 0 ? 'on' : ''}" onclick="segm(this)">${esc(x[1])}</button>`).join('')}</div>
+  <label class="lab">Para quién</label><div class="segm" id="nt-p">${[['yo', 'Para mí'], ['otro', d.otro.nombre], ['auto', 'Que reparta la app'], ['ava', 'Ava']].map((x, i) => `<button data-v="${x[0]}" class="${x[0] === (para === 'ava' ? 'ava' : 'yo') ? 'on' : ''}" onclick="segm(this)">${esc(x[1])}</button>`).join('')}</div>
   <div class="fila2"><div><label class="lab">Día</label><input class="campo" id="nt-f" type="date" value="${d.fecha}"></div><div><label class="lab">Hora (opcional)</label><input class="campo" id="nt-h" type="time"></div></div>
-  <label class="lab">Monedas</label><div class="segm" id="nt-m">${[1, 2, 3].map((n) => `<button data-v="${n}" class="${n === 1 ? 'on' : ''}" onclick="segm(this)">${n}</button>`).join('')}</div>
+  <label class="lab">Monedas / estrellas para Ava</label><div class="segm" id="nt-m">${[1, 2, 3].map((n) => `<button data-v="${n}" class="${n === 1 ? 'on' : ''}" onclick="segm(this)">${n}</button>`).join('')}</div>
   <button class="btn" onclick="guardaTarea()">Añadir tarea</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function segm(b) { b.parentNode.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); if (b.parentNode.onchange) b.parentNode.onchange(); }
@@ -1112,8 +1114,8 @@ function tabAva() {
   const msgs = (x.mensajes || []).slice(0, 8);
   if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
 
-  h += '<details class="det"><summary>Su día (misiones)</summary><ul class="lista">';
-  d.avaHoy.forEach((t) => { h += `<li><span>${esc(t.nombre)}</span><span>${({ pendiente: 'sin hacer', esperando: 'por revisar', aprobada: '★ hecha', caducada: 'no hecha' })[t.estado] || t.estado}</span></li>`; });
+  h += '<div class="sec-t">Misiones de Ava <button class="mini" onclick="formTarea(\'ava\')">+ Añadir</button></div><details class="det" open><summary>Su día (misiones)</summary><ul class="lista">';
+  d.avaHoy.forEach((t) => { h += `<li><span>${esc(t.nombre)}</span><span>${({ pendiente: 'sin hacer', esperando: 'por revisar', aprobada: '★ hecha', caducada: 'no hecha' })[t.estado] || t.estado}</span>${t.estado === 'pendiente' && t.fecha === d.fecha && d.misiones350 === true ? `<button class="mini gris" data-id="${esc(t.id)}" onclick="formMision350(this.dataset.id)">Editar</button>` : ''}</li>`; });
   h += '</ul></details>';
     return h + '</div></div>';
   }
@@ -4145,3 +4147,15 @@ function tPagar() {
   if (j.bien % 4 === 0 && j.nivel < 2) { setTimeout(() => { hablar('¡Subes de nivel! Ahora hay monedas de dos euros.'); tCompra(j.nivel + 1); }, 2200); return; }
   setTimeout(() => { if (S.juego === j) tCompra(); }, 2200);
 }
+
+/* 3.50: bloquear scroll de fondo solo mientras una actividad está abierta. */
+function fm350Overlay(){document.body.classList.toggle('fm350-overlay',!!document.querySelector('.pizarra,.medio-capa'));}
+new MutationObserver(fm350Overlay).observe(document.body,{childList:true});
+fm350Overlay();
+function formMision350(id){
+  const t=(S.d.avaHoy||[]).find(x=>x.id===id);
+  if(!t||t.estado!=='pendiente'||!S.d.misiones350)return;
+  modal(`<h3>Editar misión de Ava</h3><label class="lab">Misión</label><input class="campo" id="m350-n" maxlength="120" value="${esc(t.nombre)}"><label class="lab">Estrellas</label><input class="campo" id="m350-m" type="number" min="1" max="20" value="${Number(t.monedas)||1}"><label class="lab">Hora opcional</label><input class="campo" id="m350-h" type="time" value="${esc(t.hora||'')}"><button class="btn" data-id="${esc(id)}" onclick="guardarMision350(this.dataset.id)">Guardar</button><button class="btn sec" data-id="${esc(id)}" onclick="quitarMision350(this.dataset.id)">Quitar de hoy</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardarMision350(id){const p={id,nombre:$('m350-n').value.trim(),monedas:Number($('m350-m').value),hora:$('m350-h').value};if(!p.nombre||!Number.isInteger(p.monedas)||p.monedas<1||p.monedas>20){toast('Revisa la misión y las estrellas');return;}call('editarMision350',p,r=>{cerrarModal();S.d=r;render();toast('Misión actualizada');});}
+function quitarMision350(id){if(!confirm('¿Quitar esta misión pendiente de hoy?'))return;call('editarMision350',{id,quitar:true},r=>{cerrarModal();S.d=r;render();toast('Misión quitada de hoy');});}

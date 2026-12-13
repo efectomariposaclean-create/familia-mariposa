@@ -31,7 +31,9 @@
   "resumen": "Papá Noel saludó a Ava desde su casa del Polo Norte: quedan doce noches para Nochebuena y sus renos entrenan para el gran viaje; preguntó por Chocolate, su renito bebé, que duerme con Ava, y le dio las gracias por cuidarlo y darle mimos; contó que sus elfos están en casa de Ava con una misión muy importante y que espera que no la líen demasiado; le preguntó si ya ha escrito su carta y le dijo que aún está a tiempo y que se la pida a Lumi.",
   "unaVez": true,
   "repetir": 12,
-  "cada": 45
+  "cada": 45,
+  "video": "magia/noel-66f4f00e37f4.mp4",
+  "poster": "magia/noel-66f4f00e37f4.jpg"
  },
  {
   "id": "noel-771b88d52f3b",
@@ -47,7 +49,9 @@
   "resumen": "En Nochebuena Papá Noel, junto a su trineo lleno de regalos y sus renos, le dijo a Ava que esperaba que lo hubiera pasado genial cenando con los abuelos, que esa es la noche mágica, y le encargó una misión: dejarle un vasito de leche y galletas, y zanahorias para los renos porque el viaje es larguísimo; le pidió que diera un abrazo a Chocolate de su parte y que se fuera a la cama, porque solo puede entrar cuando está dormida.",
   "unaVez": true,
   "repetir": 10,
-  "cada": 45
+  "cada": 45,
+  "video": "magia/noel-771b88d52f3b.mp4",
+  "poster": "magia/noel-771b88d52f3b.jpg"
  },
  {
   "id": "noel-carta-5b1e",

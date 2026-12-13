@@ -845,3 +845,10 @@ button,a,[role=button]{touch-action:manipulation}
 body.fm350-overlay{overflow:hidden;overscroll-behavior:none}
 @media(max-width:600px){.pizarra .barra-p{gap:5px}.pizarra .pbtn{padding:0 8px;font-size:14px}.pizarra .czh{font-size:13px;padding:7px}.pizarra .cz-c{width:29px;height:29px}.pizarra .cz-rueda{width:40px;height:40px}.pizarra .hel-txt{font-size:18px}.pizarra .hel-mostrador{padding:8px;gap:8px}}
 @media(prefers-reduced-motion:reduce){.lumi-svg,.lumi-svg *{animation:none!important}}
+
+/* 3.50.1 */
+body.fm-ava-mode{touch-action:pan-y;overscroll-behavior-x:none}
+body.fm-ava-mode .ava,body.fm-ava-mode .pizarra{max-width:100%;touch-action:pan-y}
+body.fm-ava-mode canvas{touch-action:none}
+body.fm-ava-mode .agenda,body.fm-ava-mode .ava-secs{touch-action:pan-x pan-y}
+#fm-misiones-hoy{scroll-margin-top:100px}

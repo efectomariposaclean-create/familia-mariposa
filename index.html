@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Familia Mariposa</title>
+<title>Familia Mariposa — TEST</title>
 <meta name="theme-color" content="#FFFDF8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Familia Mariposa">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="manifest.webmanifest">
+
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,14 +17,13 @@
 <link rel="stylesheet" href="styles.css?v=3.46">
 </head>
 <body>
+<div role="status" style="background:#fff1cc;color:#533800;padding:8px;text-align:center;font:600 14px system-ui">ENTORNO TEST — No utilizar datos reales</div>
 <div id="barra"></div>
 <div id="app"><div class="cargando"><img src="icons/icon-192.png" alt="" width="120" height="120"><p>Cargando…</p></div></div>
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=3.46"></script>
-<script src="app.js?v=3.46"></script>
-<script>
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
-</script>
+<script src="config.js?v=test3"></script>
+<script src="app.js?v=test3"></script>
+
 </body>
 </html>

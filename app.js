@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.45';
-const VERSION_APP = '3.50.1';
+const VERSION_APP = '3.50.2';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -246,6 +246,8 @@ function inicio() {
   call('usuarios', {}, (r) => { S.users = r.usuarios; if (S.user) refrescar(); else pantallaQuien(); });
 }
 function pantallaQuien() {
+  const retratos=fmRetratosLocales();
+  S.users=(S.users||[]).map(u=>retratos[u.id]?{...u,foto:retratos[u.id]}:u);
   document.body.classList.remove('fm-ava-mode');
   let h = '<div class="logo">' + logoSvg(130) + tituloLogo() + '<div class="nota">¿Quién eres?</div></div><div class="quien">';
   S.users.forEach((u) => { h += `<button data-id="${esc(u.id)}" onclick="elegir(this.dataset.id)">${avatar(u, 88)}${esc(u.nombre)}</button>`; });
@@ -309,6 +311,7 @@ function confirmaRecuperar(id) {
 }
 function render() {
   if (!S.d) return;
+  fmGuardarRetratos();
   document.body.classList.toggle('fm-ava-mode', S.d.modo === 'ava');
   /* Las secciones desplegables que tenías abiertas siguen abiertas */
   const abiertos = [...document.querySelectorAll('#app details[open] > summary')].map((x) => x.textContent);
@@ -4168,3 +4171,17 @@ function fmAvaGesture(e){if(document.body.classList.contains('fm-ava-mode')&&e.c
 ['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,fmAvaGesture,{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)fmAvaGesture(e);},{passive:false});
 document.addEventListener('wheel',e=>{if(e.ctrlKey)fmAvaGesture(e);},{passive:false});
+
+/* Retratos locales: nunca se publican ni se solicitan sin una sesión familiar. */
+function fmRetratosLocales(){
+  try{const x=JSON.parse(localStorage.getItem('fm_retratos_familia')||'{}');const r={};for(const id of ['enrique','maria','ava'])if(typeof x[id]==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(x[id])&&x[id].length<300000)r[id]=x[id];return r;}catch(e){return {};}
+}
+function fmGuardarRetratos(){
+  if(!S.token||!S.d||S.comoAva||!['adulto','ava'].includes(S.d.modo))return;
+  const r=fmRetratosLocales();let cambio=false;
+  for(const u of [S.d.yo,S.d.otro,S.d.ava]){
+    if(!u||!['enrique','maria','ava'].includes(u.id))continue;
+    if(typeof u.foto==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u.foto)&&u.foto.length<300000&&r[u.id]!==u.foto){r[u.id]=u.foto;cambio=true;}
+  }
+  if(cambio)try{localStorage.setItem('fm_retratos_familia',JSON.stringify(r));}catch(e){}
+}

@@ -44,9 +44,9 @@ function nombreDispositivo() {
   const nav = /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Safari/.test(u) ? 'Safari' : '';
   return so + (nav ? ' · ' + nav : '');
 }
-function guardarSesion() { try { localStorage.setItem('fm_user', S.user); if (S.token) { localStorage.setItem('fm_token', S.token); localStorage.removeItem('fm_pin'); } else localStorage.setItem('fm_pin', S.pin || ''); } catch (e) {} }
-function leerSesion() { try { S.user = localStorage.getItem('fm_user'); S.token = localStorage.getItem('fm_token') || ''; S.pin = S.token ? '' : localStorage.getItem('fm_pin') || ''; } catch (e) {} }
-function borrarSesionLocal() { try { ['fm_user', 'fm_pin', 'fm_token'].forEach((k) => localStorage.removeItem(k)); } catch (e) {} S.user = null; S.pin = ''; S.token = ''; S.d = null; }
+function guardarSesion() { try { sessionStorage.setItem('fm_test_user', S.user); if (S.token) sessionStorage.setItem('fm_test_token', S.token); else sessionStorage.removeItem('fm_test_token'); } catch (e) {} }
+function leerSesion() { try { S.token = sessionStorage.getItem('fm_test_token') || ''; S.user = S.token ? sessionStorage.getItem('fm_test_user') : null; S.pin = ''; } catch (e) {} }
+function borrarSesionLocal() { try { ['fm_test_user', 'fm_test_pin', 'fm_test_token'].forEach((k) => sessionStorage.removeItem(k)); } catch (e) {} S.user = null; S.pin = ''; S.token = ''; S.d = null; }
 function salir() {
   if (S.token && S.user) fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'logout', user: S.user, token: S.token }) }).catch(() => {});
   borrarSesionLocal(); cerrarModal(); pantallaQuien();
@@ -57,7 +57,7 @@ function errorAcceso(r, action) {
   if (r.vincular) { S.msgPin = r.error; S.buf = ''; S.pinAdulto = ''; pantallaVincular(); return true; }
   if (!r.badPin) return false;
   const u = (S.users || []).find((x) => x.id === S.user);
-  S.token = ''; S.pin = ''; try { localStorage.removeItem('fm_token'); localStorage.removeItem('fm_pin'); } catch (e) {}
+  S.token = ''; S.pin = ''; try { sessionStorage.removeItem('fm_test_token'); sessionStorage.removeItem('fm_test_pin'); } catch (e) {}
   if (u && u.rol !== 'nina') { S.elegido = u.id; S.buf = ''; S.msgPin = r.error; S.d = null; cerrarModal(); pantallaPin(); return true; }
   toast(r.error); borrarSesionLocal(); pantallaQuien(); return true;
 }
@@ -747,8 +747,8 @@ function formMenuDia(f, m) { modal(`<h3>Menú del ${esc(fechaLarga(f))}</h3><tex
 function panelComunicados(x) {
   const l = (x.cole && x.cole.comunicados) || []; if (!x.cole) return '';
   const TIPO = { deberes: '📚 Deberes', excursion: '🚌 Excursión', aviso: '📣 Aviso', temario: '📖 Por dónde van', ficha: '📎 Ficha', examen: '📝 Examen' };
-  const vistoC = localStorage.getItem('fm_cole_visto_' + S.user) || '';
-  if (S.avaSec === 'cole' && l.length && l[0].ts > vistoC) setTimeout(() => { try { localStorage.setItem('fm_cole_visto_' + S.user, l[0].ts); } catch (e) {} }, 4000);
+  const vistoC = sessionStorage.getItem('fm_test_cole_visto_' + S.user) || '';
+  if (S.avaSec === 'cole' && l.length && l[0].ts > vistoC) setTimeout(() => { try { sessionStorage.setItem('fm_test_cole_visto_' + S.user, l[0].ts); } catch (e) {} }, 4000);
   return `<div class="sec-t">📣 Deberes y avisos del cole</div><div class="panel-j">${l.length ? l.slice(0, 6).map((c) => `<div class="com${c.ts > vistoC ? ' nuevo-c' : ''}"><b>${TIPO[c.tipo] || '📣'} ${c.asig ? '· ' + esc(c.asig) : ''}</b> ${esc(c.texto)}<small>${esc(String(c.ts).slice(5, 10))}${c.para ? ' · para el ' + esc(fechaCorta(c.para)) : ''}${c.adjunto ? ` · <a href="#" onclick="verFichaProfe('${c.adjunto}');return false">ver adjunto</a>` : ''}</small></div>`).join('') : '<p class="nota" style="margin:0">Cuando la profe mande deberes, excursiones o avisos a la clase, os aparecen aquí.</p>'}</div>`;
 }
 function panelHorarioCole(x) {
@@ -882,12 +882,12 @@ function renderApoyo() {
 }
 /* Cada persona de fuera (abuelos, cuidadora…) elige cómo ver su pantalla: se guarda en su móvil */
 const COL_AP = ['#5B4BB5', '#2E6F95', '#3F7D4E', '#C0392B', '#D35400', '#16808A', '#B83B7A', '#34495E'];
-function temaApoyo() { try { return Object.assign({ color: COL_AP[0], oscuro: false, grande: false }, JSON.parse(localStorage.getItem('fm_tema_' + S.user) || '{}')); } catch (e) { return { color: COL_AP[0], oscuro: false }; } }
+function temaApoyo() { try { return Object.assign({ color: COL_AP[0], oscuro: false, grande: false }, JSON.parse(sessionStorage.getItem('fm_test_tema_' + S.user) || '{}')); } catch (e) { return { color: COL_AP[0], oscuro: false }; } }
 function formTemaApoyo() {
   const t = temaApoyo();
   modal(`<h3>🎨 Tu pantalla</h3><p class="nota">Elige cómo quieres verla. Se guarda en este móvil.</p><div class="colores-ap">${COL_AP.map((c) => `<button style="background:${c}" class="${t.color === c ? 'on' : ''}" onclick="ponTemaApoyo({color:'${c}'})"></button>`).join('')}</div><div class="segm" style="margin-top:12px"><button class="${t.oscuro ? '' : 'on'}" onclick="ponTemaApoyo({oscuro:false})">☀️ Claro</button><button class="${t.oscuro ? 'on' : ''}" onclick="ponTemaApoyo({oscuro:true})">🌙 Oscuro</button></div><label class="chk"><input type="checkbox" ${t.grande ? 'checked' : ''} onchange="ponTemaApoyo({grande:this.checked})"> Letra más grande</label><button class="btn" onclick="cerrarModal()">Listo</button>`);
 }
-function ponTemaApoyo(o) { try { localStorage.setItem('fm_tema_' + S.user, JSON.stringify(Object.assign(temaApoyo(), o))); } catch (e) {} render(); formTemaApoyo(); document.body.classList.toggle('letra-g', temaApoyo().grande); }
+function ponTemaApoyo(o) { try { sessionStorage.setItem('fm_test_tema_' + S.user, JSON.stringify(Object.assign(temaApoyo(), o))); } catch (e) {} render(); formTemaApoyo(); document.body.classList.toggle('letra-g', temaApoyo().grande); }
 S.inf = { hizo: [] };
 function formInforme() {
   const b = (grupo, mapa) => Object.keys(mapa).map((k) => `<button class="inf-b${S.inf[grupo] === k || (grupo === 'hizo' && S.inf.hizo.indexOf(k) >= 0) ? ' on' : ''}" onclick="infToca('${grupo}','${k}')">${esc(mapa[k])}</button>`).join('');
@@ -1093,9 +1093,9 @@ function tabAva() {
   if (S.avaSec === 'cole') S.avaSec = 'agenda';
   const secs = [['hoy', '☀️ Hoy'], ['aprende', '📝 Aprende y juega'], ['agenda', '🗓️ Agenda de Ava'], ['familia', '👵 Familia'], ['salud', '🩺 Ficha'], ['conocer', '💜 Conocerla']];
   const edsIds = (x.apoyos || []).filter((a) => a.tipo === 'educativo').map((a) => a.id);
-  let vistoAg = ''; try { vistoAg = localStorage.getItem('fm_agenda_' + S.user) || ''; } catch (e) {}
+  let vistoAg = ''; try { vistoAg = sessionStorage.getItem('fm_test_agenda_' + S.user) || ''; } catch (e) {}
   const pendAg = (x.apoyoChat || []).filter((m) => edsIds.indexOf(m.de) >= 0 && String(m.ts) > vistoAg).length;
-  if (S.avaSec === 'agenda' && (x.apoyoChat || []).length) setTimeout(() => { try { localStorage.setItem('fm_agenda_' + S.user, String(x.apoyoChat[x.apoyoChat.length - 1].ts)); } catch (e) {} }, 3000);
+  if (S.avaSec === 'agenda' && (x.apoyoChat || []).length) setTimeout(() => { try { sessionStorage.setItem('fm_test_agenda_' + S.user, String(x.apoyoChat[x.apoyoChat.length - 1].ts)); } catch (e) {} }, 3000);
   let h = `<div class="ava-secs">${secs.map((s) => `<button class="${S.avaSec === s[0] ? 'on' : ''}" onclick="S.avaSec='${s[0]}';render();window.scrollTo(0,0)">${s[1]}${s[0] === 'agenda' && pendAg ? ` <span class="punto-r">${pendAg}</span>` : ''}</button>`).join('')}</div>`;
   if (S.avaSec === 'hoy') {
     h += '<div class="cols"><div class="col">' + panelWalkie(d) + panelCartas(d);
@@ -1656,10 +1656,10 @@ function guardaObjetivo(id) { const p = { id, nombre: $('ob-n').value.trim(), me
 function formPresupuesto(c, m) { modal(`<h3>Presupuesto: ${esc(c)}</h3><p class="nota">¿Cuánto queréis gastar como mucho al mes en esto? Déjalo vacío para quitarlo.</p><input class="campo" id="pr-m" type="number" value="${esc(m || '')}" placeholder="Ej. 400"><button class="btn" data-c="${esc(c)}" onclick="cerrarModal();act('presupuesto',{categoria:this.dataset.c,mensual:$('pr-m').value},'Presupuesto guardado')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`); }
 function sinLeerPareja() {
   const d = S.d; if (!d || !d.pareja) return 0;
-  let v = ''; try { v = localStorage.getItem('fm_pareja_' + d.yo.id) || ''; } catch (e) {}
+  let v = ''; try { v = sessionStorage.getItem('fm_test_pareja_' + d.yo.id) || ''; } catch (e) {}
   return d.pareja.filter((m) => m.de !== d.yo.id && m.ts > v).length;
 }
-function marcarLeidoPareja() { const d = S.d; if (!d || !d.pareja || !d.pareja.length) return; try { localStorage.setItem('fm_pareja_' + d.yo.id, d.pareja[d.pareja.length - 1].ts); } catch (e) {} }
+function marcarLeidoPareja() { const d = S.d; if (!d || !d.pareja || !d.pareja.length) return; try { sessionStorage.setItem('fm_test_pareja_' + d.yo.id, d.pareja[d.pareja.length - 1].ts); } catch (e) {} }
 const ESTADOS_PLAN = [['idea', 'Idea'], ['marcha', 'En marcha'], ['hecho', '¡Hecho!']];
 const TIPOS_PLAN = [['viaje', 'Viaje'], ['plan', 'Plan'], ['compra', 'Compra'], ['experiencia', 'Experiencia']];
 function tabNosotros() {
@@ -2011,9 +2011,9 @@ const svgIco = (p) => `<svg width="28" height="28" viewBox="0 0 24 24" fill="non
 // Al abrir la app cada día: saludo, mensajes de papá y mamá, cumpleaños
 function avaAlAbrir() {
   const d = S.d, hoy = d.fecha;
-  let visto = ''; try { visto = localStorage.getItem('fm_ava_dia') || ''; } catch (e) {}
+  let visto = ''; try { visto = sessionStorage.getItem('fm_test_ava_dia') || ''; } catch (e) {}
   if (visto !== hoy) {
-    try { localStorage.setItem('fm_ava_dia', hoy); } catch (e) {}
+    try { sessionStorage.setItem('fm_test_ava_dia', hoy); } catch (e) {}
     const fiesta = (d.proximos || []).find((p) => p.faltan === 0);
     setTimeout(() => {
       if (fiesta) { melodia(); confeti(80); }
@@ -2359,8 +2359,8 @@ function genPregunta(tipo, nv, clave) {
   const ok = modo === 'a' ? n - 1 : n + 1;
   return { voz: `¿Qué número va ${modo === 'a' ? 'antes' : 'después'} del ${n}?`, ver: `<span class="palabra">${modo === 'a' ? '?, ' + n : n + ', ?'}</span>`, ops: opcionesNum(ok, 0, 60, nOps(nv)), ok, clave: modo + n };
 }
-function recientes(tipo) { try { return JSON.parse(localStorage.getItem('fm_rec_' + tipo) || '[]'); } catch (e) { return []; } }
-function guardarRecientes(tipo, claves) { try { localStorage.setItem('fm_rec_' + tipo, JSON.stringify(recientes(tipo).concat(claves).slice(-30))); } catch (e) {} }
+function recientes(tipo) { try { return JSON.parse(sessionStorage.getItem('fm_test_rec_' + tipo) || '[]'); } catch (e) { return []; } }
+function guardarRecientes(tipo, claves) { try { sessionStorage.setItem('fm_test_rec_' + tipo, JSON.stringify(recientes(tipo).concat(claves).slice(-30))); } catch (e) {} }
 /* Elige la siguiente pregunta: primero repasa lo que falló otros días, y nunca repite dentro de la misma ficha */
 function preguntaNueva(f) {
   const usadas = f.claves;
@@ -3103,7 +3103,7 @@ function enviaSesion() {
 
 
 /* ===================== 3.22 · COLE: acceso de los profesores, quién ha entrado y avisos nuevos ===================== */
-function nuevosCole(x) { const l = (x.cole && x.cole.comunicados) || [], v = localStorage.getItem('fm_cole_visto_' + S.user) || ''; return l.filter((c) => c.ts > v).length; }
+function nuevosCole(x) { const l = (x.cole && x.cole.comunicados) || [], v = sessionStorage.getItem('fm_test_cole_visto_' + S.user) || ''; return l.filter((c) => c.ts > v).length; }
 function panelAccesoProfes(x) {
   const p = x.profe; if (!p) return '';
   let h = `<div class="sec-t">🔑 Acceso de los profesores</div><div class="panel-j">`;
@@ -3342,8 +3342,8 @@ function panelWalkie(d) {
 function avisoLlamada(d) {
   const yo = d.yo && d.yo.id, u = (d.walkie || []).filter((w) => w.de === 'ava' && w.para === yo).slice(-1)[0];
   if (!u || u.tipo !== 'llamada' || String(u.ts).slice(0, 10) !== new Date().toISOString().slice(0, 10)) return '';
-  try { if (localStorage.getItem('fm_llq_' + yo) === u.id) return ''; } catch (e) {}
-  return `<div class="aviso rojo aviso-x"><button class="x-cerrar" aria-label="Quitar aviso" onclick="try{localStorage.setItem('fm_llq_${esc(yo)}','${esc(u.id)}')}catch(e){};this.parentNode.remove()">✕</button><b>📞 Ava te ha llamado (${esc(String(u.ts).slice(-5))})</b><button class="mini" style="margin-top:6px" onclick="iniciarLlamada('ava')">📹 Devolver la llamada</button></div>`;
+  try { if (sessionStorage.getItem('fm_test_llq_' + yo) === u.id) return ''; } catch (e) {}
+  return `<div class="aviso rojo aviso-x"><button class="x-cerrar" aria-label="Quitar aviso" onclick="try{sessionStorage.setItem('fm_test_llq_${esc(yo)}','${esc(u.id)}')}catch(e){};this.parentNode.remove()">✕</button><b>📞 Ava te ha llamado (${esc(String(u.ts).slice(-5))})</b><button class="mini" style="margin-top:6px" onclick="iniciarLlamada('ava')">📹 Devolver la llamada</button></div>`;
 }
 function walkieAva(d) {
   let h = `<div class="panel"><h3>📻 Hablar con papá y mamá</h3><div class="contactos">`;
@@ -3564,10 +3564,10 @@ function magiaActiva() {
   const act = l.filter((m) => (!m.para || m.para === 'ava') && new Date(m.desde) <= ahora && ahora < new Date(m.hasta) && magiaDesbloqueada(m));
   return act.find((m) => !magiaVista(m.id)) || act[0] || null;
 }
-function magiaVista(id) { try { return localStorage.getItem('fm_magia_' + id) === '1'; } catch (e) { return false; } }
-function magiaVistaCuando(id) { try { return +localStorage.getItem('fm_magiat_' + id) || (magiaVista(id) ? 1 : 0); } catch (e) { return 0; } }
-function magiaMarcar(id) { try { if (!magiaVista(id)) localStorage.setItem('fm_magiat_' + id, String(Date.now())); localStorage.setItem('fm_magia_' + id, '1'); } catch (e) {} }
-function magiaSi(id) { try { return +localStorage.getItem('fm_si_' + id) || 0; } catch (e) { return 0; } }
+function magiaVista(id) { try { return sessionStorage.getItem('fm_test_magia_' + id) === '1'; } catch (e) { return false; } }
+function magiaVistaCuando(id) { try { return +sessionStorage.getItem('fm_test_magiat_' + id) || (magiaVista(id) ? 1 : 0); } catch (e) { return 0; } }
+function magiaMarcar(id) { try { if (!magiaVista(id)) sessionStorage.setItem('fm_test_magiat_' + id, String(Date.now())); sessionStorage.setItem('fm_test_magia_' + id, '1'); } catch (e) {} }
+function magiaSi(id) { try { return +sessionStorage.getItem('fm_test_si_' + id) || 0; } catch (e) { return 0; } }
 function comprobarMagia() {
   const enAva = S.d && (S.d.modo === 'ava' || S.comoAva) && !LL.vivo;
   const b = $('magia-boton');
@@ -3623,7 +3623,7 @@ function preguntaMagia() {
     const p = x.pregunta; if (!p || !magiaVista(x.id) || magiaSi(x.id)) return false;
     const fin = new Date(x.hasta).getTime() + (p.horasExtra || 6) * 3600000; if (ahora > fin) return false;
     const visto = magiaVistaCuando(x.id); if (ahora - visto < (p.tras || 15) * 60000) return false;
-    let no = 0; try { no = +localStorage.getItem('fm_no_' + x.id) || 0; } catch (e) {}
+    let no = 0; try { no = +sessionStorage.getItem('fm_test_no_' + x.id) || 0; } catch (e) {}
     return ahora - no >= (p.reintentar || 10) * 60000;
   });
   if (!m) return false;
@@ -3638,11 +3638,11 @@ function preguntaMagia() {
   let oido = false;
   c.addEventListener('click', (e) => { if (!e.target.closest('button') && !oido) { oido = true; decir(); } });
   $('magia-si').onclick = () => {
-    clearInterval(MAGIA.rep); try { localStorage.setItem('fm_si_' + m.id, String(Date.now())); } catch (e) {}
+    clearInterval(MAGIA.rep); try { sessionStorage.setItem('fm_test_si_' + m.id, String(Date.now())); } catch (e) {}
     c.remove(); MAGIA.t = Date.now(); setTimeout(comprobarMagia, 400);
   };
   $('magia-no').onclick = () => {
-    clearInterval(MAGIA.rep); try { localStorage.setItem('fm_no_' + m.id, String(Date.now())); } catch (e) {}
+    clearInterval(MAGIA.rep); try { sessionStorage.setItem('fm_test_no_' + m.id, String(Date.now())); } catch (e) {}
     c.remove(); try { lumiDice(p.noDice || '¡Pues corre a verlos! Luego te lo vuelvo a preguntar.'); } catch (e) {}
   };
   return true;
@@ -3706,7 +3706,7 @@ function panelCartas(d) {
 }
 /* 3.40 · Cuando Ava escribe su carta, os sale al abrir la app con el botón para descargarla en PDF */
 function cartaNueva(d) {
-  const l = (d.cartasMagia || []).filter((c) => { try { return !localStorage.getItem('fm_cartaok_' + d.yo.id + '_' + c.id); } catch (e) { return false; } });
+  const l = (d.cartasMagia || []).filter((c) => { try { return !sessionStorage.getItem('fm_test_cartaok_' + d.yo.id + '_' + c.id); } catch (e) { return false; } });
   return l[0] || null;
 }
 function avisoCarta(d) {
@@ -3718,16 +3718,16 @@ function verCartaNueva(id) {
   const c = (S.d.cartasMagia || []).find((x) => x.id === id); if (!c || $('modal').classList.contains('show')) return;
   modal(`<h3>💌 Carta de Ava a ${esc(c.para)}</h3><p class="nota">${esc(fechaCorta(c.fecha))} · escrita con Lumi</p><div class="carta-prev">${esc(c.texto)}</div><button class="btn" onclick="cerrarModal();descargarCarta('${esc(id)}')">📄 Descargar la carta (PDF)</button><button class="btn sec" onclick="cerrarModal()">Luego</button>`);
 }
-function cartaOk(id) { try { localStorage.setItem('fm_cartaok_' + S.d.yo.id + '_' + id, '1'); } catch (e) {} }
+function cartaOk(id) { try { sessionStorage.setItem('fm_test_cartaok_' + S.d.yo.id + '_' + id, '1'); } catch (e) {} }
 function descargarCarta(id) {
   const c = (S.d.cartasMagia || []).find((x) => x.id === id); if (!c) return;
-  cartaOk(id); try { localStorage.setItem('fm_carta_imprimir', JSON.stringify(c)); } catch (e) {}
+  cartaOk(id); try { sessionStorage.setItem('fm_test_carta_imprimir', JSON.stringify(c)); } catch (e) {}
   const u = 'carta.html?pdf=1&id=' + encodeURIComponent(c.id), w = window.open(u, '_blank'); if (!w) location.href = u;
   setTimeout(renderSuave, 800);
 }
 function imprimirCarta(id) {
   const c = (S.d.cartasMagia || []).find((x) => x.id === id); if (!c) return;
-  try { localStorage.setItem('fm_carta_imprimir', JSON.stringify(c)); } catch (e) {}
+  try { sessionStorage.setItem('fm_test_carta_imprimir', JSON.stringify(c)); } catch (e) {}
   const w = window.open('carta.html?id=' + encodeURIComponent(c.id), '_blank');
   if (!w) location.href = 'carta.html?id=' + encodeURIComponent(c.id);
 }

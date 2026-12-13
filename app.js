@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.45';
-const VERSION_APP = '3.50';
+const VERSION_APP = '3.50.1';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -246,6 +246,7 @@ function inicio() {
   call('usuarios', {}, (r) => { S.users = r.usuarios; if (S.user) refrescar(); else pantallaQuien(); });
 }
 function pantallaQuien() {
+  document.body.classList.remove('fm-ava-mode');
   let h = '<div class="logo">' + logoSvg(130) + tituloLogo() + '<div class="nota">¿Quién eres?</div></div><div class="quien">';
   S.users.forEach((u) => { h += `<button data-id="${esc(u.id)}" onclick="elegir(this.dataset.id)">${avatar(u, 88)}${esc(u.nombre)}</button>`; });
   $('app').innerHTML = h + '</div>';
@@ -308,6 +309,7 @@ function confirmaRecuperar(id) {
 }
 function render() {
   if (!S.d) return;
+  document.body.classList.toggle('fm-ava-mode', S.d.modo === 'ava');
   /* Las secciones desplegables que tenías abiertas siguen abiertas */
   const abiertos = [...document.querySelectorAll('#app details[open] > summary')].map((x) => x.textContent);
   /* 3.40 · Los chats se quedan donde estabas: abajo del todo si estabas abajo (lo último a la vista) */
@@ -1100,6 +1102,7 @@ function tabAva() {
   if (S.avaSec === 'agenda' && (x.apoyoChat || []).length) setTimeout(() => { try { localStorage.setItem('fm_agenda_' + S.user, String(x.apoyoChat[x.apoyoChat.length - 1].ts)); } catch (e) {} }, 3000);
   let h = `<div class="ava-secs">${secs.map((s) => `<button class="${S.avaSec === s[0] ? 'on' : ''}" onclick="S.avaSec='${s[0]}';render();window.scrollTo(0,0)">${s[1]}${s[0] === 'agenda' && pendAg ? ` <span class="punto-r">${pendAg}</span>` : ''}</button>`).join('')}</div>`;
   if (S.avaSec === 'hoy') {
+    h += `<div class="panel-j"><button class="btn" onclick="formTarea('ava')">＋ Añadir misión a Ava</button><button class="mini gris" onclick="document.getElementById('fm-misiones-hoy').scrollIntoView({block:'start'})">Ver y editar misiones de hoy</button></div>`;
     h += '<div class="cols"><div class="col">' + panelWalkie(d) + panelCartas(d);
   const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
   h += `<div class="ahora-card ${activa ? 'on' : ''}"><span class="pulso"></span><div><b>${activa ? 'Ahora mismo: ' + esc(ah.pantalla) : 'Ava no está usando la tablet'}</b><small>${activa ? esc(ah.detalle || '') : (ah ? 'Última vez a las ' + esc(ah.hora) + (ah.pantalla ? ' · ' + esc(ah.pantalla) : '') : 'Todavía sin datos')}</small></div></div>`;
@@ -1114,8 +1117,8 @@ function tabAva() {
   const msgs = (x.mensajes || []).slice(0, 8);
   if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
 
-  h += '<div class="sec-t">Misiones de Ava <button class="mini" onclick="formTarea(\'ava\')">+ Añadir</button></div><details class="det" open><summary>Su día (misiones)</summary><ul class="lista">';
-  d.avaHoy.forEach((t) => { h += `<li><span>${esc(t.nombre)}</span><span>${({ pendiente: 'sin hacer', esperando: 'por revisar', aprobada: '★ hecha', caducada: 'no hecha' })[t.estado] || t.estado}</span>${t.estado === 'pendiente' && t.fecha === d.fecha && d.misiones350 === true ? `<button class="mini gris" data-id="${esc(t.id)}" onclick="formMision350(this.dataset.id)">Editar</button>` : ''}</li>`; });
+  h += '<div class="sec-t" id="fm-misiones-hoy">Misiones de Ava <button class="mini" onclick="formTarea(\'ava\')">+ Añadir</button></div><details class="det" open><summary>Su día (misiones)</summary><ul class="lista">';
+  d.avaHoy.forEach((t) => { h += `<li><span>${esc(t.nombre)}</span><span>${({ pendiente: 'sin hacer', esperando: 'por revisar', aprobada: '★ hecha', caducada: 'no hecha' })[t.estado] || t.estado}</span>${t.estado === 'pendiente' && (!t.fecha || t.fecha === d.fecha) && d.misiones350 === true ? `<button class="mini gris" data-id="${esc(t.id)}" onclick="formMision350(this.dataset.id)">Editar</button>` : ''}</li>`; });
   h += '</ul></details>';
     return h + '</div></div>';
   }
@@ -4159,3 +4162,9 @@ function formMision350(id){
 }
 function guardarMision350(id){const p={id,nombre:$('m350-n').value.trim(),monedas:Number($('m350-m').value),hora:$('m350-h').value};if(!p.nombre||!Number.isInteger(p.monedas)||p.monedas<1||p.monedas>20){toast('Revisa la misión y las estrellas');return;}call('editarMision350',p,r=>{cerrarModal();S.d=r;render();toast('Misión actualizada');});}
 function quitarMision350(id){if(!confirm('¿Quitar esta misión pendiente de hoy?'))return;call('editarMision350',{id,quitar:true},r=>{cerrarModal();S.d=r;render();toast('Misión quitada de hoy');});}
+
+/* Limitar gestos de zoom involuntarios únicamente en el entorno infantil. */
+function fmAvaGesture(e){if(document.body.classList.contains('fm-ava-mode')&&e.cancelable)e.preventDefault();}
+['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,fmAvaGesture,{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)fmAvaGesture(e);},{passive:false});
+document.addEventListener('wheel',e=>{if(e.ctrlKey)fmAvaGesture(e);},{passive:false});

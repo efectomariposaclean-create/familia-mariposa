@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.45';
-const VERSION_APP = '3.50.3';
+const VERSION_APP = '3.51';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -4167,7 +4167,9 @@ function guardarMision350(id){const p={id,nombre:$('m350-n').value.trim(),moneda
 function quitarMision350(id){if(!confirm('¿Quitar esta misión pendiente de hoy?'))return;call('editarMision350',{id,quitar:true},r=>{cerrarModal();S.d=r;render();toast('Misión quitada de hoy');});}
 
 /* Limitar gestos de zoom involuntarios únicamente en el entorno infantil. */
-function fmAvaGesture(e){if(document.body.classList.contains('fm-ava-mode')&&e.cancelable)e.preventDefault();}
+/* 3.51 · Sin zoom en ninguna pantalla (tablet, ordenador y móvil): se ve como una app, no como una web */
+function fmAvaGesture(e){if(e.cancelable)e.preventDefault();}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0','Add','Subtract'].includes(e.key))e.preventDefault();});
 ['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,fmAvaGesture,{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)fmAvaGesture(e);},{passive:false});
 document.addEventListener('wheel',e=>{if(e.ctrlKey)fmAvaGesture(e);},{passive:false});

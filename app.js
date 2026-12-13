@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.45';
-const VERSION_APP = '3.50.2';
+const VERSION_APP = '3.50.3';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -1006,7 +1006,7 @@ function verAvisos() {
 }
 function verNovedades() {
   const nv = S.d.novedades || []; if (!nv.length) return;
-  let h = `<div style="display:flex;flex-direction:column;align-items:center">${lumiImg(100, 'celebra')}<h3>¡La app se ha actualizado!</h3></div>`;
+  let h = `<div style="display:flex;flex-direction:column;align-items:center">${lumiImg(100, 'celebra')}<h3>Novedades del servidor</h3><p class="nota">App ${VERSION_APP} · Servidor ${esc(S.d.version || '?')}</p></div>`;
   h += nv.map((v) => `<div class="nov"><b>Versión ${esc(v.version)}</b><ul>${v.cosas.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`).join('');
   h += '<button class="btn" onclick="cerrarModal();call(\'novedadesVistas\',{},(r)=>{S.d=r;render();},true)">¡Entendido!</button>';
   modal(h);
@@ -1221,7 +1221,7 @@ function tabMas() {
   <button class="btn sec" onclick="perfil()">Mi perfil: foto, color y PIN</button>
   <button class="btn sec" onclick="S.mas='reglas';render()">Cómo se juega</button>
   <button class="btn sec" onclick="salir()">Cambiar de usuario</button>
-  <p class="nota" style="text-align:center;margin-top:20px">Familia Mariposa · versión ${esc(d.version || '')}</p>`;
+  <p class="nota" style="text-align:center;margin-top:20px">Familia Mariposa · App ${VERSION_APP} · Servidor ${esc(d.version || '?')}</p>`;
 }
 /* ================= LISTAS 3.14: compra, Ava, lo de cada uno y notas ================= */
 const SEC_EMO = { 'Fruta y verdura': '🥦', 'Carne y pescado': '🍗', 'Lácteos y huevos': '🥛', 'Panadería': '🥖', 'Despensa': '🥫', 'Congelados': '🧊', 'Bebidas': '🧃', 'Limpieza y hogar': '🧽', 'Higiene': '🧴', 'Para Ava': '🧒', 'Otros': '📦', 'Ropa': '👕', 'Calzado': '👟', 'Cole': '🎒', 'Juguetes y deseos': '🧸', 'Me falta': '📌', 'Me gustaría': '✨' };
@@ -1763,7 +1763,7 @@ function perfil() {
   h += `<div class="sec-t">Sistema</div><button class="btn sec" onclick="ajustesSistema()">⚙️ Ajustes del sistema (Lumi, voz, horas de Ava)</button><button class="btn sec" onclick="cerrarModal();S.tab='ava';S.avaSec='familia';render()">👵 Familia de apoyo</button>`;
   h += `<div class="sec-t">Pruebas y empezar de verdad</div><button class="btn sec" onclick="cerrarModal();preguntar('¿Monedas de prueba?','Se dan 100 monedas a cada uno y 20 estrellas a Ava para probar cartas, rasca y gana, canjes y juegos. Cuando empecéis de verdad, se borran.','Dar monedas de prueba',()=>act('prueba',{},'¡+100 monedas para probar!',()=>{sonido('premio');confeti()}))">🧪 Dar 100 monedas de prueba a cada uno</button><button class="btn sec" onclick="formReiniciar()">🚀 Empezar de verdad (poner todo a cero)</button>`;
   h += '<button class="btn sec" onclick="salir()">Cambiar de usuario</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
-  h += `<p class="nota" style="text-align:center;margin-top:10px">Familia Mariposa · versión ${esc(S.d.version || '')}</p>`;
+  h += `<p class="nota" style="text-align:center;margin-top:10px">Familia Mariposa · App ${VERSION_APP} · Servidor ${esc(S.d.version || '?')}</p>`;
   modal(h);
 }
 function guardarAvisos() {
@@ -1990,7 +1990,7 @@ function renderAva() {
     const si = d.yo.saldo >= p.estrellas, pedido = (d.pedidos || {})[p.id], pct = Math.min(100, Math.round(d.yo.saldo / Math.max(1, p.estrellas) * 100));
     h += `<button class="tpremio${si ? ' si' : ''}${pedido ? ' pedido' : ''}" data-id="${p.id}" onclick="tocaPremio(this.dataset.id)"><span class="pemo">${emojiPremio(p)}</span><span class="pnom">${esc(p.nombre)}</span><span class="pcoste">${p.estrellas} ⭐</span><span class="pbar"><i style="width:${pct}%"></i></span><small>${pedido ? '¡Pedido! 💌' : si ? '¡Te llega!' : 'Faltan ' + (p.estrellas - d.yo.saldo)}</small></button>`;
   });
-  h += '</div></div></div><button class="salir" onclick="salir()">Cambiar de usuario</button><div style="text-align:center;font-size:11px;opacity:.45;margin-top:4px">versión ' + VERSION_APP + '</div></div>';
+  h += '</div></div></div><button class="salir" onclick="salir()">Cambiar de usuario</button><div style="text-align:center;font-size:11px;opacity:.45;margin-top:4px">versión ' + VERSION_APP + ' · Servidor ' + esc(d.version || '?') + '</div></div>';
   $('app').innerHTML = h;
   if (!document.querySelector('.pizarra')) avaAhora('Inicio', `${hechas} de ${d.tareas.length} misiones hechas`);
   avaAlAbrir();

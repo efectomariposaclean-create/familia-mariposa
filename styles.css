@@ -826,3 +826,22 @@ body.letra-g .wrap.apoyo{font-size:118%}
 .t-moneda.m2{background:radial-gradient(#F3F3F3,#C9C9C9);border-color:#888;box-shadow:inset 0 0 0 7px #E0B33A}
 .t-moneda.grande{width:76px;height:76px;font-size:22px}
 .pizarra.colorear .mus-zona{overflow-y:auto;-webkit-overflow-scrolling:touch;justify-content:flex-start;min-height:0;padding-bottom:40px}
+
+
+/* 3.50: una zona de desplazamiento por pantalla infantil */
+.pizarra{height:100vh;height:100dvh;overflow:hidden;min-width:0;overscroll-behavior:contain}
+.pizarra>.barra-p,.pizarra>.cz-pal{flex:0 0 auto;min-width:0}
+.pizarra>.mus-zona,.pizarra>.juegos-menu,.pizarra>.hel-zona,.pizarra>.fin-ficha{flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.pizarra>.juegos-menu{align-content:start;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));padding-bottom:18px}
+.pizarra .mus-zona{max-height:none}
+.pizarra .med-grid,.pizarra .lam-grid{grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr))}
+.pizarra>.cz-hoja,.pizarra>canvas{min-height:0;min-width:0;flex:1 1 0}
+.pizarra .hel-btns{min-width:min(260px,100%)}
+.pizarra .coc-svg,.pizarra .hel-svg{max-width:100%;height:auto}
+.pizarra .cz-pal{max-height:30dvh;overflow-y:auto}
+.pizarra .cz-barra{max-height:35dvh;overflow-y:auto}
+button,a,[role=button]{touch-action:manipulation}
+.pizarra canvas{touch-action:none}
+body.fm350-overlay{overflow:hidden;overscroll-behavior:none}
+@media(max-width:600px){.pizarra .barra-p{gap:5px}.pizarra .pbtn{padding:0 8px;font-size:14px}.pizarra .czh{font-size:13px;padding:7px}.pizarra .cz-c{width:29px;height:29px}.pizarra .cz-rueda{width:40px;height:40px}.pizarra .hel-txt{font-size:18px}.pizarra .hel-mostrador{padding:8px;gap:8px}}
+@media(prefers-reduced-motion:reduce){.lumi-svg,.lumi-svg *{animation:none!important}}

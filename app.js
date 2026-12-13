@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.41';
-const VERSION_APP = '3.44';
+const VERSION_APP = '3.45';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -3810,9 +3810,8 @@ function abrirColorear(i) {
   const W = Math.round(r.width * k), H = Math.round(r.height * k), cv = $('cz'), cl = $('cz-l');
   [cv, cl].forEach((c) => { c.width = W; c.height = H; });
   const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-  const img = new Image();
-  img.onload = () => { const s = Math.min(W / 400, H / 300) * .94, w = 400 * s, h = 300 * s; cl.getContext('2d').drawImage(img, (W - w) / 2, (H - h) / 2, w, h); CZ.muro = cl.getContext('2d').getImageData(0, 0, W, H).data; };
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LAMINAS[i][2]);
+  /* 3.45 · Las rayas se dibujan directamente (sin cargar imagen), así el cubo funciona en cualquier tablet */
+  czRayas(cl, LAMINAS[i][2]); CZ.muro = cl.getContext('2d').getImageData(0, 0, W, H).data;
   CZ.pasos = [ctx.getImageData(0, 0, W, H)]; CZ.k = k;
   let pinta = false, ult = null;
   const pos = (e) => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) * k, y: (e.clientY - b.top) * k }; };
@@ -3826,6 +3825,25 @@ function abrirColorear(i) {
   cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
   hablar(al(['¡A colorear! Elige un color y toca dentro del dibujo.', '¡Qué bonito va a quedar! Toca un color y luego el dibujo.']));
 }
+function czRayas(cl, svg) {
+  const W = cl.width, H = cl.height, c = cl.getContext('2d'), s = Math.min(W / 400, H / 300) * .94;
+  c.clearRect(0, 0, W, H); c.save(); c.translate((W - 400 * s) / 2, (H - 300 * s) / 2); c.scale(s, s);
+  c.strokeStyle = '#1d1a2b'; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round';
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml'), n = (e, a) => parseFloat(e.getAttribute(a)) || 0;
+  doc.querySelectorAll('path,rect,circle,ellipse,line,polyline,polygon').forEach((e) => {
+    let p; const t = e.tagName.toLowerCase();
+    if (t === 'path') p = new Path2D(e.getAttribute('d'));
+    else { p = new Path2D();
+      if (t === 'rect') p.rect(n(e, 'x'), n(e, 'y'), n(e, 'width'), n(e, 'height'));
+      else if (t === 'circle') p.arc(n(e, 'cx'), n(e, 'cy'), n(e, 'r'), 0, Math.PI * 2);
+      else if (t === 'ellipse') p.ellipse(n(e, 'cx'), n(e, 'cy'), n(e, 'rx'), n(e, 'ry'), 0, 0, Math.PI * 2);
+      else if (t === 'line') { p.moveTo(n(e, 'x1'), n(e, 'y1')); p.lineTo(n(e, 'x2'), n(e, 'y2')); }
+      else { const v = (e.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number); for (let k = 0; k + 1 < v.length; k += 2) k ? p.lineTo(v[k], v[k + 1]) : p.moveTo(v[k], v[k + 1]); if (t === 'polygon') p.closePath(); }
+    }
+    c.stroke(p);
+  });
+  c.restore();
+}
 function czPaso() { const cv = $('cz'); CZ.pasos.push(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height)); if (CZ.pasos.length > 12) CZ.pasos.splice(1, 1); }
 function czTrazo(a, b) { const ctx = $('cz').getContext('2d'); ctx.strokeStyle = CZ.herr === 'goma' ? '#fff' : CZ.color; ctx.lineWidth = CZ.grosor * CZ.k * (CZ.herr === 'goma' ? 1.6 : 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x + .01, b.y + .01); ctx.stroke(); }
 function czHex(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c); const n = parseInt(m ? m[1] : 'ffffff', 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -3833,7 +3851,7 @@ function czHex(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c); const n = parseInt(m
 function czRellenar(x, y) {
   const cv = $('cz'), W = cv.width, H = cv.height, ctx = cv.getContext('2d'), muro = CZ.muro;
   if (x < 0 || y < 0 || x >= W || y >= H) return;
-  if (!muro) { setTimeout(() => czRellenar(x, y), 300); return; }
+  if (!muro) return;
   const im = ctx.getImageData(0, 0, W, H), d = im.data, i0 = (y * W + x) * 4;
   if (muro && muro[i0 + 3] > 90) return;
   const [r0, g0, b0] = [d[i0], d[i0 + 1], d[i0 + 2]], [r, g, b] = czHex(CZ.color);

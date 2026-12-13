@@ -931,3 +931,50 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 .semtira i{width:6px;height:6px;border-radius:50%}.semtira i.si{background:#7C5CFF}
 .semtira button.hoy{background:#7C5CFF;border-color:#7C5CFF;color:#fff}.semtira button.hoy i.si{background:#fff}
 @media(min-width:1000px){.semtira{display:none}}
+
+/* ================= 3.53 · Tareas, Más, Día por horas y Mi horario ================= */
+nav.abajo div{grid-template-columns:repeat(6,minmax(0,1fr))}
+.tar-res{background:#fff;border:1px solid #ECE8F4;border-radius:20px;padding:14px 16px;margin:4px 0 12px}
+.tar-res>div{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}.tar-res span{color:#2F7A3E;font-weight:700}
+.tar-bar{display:block;height:10px;border-radius:10px;background:#F1EEF8;overflow:hidden}.tar-bar i{display:block;height:100%;background:#3FA556;border-radius:10px}
+.tar-seg{margin-bottom:10px}
+.mas-tit{font-family:'Fredoka',sans-serif;font-size:26px;margin:6px 0 12px}
+.dh-pers{display:flex;gap:8px;margin:10px 0}
+.dh-pers button{flex:1;min-height:40px;border-radius:999px;border:1px solid #ECE8F4;background:#fff;color:#2A2150;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;font-family:inherit}
+.dh-pers button i{width:9px;height:9px;border-radius:50%}
+.dh-pers button.on{background:#2A2150;color:#fff;border-color:#2A2150}
+.dh-huecos{background:#E9F7EC;border-radius:18px;padding:12px 14px;margin-bottom:10px}
+.dh-huecos b{display:block;font-size:14px;color:#1F5A2C;margin-bottom:8px}
+.dh-huecos div{display:flex;flex-wrap:wrap;gap:6px}
+.dh-huecos span{background:#fff;color:#1F5A2C;border:1px solid #BFE6C8;border-radius:999px;padding:6px 10px;font-size:13px;font-weight:700}
+.dh-todo{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.dh-todo span{background:#fff;border:1px solid #ECE8F4;border-left:5px solid;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700}
+.dh-linea{position:relative;margin:14px 0 20px}
+.dh-hora{position:absolute;left:0;right:0;display:flex;gap:8px;align-items:flex-start}
+.dh-hora span{width:44px;text-align:right;font-size:12px;font-weight:700;color:#8A84A0;transform:translateY(-7px)}
+.dh-hora:after{content:'';flex:1;border-top:1px solid #ECE8F4}
+.dh-libre{position:absolute;left:52px;width:calc(100% - 56px);box-sizing:border-box;border:2px dashed #8FD19E;background:rgba(233,247,236,.6);border-radius:10px;color:#1F5A2C;font-size:13px;font-weight:700;text-align:left;padding:6px 10px;display:flex;align-items:flex-start;font-family:inherit;overflow:hidden}
+.dh-libre small{font-weight:500;opacity:.8;font-size:13px}
+.dh-ev{position:absolute;box-sizing:border-box;border-left:5px solid;border-radius:10px;padding:4px 8px;overflow:hidden;cursor:default}
+.dh-ev b{display:block;font-size:14px;line-height:1.2}.dh-ev small{display:block;font-size:12px;color:#5E5878}
+.dh-ahora{position:absolute;left:44px;right:0;height:2px;background:#E0442B;z-index:2}
+.dh-ahora:before{content:'';position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:#E0442B}
+.hr-pers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.hr-pers button{min-height:44px;border-radius:14px;border:1px solid #ECE8F4;background:#fff;color:#2A2150;font-weight:700;font-size:15px;font-family:inherit}
+.hr-pers button.on{color:#fff}
+.hr-info{border-radius:16px;padding:10px 12px;font-size:13px;line-height:1.4;margin-bottom:10px}
+.hr-dia{background:#fff;border:1px solid #ECE8F4;border-radius:18px;padding:10px 12px;margin-bottom:8px;box-shadow:0 2px 6px rgba(42,33,80,.04)}
+.hr-dia.hoy{border-color:#7C5CFF;box-shadow:0 0 0 2px #EEE8FF}
+.hr-top{display:flex;align-items:center;gap:10px}
+.hr-nom{width:52px}.hr-nom b{display:block;font-family:'Fredoka',sans-serif;font-size:17px;text-transform:capitalize}.hr-nom small{font-size:12px;color:#5E5878}
+.hr-bar{flex:1;height:26px;background:#F4F2F9;border-radius:8px;position:relative;overflow:hidden}
+.hr-bar i{position:absolute;top:3px;bottom:3px;border-radius:6px}
+.hr-est{min-width:62px;text-align:center;border-radius:999px;padding:5px 8px;font-size:12px;font-weight:700;background:#F1EEF8;color:#2A2150}
+.hr-est.verde{background:#E3F4E6;color:#1F5A2C}.hr-est.oro{background:#FFF1CC;color:#7A5200}
+.hr-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hr-chip{border-radius:999px;padding:7px 11px;font-size:13px;font-weight:700}
+.hr-chip.auto{background:#DCE8FD;color:#1D4C9E}.hr-chip.ocio{background:#E3F4E6;color:#1F5A2C}
+.hr-rap{border:1px dashed #B9B2D3;background:#fff;color:#2A2150;border-radius:999px;padding:0 12px;min-height:36px;font-size:13px;font-weight:700;font-family:inherit}
+.hr-rap.mas{color:#7C5CFF}
+@media(min-width:1000px){.hr-dias{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+.hr-rap{white-space:nowrap}

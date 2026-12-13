@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.45';
-const VERSION_APP = '3.52';
+const VERSION_APP = '3.53';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -326,25 +326,24 @@ function render() {
 }
 
 /* ================= ADULTOS ================= */
-const TABS = [['hoy', 'Hoy', 'M4 12l5 5L20 6'], ['listas', 'Listas', 'M3 4h2.5l2.3 11h10.4l2.1-8H6.4M9 20.5h.01M17.5 20.5h.01'], ['cal', 'Calendario', 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4'], ['cartas', 'Cartas', 'M4 6h11v14H4zM9 3h11v14'], ['ava', 'Ava', 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z'], ['dinero', 'Dinero', 'M3 7h18v12H3zM3 11h18M16 15h2'], ['nos', 'Nosotros', 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z']];
+const TABS = [['hoy', 'Hoy', 'M3 11l9-7 9 7v9H3z'], ['tareas', 'Tareas', 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 12l3 3 5-6'], ['cal', 'Calendario', 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4'], ['listas', 'Listas', 'M3 4h2.5l2.3 11h10.4l2.1-8H6.4M9 20.5h.01M17.5 20.5h.01'], ['ava', 'Ava', 'M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z'], ['mas', 'Más', 'M5 12h.01M12 12h.01M19 12h.01']];
 function renderAdulto() {
   const d = S.d, yo = d.yo, ot = d.otro;
   let h = `<div class="adulto" style="--c:${esc(yo.color)};--cd:${oscuro(yo.color)}">`;
   h += `<header class="top"><div><div class="sub">${esc(d.diaTxt)}</div><div class="hola">Hola, ${esc(yo.nombre)}</div></div><div class="top-der">${(() => { const n = (d.avisos || []).filter((a) => !a.leido).length; return `<button class="campana" onclick="verAvisos()" aria-label="Avisos">🔔${n ? `<span class="punto">${n}</span>` : ''}</button>`; })()}<button class="avbtn" onclick="perfil()" aria-label="Mi perfil">${avatar(yo, 50)}</button></div></header>${d.prueba ? '<div class="aviso azul prueba-b"><b>🧪 Modo prueba</b>Podéis mandaros cartas los dos el mismo día y no se bloquea nada. Cuando queráis empezar de verdad: tu foto › Empezar de verdad.</div>' : ''}`;
   h += `<div class="saldos"><div class="saldo" style="background:${claro(yo.color)}"><b style="color:${oscuro(yo.color)}">TÚ</b><span style="color:${oscuro(yo.color)}">${yo.saldo} <small>monedas</small></span></div>`;
   h += `<div class="saldo" style="background:${claro(ot.color)}"><b style="color:${oscuro(ot.color)}">${esc(String(ot.nombre).toUpperCase())}</b><span style="color:${oscuro(ot.color)}">${ot.saldo} <small>monedas</small></span></div></div>`;
-  if (!({ hoy: 1, listas: 1, cal: 1, cartas: 1, ava: 1, dinero: 1, nos: 1 })[S.tab]) S.tab = 'hoy';
-  h += '<main>' + ({ hoy: tabHoy, listas: tabListas, cal: tabCal, cartas: tabCartas, ava: tabAva, dinero: tabDinero, nos: tabNosotros })[S.tab]() + '</main>';
-  if (S.tab === 'hoy') h += '<button class="fab" onclick="nuevoMenu()" aria-label="Añadir">+</button>';
+  if (!({ hoy: 1, tareas: 1, listas: 1, cal: 1, cartas: 1, ava: 1, dinero: 1, nos: 1, mas: 1 })[S.tab]) S.tab = 'hoy';
+  h += '<main>' + ({ hoy: tabHoy, tareas: tabTareas, listas: tabListas, cal: tabCal, cartas: tabCartas, ava: tabAva, dinero: tabDinero, nos: tabNosotros, mas: tabMas })[S.tab]() + '</main>';
+  if (S.tab === 'hoy' || S.tab === 'tareas') h += '<button class="fab" onclick="nuevoMenu()" aria-label="Añadir">+</button>';
   h += '<nav class="abajo"><div>';
   TABS.forEach((t) => {
     let n = 0;
-    if (t[0] === 'hoy') n = (d.porValidar || []).length;
+    if (t[0] === 'tareas') n = (d.porValidar || []).length;
     if (t[0] === 'ava') n = d.avaHoy.filter((x) => x.estado === 'esperando').length;
-    if (t[0] === 'cartas') n = d.cartasRecibidas.length;
+    if (t[0] === 'mas') n = d.cartasRecibidas.length + sinLeerPareja();
     if (t[0] === 'listas' && d.listas) n = d.listas.items.filter((x) => x.estado === 'falta' && x.importante && (x.lista === 'compra' || x.lista === 'ava')).length;
-    if (t[0] === 'nos') n = sinLeerPareja();
-    h += `<button class="${S.tab === t[0] ? 'on' : ''}" data-t="${t[0]}" onclick="irTab(this.dataset.t)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t[2]}"/></svg>${t[1]}${n ? `<span class="punto">${n}</span>` : ''}</button>`;
+    h += `<button class="${S.tab === t[0] || (t[0] === 'mas' && ['cartas', 'dinero', 'nos'].indexOf(S.tab) >= 0) ? 'on' : ''}" data-t="${t[0]}" onclick="if(this.dataset.t==='mas')S.mas='menu';irTab(this.dataset.t)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t[2]}"/></svg>${t[1]}${n ? `<span class="punto">${n}</span>` : ''}</button>`;
   });
   $('app').innerHTML = h + '</div></nav></div>';
   if (S.tab === 'cal' && !S.cal) cargarCal();
@@ -453,12 +452,24 @@ function tabHoy() {
   if (d.horarioFalta) h += `<div class="aviso oro"><b>🗓️ Pon tu horario de la semana que viene</b>Te faltan ${d.horarioFalta} ${d.horarioFalta === 1 ? 'día' : 'días'}. Así la app reparte bien las tareas.<button class="mini verde" style="margin-top:8px" onclick="S.tab='cal';S.calVista='horario';render()">Ponerlo ahora</button></div>`;
   (d.proximosCumples || []).forEach((p) => { h += `<div class="aviso oro"><b>🎂 ${p.faltan === 0 ? '¡Hoy es el cumple de ' + esc(p.nombre) + '!' : 'Cumple de ' + esc(p.nombre) + ' en ' + p.faltan + (p.faltan === 1 ? ' día' : ' días')}</b>${p.faltan === 0 ? 'No os olvidéis de felicitarle.' : '¿Regalo o plan pensado?'}</div>`; });
   if (d.planRopa && d.planRopa.hechas < d.planRopa.total && d.planRopa.total) { const pr = d.planRopa; h += `<div class="aviso azul plan-r"><b>🧺 Objetivo: ropa al día · ${pr.hechas}/${pr.total} pasos</b><span class="pbar"><i style="width:${Math.round(pr.hechas / pr.total * 100)}%"></i></span>5 lavadoras extra, una al día (lavadora → secadora → doblar y colocar). Cuando esté al día, la rutina queda en 4 lavadoras por semana.</div>`; }
+  const pvN = (d.porValidar || []).length;
+  if (pvN) h += `<button class="aviso oro" style="width:100%;text-align:left;border:0;font:inherit" onclick="irTab('tareas')"><b>✅ Tienes ${pvN} ${pvN === 1 ? 'tarea' : 'tareas'} por validar</b>Toca para revisarlas en Tareas.</button>`;
+  return h;
+}
+function tabTareas() {
+  const d = S.d; let h = '';
+  S.tarVer = S.tarVer || 'mias';
+  const mias0 = d.hoy.filter((t) => t.quien === d.yo.id), hechas0 = mias0.filter((t) => t.estado !== 'pendiente').length;
+  h += `<div class="tar-res"><div><b>${hechas0} de ${mias0.length} hechas hoy</b><span>${d.yo.saldo} monedas</span></div><span class="tar-bar"><i style="width:${mias0.length ? Math.round(hechas0 / mias0.length * 100) : 0}%"></i></span></div>`;
+  h += `<div class="segm tar-seg">${[['mias', 'Mías'], ['juntos', 'Juntos'], ['otro', esc(d.otro.nombre)], ['ava', 'Ava']].map((x) => `<button class="${S.tarVer === x[0] ? 'on' : ''}" onclick="S.tarVer='${x[0]}';render()">${x[1]}</button>`).join('')}</div>`;
+  const v = S.tarVer;
   const pv = d.porValidar || [];
   if (pv.length) {
     const noche = new Date().getHours() >= 21;
     h += `<div class="validar-box${noche ? ' noche' : ''}"><div class="vb-top"><b>✅ Por validar · ${pv.length}</b><button class="mini verde" onclick="validarTodo()">Validar todo</button></div><p class="nota">${noche ? 'Antes de dormir: comprueba lo que ha hecho ' + esc(d.otro.nombre) + '. Son 2 minutos.' : esc(d.otro.nombre) + ' ha marcado estas tareas. Sus monedas suman cuando las valides.'} Lo que no valides hoy se dará por bueno.</p>${pv.map(filaValidar).join('')}</div>`;
   }
   h += '<div class="cols"><div class="col">';
+  if (v === 'mias') {
   const conf = d.hoy.filter((t) => t.conflicto);
   if (conf.length) {
     h += '<div class="sec-t">Hay que decidir</div>';
@@ -479,13 +490,20 @@ function tabHoy() {
   const minDe = (q) => d.hoy.filter((t) => t.quien === q || t.quien === 'juntos').reduce((a, t) => a + (t.dur || 0), 0), mY = minDe(d.yo.id), mO = minDe(d.otro.id), hm = (m) => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min';
   if (mY + mO) h += `<div class="carga"><div class="carga-b"><i style="width:${mY / (mY + mO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${mO / (mY + mO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(mY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(mO)}</b></span><button class="mini gris" onclick="preguntar('Recalcular el reparto','Vuelve a repartir lo que queda de hoy según cómo estáis ahora (horario, trabajo en casa, descanso). Lo que ya está hecho no cambia.','Recalcular',()=>act('replanificar',{},'Reparto recalculado'))">🔄 Recalcular</button></div><p class="nota" style="margin:4px 0 0">Cada tarea lleva su tiempo y 10 min de margen. Trabajando en casa solo te salen tareas de 5 min.</p></div>`;
   h += mias.length ? mias.map((t) => filaMia(t, sig && t.id === sig.id && aMin(t.hora) >= 0)).join('') : '<div class="vacio">Hoy no tienes nada asignado.</div>';
+  }
   h += '</div><div class="col">';
+  if (v === 'juntos' || v === 'mias') {
   const jt = d.hoy.concat(d.atrasadas).filter((t) => t.quien === 'juntos' && t.estado === 'pendiente');
   if (jt.length) h += '<div class="sec-t">Para hacer juntos</div>' + jt.map((t) => `<div class="tarea"><span style="font-size:24px">👫</span><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">Cuando estéis los dos libres · +${t.monedas} cada uno</div></div><button class="mini verde" data-id="${t.id}" onclick="act('juntos',{id:this.dataset.id},'¡Hecha juntos! Falta que ${esc(d.otro.nombre)} lo valide',()=>{sonido('ok');confeti(25)})">Hecha</button></div>`).join('');
   if (d.atrasadas.filter((t) => t.quien !== 'juntos').length) { h += '<div class="sec-t">Atrasadas</div>' + d.atrasadas.filter((t) => t.quien !== 'juntos').map(filaAtrasada).join(''); }
+  if (v === 'juntos' && !jt.length) h += '<div class="vacio">Hoy no hay nada para hacer juntos.</div>';
+  }
+  if (v === 'otro') {
   const suyas = d.hoy.filter((t) => t.quien === d.otro.id).sort(ordenHora);
   h += `<div class="sec-t">Tareas de ${esc(d.otro.nombre)} <span>${suyas.filter((t) => t.estado !== 'pendiente').length}/${suyas.length}</span></div>`;
   h += suyas.length ? suyas.map(filaSuya).join('') : `<div class="vacio">${esc(d.otro.nombre)} no tiene tareas hoy.</div>`;
+  }
+  if (v === 'ava') h += tareasAvaLista();
   return h + '</div></div>';
 }
 function buscarTarea(id) { const d = S.d; return d.hoy.concat(d.atrasadas, d.avaHoy).find((t) => t.id === id); }
@@ -547,6 +565,7 @@ function rangoCal() {
   const f = S.calFecha || S.d.fecha;
   if (S.calVista === 'dia') return [f, f];
   if (S.calVista === 'semana') { const d = fD(f), lun = masDias(f, -((d.getDay() + 6) % 7)); return [lun, masDias(lun, 6)]; }
+  if (S.calVista === 'horario') { const h = S.d.fecha, lun = masDias(h, -((fD(h).getDay() + 6) % 7)); return [lun, masDias(lun, 13)]; }
   const d = fD(f), ini = iso(new Date(d.getFullYear(), d.getMonth(), 1)), fin = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
   return [masDias(ini, -((fD(ini).getDay() + 6) % 7)), masDias(fin, (7 - fD(fin).getDay()) % 7)];
 }
@@ -582,6 +601,7 @@ function tabCal() {
     h += '</div><p class="nota" style="margin-top:8px"><span style="color:' + d.yo.color + '">●</span> Trabajo ' + esc(d.yo.nombre) + ' · <span style="color:' + d.otro.color + '">●</span> Trabajo ' + esc(d.otro.nombre) + ' · ' + TIPOS_EV.slice(1).map((t) => `<span style="color:${t[2]}">●</span> ${t[1]}`).join(' · ') + '</p>';
     return h;
   }
+  if (S.calVista === 'dia') return h + diaPorHoras(f, agendaOrdenada(evDia(f).filter((e) => e.origen !== 'horario'), c.horario.filter((y) => y.fecha === f)));
   const dias = []; for (let x = a; x <= b; x = masDias(x, 1)) dias.push(x);
   if (S.calVista === 'semana') h += '<div class="semtira">' + dias.map((x) => { const n = evDia(x).length; return `<button class="${x === d.fecha ? 'hoy' : ''}" onclick="calDia('${x}')"><small>${'LMXJVSD'[(fD(x).getDay() + 6) % 7]}</small><b>${fD(x).getDate()}</b><i class="${n ? 'si' : ''}"></i></button>`; }).join('') + '</div>';
   if (S.calVista === 'semana') h += '<div class="semgrid">';
@@ -1217,7 +1237,10 @@ function tabMas() {
   if (S.mas === 'caja') return volver() + tabCaja();
   if (S.mas === 'notas') return volver() + tabNotas();
   if (S.mas === 'reglas') return volver() + tabReglas();
-  return `<button class="btn sec" onclick="S.mas='caja';render()">Caja del juego · ${euros(d.caja)}</button>
+  const nC = d.cartasRecibidas.length, nN = sinLeerPareja();
+  const ir = (t, ico, col, tit, sub, n) => `<button class="pt-cuadro" onclick="irTab('${t}')"><span class="pt-ct"><b>${tit}${n ? ` <span class="punto-r">${n}</span>` : ''}</b><small>${sub}</small></span><span class="pt-ico ${col}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ico}</svg></span></button>`;
+  return `<h2 class="mas-tit">Más</h2><div class="pt-cuadros" style="margin-bottom:16px">${ir('cartas', '<rect x="4" y="6" width="11" height="14" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v12"/>', 'morado', 'Cartas', nC ? 'Tienes ' + nC + ' por rascar' : 'Juega y canjea', nC)}${ir('dinero', FM_ICO.dinero, 'verde', 'Dinero', 'Caja: ' + euros(d.caja), 0)}${ir('nos', '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', 'rosa', 'Nosotros', nN ? nN + ' sin leer' : 'Chat y planes', nN)}</div>
+  <button class="btn sec" onclick="S.mas='caja';render()">Caja del juego · ${euros(d.caja)}</button>
   <button class="btn sec" onclick="S.mas='notas';render()">Notas${d.notas.length ? ' (' + d.notas.length + ')' : ''}</button>
   <button class="btn sec" onclick="perfil()">Mi perfil: foto, color y PIN</button>
   <button class="btn sec" onclick="S.mas='reglas';render()">Cómo se juega</button>
@@ -4219,7 +4242,7 @@ function ptDia(f, evs, i) {
   return h + `</span>${i === 0 ? FM_MARIPOSA : ''}</button>`;
 }
 function calDiaDesdeHoy(f) { S.tab = 'cal'; S.calVista = 'dia'; S.calFecha = f; S.cal = null; render(); window.scrollTo(0, 0); }
-function ptIrTareas() { const el = document.getElementById('pt-tareas'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function ptIrTareas() { S.tarVer = 'mias'; irTab('tareas'); }
 function portadaHoy() {
   const d = S.d; if (!d || !d.yo) return '';
   cargarPortada();
@@ -4246,3 +4269,103 @@ function portadaHoy() {
   return h + '</div></section>';
 }
 function ptPuntos(el) { const i = Math.round(el.scrollLeft / Math.max(1, el.firstElementChild ? el.firstElementChild.offsetWidth + 12 : 1)); el.parentNode.querySelectorAll('.pt-puntos i').forEach((p, k) => p.classList.toggle('on', k === i)); }
+
+
+/* ================= 3.53 · Tareas de Ava, Día por horas y Mi horario nuevo ================= */
+function tareasAvaLista() {
+  const av = (S.d.avaHoy || []).slice().sort(ordenHora);
+  const est = { pendiente: 'sin hacer', esperando: 'por revisar', aprobada: '★ hecha', caducada: 'no hecha', saltada: 'quitada hoy' };
+  let h = `<div class="sec-t">Misiones de Ava <span>${av.filter((t) => t.estado === 'aprobada').length}/${av.length}</span></div>`;
+  if (!av.length) return h + '<div class="vacio">Ava no tiene misiones hoy.</div>';
+  h += av.map((t) => `<div class="tarea${t.estado === 'aprobada' ? ' hecha' : ''}"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${esc(t.hora || 'Cuando pueda')} · ${t.monedas || 1} ★</div></div><span class="etq ${t.estado === 'esperando' ? 'oro' : 'gris'}">${est[t.estado] || esc(t.estado)}</span></div>`).join('');
+  return h + `<button class="btn sec" onclick="irTab('ava')">Revisar y validar en Ava</button>`;
+}
+const hmTxt = (x) => Math.floor(x) + ':' + String(Math.round((x % 1) * 60)).padStart(2, '0');
+const aHoras = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) + Number(m[2]) / 60 : null; };
+const durTxt = (x) => { const h = Math.floor(x + 1e-6), m = Math.round((x - h) * 60); return (h ? h + ' h' : '') + (m ? (h ? ' ' : '') + m + ' min' : ''); };
+function diaPorHoras(f, lista) {
+  const d = S.d; S.calQuien = S.calQuien || d.yo.id;
+  const q = S.calQuien, todos = q === 'todos';
+  const pers = [[d.yo.id, d.yo.nombre, d.yo.color], [d.otro.id, d.otro.nombre, d.otro.color], ['ava', 'Ava', '#E0A100'], ['todos', 'Todos', '#7C5CFF']];
+  let h = `<div class="dh-pers">${pers.map((p) => `<button class="${q === p[0] ? 'on' : ''}" onclick="S.calQuien='${p[0]}';render()"><i style="background:${p[2]}"></i>${esc(p[1])}</button>`).join('')}</div>`;
+  const deEl = (e) => todos || e.quien === q || e.quien === 'familia' || (q !== 'ava' && e.quien === 'juntos');
+  const conHora = lista.filter((e) => aHoras(e.inicio) !== null), todoDia = lista.filter((e) => aHoras(e.inicio) === null && deEl(e));
+  const items = conHora.filter(deEl).map((e) => { const a = aHoras(e.inicio), b = aHoras(e.fin); return { e, a, b: b && b > a ? b : a + 1 }; }).sort((x, y) => x.a - y.a);
+  let H0 = 8, H1 = 22; items.forEach((x) => { H0 = Math.min(H0, Math.floor(x.a)); H1 = Math.max(H1, Math.ceil(x.b)); });
+  const libres = []; let t = H0;
+  const esHoy = f === d.fecha, ahora = new Date().getHours() + new Date().getMinutes() / 60;
+  items.slice().sort((x, y) => x.a - y.a).forEach((x) => { if (x.a - t >= 0.5) libres.push([t, x.a]); t = Math.max(t, x.b); });
+  if (H1 - t >= 0.5) libres.push([t, H1]);
+  const nom = todos ? 'todos' : (pers.find((p) => p[0] === q) || [0, ''])[1];
+  h += `<div class="dh-huecos"><b>${todos ? 'Huecos en los que estáis todos libres' : 'Huecos libres de ' + esc(nom)}</b><div>${libres.length ? libres.map((l) => `<span>${hmTxt(l[0])} – ${hmTxt(l[1])} · ${durTxt(l[1] - l[0])}</span>`).join('') : '<span>Día completo, sin huecos</span>'}</div></div>`;
+  if (todoDia.length) h += '<div class="dh-todo">' + todoDia.map((e) => `<span style="border-left-color:${colorEv(e)}">${esc(e.titulo)} · ${esc(quienTxt(e.quien))}</span>`).join('') + '</div>';
+  const PX = 46;
+  h += `<div class="dh-linea" style="height:${(H1 - H0) * PX}px">`;
+  for (let x = H0; x <= H1; x++) h += `<div class="dh-hora" style="top:${(x - H0) * PX}px"><span>${x}:00</span></div>`;
+  if (!todos) libres.forEach((l) => { h += `<button class="dh-libre" style="top:${(l[0] - H0) * PX + 2}px;height:${(l[1] - l[0]) * PX - 5}px" onclick="formEvento('${f}',{inicio:'${hmTxt(l[0]).padStart(5, '0')}',fin:'${hmTxt(l[1]).padStart(5, '0')}',quien:'${q === 'ava' ? 'ava' : q}'})">Libre · ${durTxt(l[1] - l[0])}<small> · toca para añadir</small></button>`; });
+  /* carriles: si dos cosas coinciden, se ponen una al lado de la otra */
+  const carril = [], fin = [];
+  items.forEach((x) => { let c = fin.findIndex((v) => v <= x.a + 1e-6); if (c < 0) { c = fin.length; fin.push(0); } fin[c] = x.b; carril.push(c); });
+  const nC = Math.max(1, fin.length);
+  items.forEach((x, i) => {
+    const e = x.e, col = colorEv(e), w = `calc((100% - 56px) / ${nC} - 4px)`, l = `calc(52px + ${carril[i]} * ((100% - 56px) / ${nC}))`;
+    h += `<div class="dh-ev" style="top:${(x.a - H0) * PX + 1}px;height:${Math.max(22, (x.b - x.a) * PX - 3)}px;left:${l};width:${w};border-left-color:${col};background:${col}1c"${e.origen === 'familia' ? ` onclick="editaEvento('${esc(e.id)}')"` : ''}><b>${esc(e.titulo)}</b><small>${hmTxt(x.a)} – ${hmTxt(x.b)} · ${esc(quienTxt(e.quien))}${e.origen === 'empresa' ? ' · Efecto Mariposa' : ''}</small></div>`;
+  });
+  if (esHoy && ahora >= H0 && ahora <= H1) h += `<div class="dh-ahora" style="top:${(ahora - H0) * PX}px"></div>`;
+  return h + '</div>';
+}
+/* ----- Mi horario 3.53 ----- */
+function tabHorario() {
+  const d = S.d; S.horQuien = S.horQuien || d.yo.id; S.horSem = S.horSem || 0;
+  const q = S.horQuien, mio = q === d.yo.id, per = mio ? d.yo : d.otro, color = per.color || '#4D8DF7';
+  let h = panelHorariosAlDia(d);
+  h += `<div class="hr-pers">${[d.yo, d.otro].map((u) => `<button class="${q === u.id ? 'on' : ''}" style="${q === u.id ? 'background:' + esc(u.color) + ';border-color:' + esc(u.color) : ''}" onclick="S.horQuien='${u.id}';render()">${esc(u.id === d.yo.id ? 'Yo (' + u.nombre + ')' : u.nombre)}</button>`).join('')}</div>`;
+  const sem = d.semana || [], corte = sem.findIndex((x, i) => i > 0 && x.letra === 'L'), semanas = [sem.slice(0, corte < 0 ? sem.length : corte), corte < 0 ? [] : sem.slice(corte)];
+  if (!semanas[1].length) S.horSem = 0;
+  const dias = semanas[S.horSem] || [];
+  h += `<div class="calnav"><button onclick="S.horSem=0;render()" aria-label="Esta semana" ${S.horSem === 0 ? 'disabled style="opacity:.35"' : ''}>‹</button><div style="text-align:center"><b>${S.horSem === 0 ? 'Esta semana' : 'Semana que viene'}</b><div class="nota" style="margin:0">${dias.length ? esc(dias[0].txt) + ' – ' + esc(dias[dias.length - 1].txt) : ''}</div></div><button onclick="S.horSem=1;render()" aria-label="Semana que viene" ${S.horSem === 1 || !semanas[1].length ? 'disabled style="opacity:.35"' : ''}>›</button></div>`;
+  const esE = q === 'enrique';
+  h += `<div class="hr-info" style="background:${color}18;color:${oscuro(color)}">${mio ? (esE ? 'Lo marcado <b>Auto</b> viene solo de tu calendario de Efecto Mariposa. Aquí solo añades lo que falte: oficina en casa, pádel, médico…' : 'Toca un botón rápido en cada día y listo. Si un día es distinto, toca «+ Añadir» y pon las horas.') : 'Así tiene la semana ' + esc(per.nombre) + '. Solo puede cambiarla ' + esc(per.nombre) + '.'}</div>`;
+  const emp = (S.cal && S.cal.eventos) ? S.cal.eventos.filter((e) => e.origen === 'empresa' && e.quien === q) : [];
+  dias.forEach((s) => {
+    const x = s[q] || {}, auto = emp.filter((e) => e.fecha === s.fecha && aHoras(e.inicio) !== null);
+    const tr = (x.estado === 'trabaja' ? tramosC(x.horas || '') : []).map((t) => [hhmm(t[0]), hhmm(t[1])]);
+    const oc = x.ocio ? tramosC(x.ocio).map((t) => [hhmm(t[0]), hhmm(t[1])]) : [];
+    const bar = (a, b, c, rayas) => { const A = aHoras(a), B = aHoras(b); if (A === null || B === null) return ''; return `<i style="left:${(A - 7) / 16 * 100}%;width:${Math.max(1, (B - A) / 16 * 100)}%;background:${c}${rayas ? ';background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.35) 0 4px,transparent 4px 8px)' : ''}"></i>`; };
+    let horas = 0; tr.concat(auto.map((e) => [e.inicio, e.fin || e.inicio])).forEach((t) => { const A = aHoras(t[0]), B = aHoras(t[1]); if (A !== null && B !== null && B > A) horas += B - A; });
+    const vacio = !x.estado && !auto.length && !x.ocio;
+    const estado = x.estado === 'libra' ? 'Libra' : vacio ? 'Sin poner' : horas ? (Math.round(horas * 10) / 10 + ' h') : 'Libre';
+    const estC = estado === 'Libra' || estado === 'Libre' ? 'verde' : vacio ? 'oro' : '';
+    h += `<div class="hr-dia${s.fecha === d.fecha ? ' hoy' : ''}"><div class="hr-top"><div class="hr-nom"><b>${['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][fD(s.fecha).getDay()]}</b><small>${fD(s.fecha).getDate()} ${MESES[fD(s.fecha).getMonth()].slice(0, 3)}${s.fecha === d.fecha ? ' · hoy' : ''}</small></div><div class="hr-bar">${tr.map((t) => bar(t[0], t[1], color)).join('')}${auto.map((e) => bar(e.inicio, e.fin || e.inicio, color, true)).join('')}${oc.map((t) => bar(t[0], t[1], '#3FA556')).join('')}</div><span class="hr-est ${estC}">${estado}</span></div><div class="hr-chips">`;
+    auto.forEach((e) => { h += `<span class="hr-chip auto">Auto · ${esc(e.inicio)}${e.fin ? '–' + esc(e.fin) : ''} ${esc(e.titulo)}</span>`; });
+    tr.forEach((t) => { h += `<span class="hr-chip" style="background:${color}22;color:${oscuro(color)}">${t[0]}–${t[1]} ${x.lugar === 'casa' ? 'En casa' : 'Trabajo'}</span>`; });
+    oc.forEach((t) => { h += `<span class="hr-chip ocio">Ocio · ${t[0]}–${t[1]}</span>`; });
+    if (mio) {
+      if (vacio || !x.estado) {
+        (d.yo.rapidos || []).forEach((p) => { h += `<button class="hr-rap" data-f="${s.fecha}" data-h="${esc(p.horas)}" onclick="act('horario',{fecha:this.dataset.f,estado:'trabaja',horas:this.dataset.h},'Guardado')">${esc(p.nombre)}</button>`; });
+        if (x.estado !== 'libra') h += `<button class="hr-rap" data-f="${s.fecha}" onclick="act('horario',{fecha:this.dataset.f,estado:'libra'},'Día libre')">Libro</button>`;
+      }
+      h += `<button class="hr-rap mas" data-f="${s.fecha}" onclick="editarDiaHorario(this.dataset.f)">${vacio ? '+ Otras horas' : '+ Añadir'}</button>`;
+    }
+    h += '</div></div>';
+  });
+  return h;
+}
+function editarDiaHorario(f) {
+  const d = S.d, s = (d.semana || []).find((x) => x.fecha === f) || {}, x = s[d.yo.id] || {};
+  const oc = String(x.ocio || '');
+  modal(`<h3>${esc(s.txt || f)}</h3>
+  <label class="lab">Ese día</label><div class="segm" id="hd-e"><button data-v="trabaja" class="${x.estado !== 'libra' ? 'on' : ''}" onclick="segm(this)">Trabajo</button><button data-v="libra" class="${x.estado === 'libra' ? 'on' : ''}" onclick="segm(this)">Libro</button></div>
+  <label class="lab">Horas de trabajo</label><div class="hr-chips" style="margin-bottom:6px">${(d.yo.rapidos || []).map((p) => `<button class="hr-rap" data-h="${esc(p.horas)}" onclick="$('hd-h').value=this.dataset.h">${esc(p.nombre)}</button>`).join('')}</div>
+  <input class="campo" id="hd-h" value="${esc(x.horas || '')}" placeholder="Ej. 9:30-13:30 y 17:30-21:30">
+  <label class="lab">¿Dónde?</label><div class="segm" id="hd-l"><button data-v="fuera" class="${(x.lugar || 'fuera') === 'fuera' ? 'on' : ''}" onclick="segm(this)">Fuera de casa</button><button data-v="casa" class="${x.lugar === 'casa' ? 'on' : ''}" onclick="segm(this)">En casa</button></div>
+  <label class="lab">Ocio o citas (pádel, médico…)</label><input class="campo" id="hd-o" value="${esc(oc)}" placeholder="Ej. 19:00-20:30 pádel">
+  <button class="btn" onclick="guardaDiaHorario('${f}')">Guardar</button>
+  ${x.estado || x.ocio ? `<button class="btn peligro" onclick="cerrarModal();act('horario',{fecha:'${f}',borrar:true},'Día borrado')">Borrar este día</button>` : ''}
+  <button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+}
+function guardaDiaHorario(f) {
+  const est = valSegm('hd-e'), p = { fecha: f, estado: est, lugar: valSegm('hd-l'), ocio: $('hd-o').value.trim() };
+  if (est === 'trabaja') { p.horas = $('hd-h').value.trim(); if (!p.horas) { toast('Pon las horas de trabajo'); return; } }
+  cerrarModal(); act('horario', p, 'Horario guardado');
+}

@@ -978,3 +978,15 @@ nav.abajo div{grid-template-columns:repeat(6,minmax(0,1fr))}
 .hr-rap.mas{color:#7C5CFF}
 @media(min-width:1000px){.hr-dias{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
 .hr-rap{white-space:nowrap}
+
+/* 3.54 · historial de monedas */
+.mh-res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+.mh-res div{background:#F4F2F9;border-radius:16px;padding:10px;text-align:center}.mh-res small{display:block;font-size:12px;color:#5E5878;font-weight:700}
+.mh-res b{font-family:'Fredoka',sans-serif;font-size:26px}.mh-res .mh-mas{background:#E3F4E6;color:#1F5A2C}.mh-res .mh-menos{background:#FDE3DE;color:#8E2A18}
+.mh-gr{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.mh-g{display:grid;grid-template-columns:1fr 70px 44px;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.mh-g small{font-weight:500;color:#5E5878}.mh-g i{height:10px;background:#F1EEF8;border-radius:10px;overflow:hidden;display:block}
+.mh-g em{display:block;height:100%;border-radius:10px}.mh-g em.mas{background:#3FA556}.mh-g em.menos{background:#E0442B}
+.mh-g b,.mh-l b{text-align:right}.pos{color:#2F7A3E}.neg{color:#C0392B}
+.mh-det summary{cursor:pointer;font-weight:700;color:#7C5CFF;padding:8px 0}
+.mh-l{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #F1EEF8;font-size:14px}.mh-l small{display:block;font-size:12px;color:#8A84A0}

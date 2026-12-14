@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.45';
-const VERSION_APP = '3.53';
+const SERVIDOR_ESPERADO = '3.51';
+const VERSION_APP = '3.54';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -331,8 +331,8 @@ function renderAdulto() {
   const d = S.d, yo = d.yo, ot = d.otro;
   let h = `<div class="adulto" style="--c:${esc(yo.color)};--cd:${oscuro(yo.color)}">`;
   h += `<header class="top"><div><div class="sub">${esc(d.diaTxt)}</div><div class="hola">Hola, ${esc(yo.nombre)}</div></div><div class="top-der">${(() => { const n = (d.avisos || []).filter((a) => !a.leido).length; return `<button class="campana" onclick="verAvisos()" aria-label="Avisos">🔔${n ? `<span class="punto">${n}</span>` : ''}</button>`; })()}<button class="avbtn" onclick="perfil()" aria-label="Mi perfil">${avatar(yo, 50)}</button></div></header>${d.prueba ? '<div class="aviso azul prueba-b"><b>🧪 Modo prueba</b>Podéis mandaros cartas los dos el mismo día y no se bloquea nada. Cuando queráis empezar de verdad: tu foto › Empezar de verdad.</div>' : ''}`;
-  h += `<div class="saldos"><div class="saldo" style="background:${claro(yo.color)}"><b style="color:${oscuro(yo.color)}">TÚ</b><span style="color:${oscuro(yo.color)}">${yo.saldo} <small>monedas</small></span></div>`;
-  h += `<div class="saldo" style="background:${claro(ot.color)}"><b style="color:${oscuro(ot.color)}">${esc(String(ot.nombre).toUpperCase())}</b><span style="color:${oscuro(ot.color)}">${ot.saldo} <small>monedas</small></span></div></div>`;
+  h += `<div class="saldos"><div class="saldo" role="button" tabindex="0" onclick="verMonedas('${yo.id}')" style="cursor:pointer;background:${claro(yo.color)}"><b style="color:${oscuro(yo.color)}">TÚ</b><span style="color:${oscuro(yo.color)}">${yo.saldo} <small>monedas</small></span></div>`;
+  h += `<div class="saldo" role="button" tabindex="0" onclick="verMonedas('${ot.id}')" style="cursor:pointer;background:${claro(ot.color)}"><b style="color:${oscuro(ot.color)}">${esc(String(ot.nombre).toUpperCase())}</b><span style="color:${oscuro(ot.color)}">${ot.saldo} <small>monedas</small></span></div></div>`;
   if (!({ hoy: 1, tareas: 1, listas: 1, cal: 1, cartas: 1, ava: 1, dinero: 1, nos: 1, mas: 1 })[S.tab]) S.tab = 'hoy';
   h += '<main>' + ({ hoy: tabHoy, tareas: tabTareas, listas: tabListas, cal: tabCal, cartas: tabCartas, ava: tabAva, dinero: tabDinero, nos: tabNosotros, mas: tabMas })[S.tab]() + '</main>';
   if (S.tab === 'hoy' || S.tab === 'tareas') h += '<button class="fab" onclick="nuevoMenu()" aria-label="Añadir">+</button>';
@@ -488,7 +488,7 @@ function tabTareas() {
   const sig = mias.find((t) => t.estado === 'pendiente' && (aMin(t.hora) < 0 || aMin(t.hora) >= ahoraM - 30));
   h += `<div class="sec-t" id="pt-tareas">Tus tareas de hoy <span>${mias.filter((t) => t.estado !== 'pendiente').length}/${mias.length}</span></div>`;
   const minDe = (q) => d.hoy.filter((t) => t.quien === q || t.quien === 'juntos').reduce((a, t) => a + (t.dur || 0), 0), mY = minDe(d.yo.id), mO = minDe(d.otro.id), hm = (m) => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min';
-  if (mY + mO) h += `<div class="carga"><div class="carga-b"><i style="width:${mY / (mY + mO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${mO / (mY + mO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(mY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(mO)}</b></span><button class="mini gris" onclick="preguntar('Recalcular el reparto','Vuelve a repartir lo que queda de hoy según cómo estáis ahora (horario, trabajo en casa, descanso). Lo que ya está hecho no cambia.','Recalcular',()=>act('replanificar',{},'Reparto recalculado'))">🔄 Recalcular</button></div><p class="nota" style="margin:4px 0 0">Cada tarea lleva su tiempo y 10 min de margen. Trabajando en casa solo te salen tareas de 5 min.</p></div>`;
+  if (mY + mO) h += `<div class="carga"><div class="carga-b"><i style="width:${mY / (mY + mO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${mO / (mY + mO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(mY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(mO)}</b></span><button class="mini gris" onclick="preguntar('Recalcular el reparto','Vuelve a repartir lo que queda de hoy según cómo estáis ahora (horario, trabajo en casa, descanso). Lo que ya está hecho no cambia.','Recalcular',()=>act('replanificar',{},'Reparto recalculado'))">🔄 Recalcular</button></div><p class="nota" style="margin:4px 0 0">Cada tarea lleva su tiempo y 10 min de margen. De lunes a viernes, de 9:00 a 16:00, y durante reuniones o servicios, Enrique no tiene tareas de casa.</p></div>`;
   h += mias.length ? mias.map((t) => filaMia(t, sig && t.id === sig.id && aMin(t.hora) >= 0)).join('') : '<div class="vacio">Hoy no tienes nada asignado.</div>';
   }
   h += '</div><div class="col">';
@@ -4368,4 +4368,24 @@ function guardaDiaHorario(f) {
   const est = valSegm('hd-e'), p = { fecha: f, estado: est, lugar: valSegm('hd-l'), ocio: $('hd-o').value.trim() };
   if (est === 'trabaja') { p.horas = $('hd-h').value.trim(); if (!p.horas) { toast('Pon las horas de trabajo'); return; } }
   cerrarModal(); act('horario', p, 'Horario guardado');
+}
+
+
+/* ================= 3.54 · ¿En qué se han ido las monedas? (últimos 7 días) ================= */
+function verMonedas(q) {
+  const d = S.d, u = q === d.yo.id ? d.yo : d.otro;
+  modal(`<div style="text-align:center;padding:20px">${typeof lumiImg === 'function' ? lumiImg(70, 'piensa') : ''}<p class="nota">Mirando las monedas de ${esc(u.nombre)}…</p></div>`);
+  call('monedasHist', { quien: q }, (r) => {
+    if (!r || r.error) { modal(`<h3>Monedas de ${esc(u.nombre)}</h3><p class="nota">${r && r.error ? esc(r.error) : 'Actualiza el servidor a la 3.51 para ver esto.'}</p><button class="btn sec" onclick="cerrarModal()">Cerrar</button>`); return; }
+    const max = Math.max(1, ...r.grupos.map((g) => Math.abs(g.total)));
+    const fmt = (f) => { const x = fD(f); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][x.getDay()] + ' ' + x.getDate(); };
+    let h = `<h3>Monedas de ${esc(u.nombre)}</h3><p class="nota" style="margin-top:-4px">Últimos 7 días</p>
+    <div class="mh-res"><div><small>Tiene</small><b>${r.saldo}</b></div><div class="mh-mas"><small>Ganadas</small><b>+${r.ganado}</b></div><div class="mh-menos"><small>Gastadas</small><b>−${r.gastado}</b></div></div>`;
+    if (!r.grupos.length) h += '<p class="nota" style="text-align:center;padding:14px">Esta semana no ha ganado ni gastado monedas.</p>';
+    else h += '<div class="mh-gr">' + r.grupos.map((g) => `<div class="mh-g"><span>${esc(g.nombre)} <small>· ${g.veces} ${g.veces === 1 ? 'vez' : 'veces'}</small></span><i><em class="${g.total < 0 ? 'menos' : 'mas'}" style="width:${Math.round(Math.abs(g.total) / max * 100)}%"></em></i><b class="${g.total < 0 ? 'neg' : 'pos'}">${g.total > 0 ? '+' : '−'}${Math.abs(g.total)}</b></div>`).join('') + '</div>';
+    if (r.lista.length) {
+      h += `<details class="mh-det"><summary>Ver el detalle (${r.lista.length})</summary>` + r.lista.map((m) => `<div class="mh-l"><span><small>${fmt(m.fecha)}</small>${esc(m.motivo)}</span><b class="${m.n < 0 ? 'neg' : 'pos'}">${m.n > 0 ? '+' : '−'}${Math.abs(m.n)}</b></div>`).join('') + '</details>';
+    }
+    modal(h + '<button class="btn sec" onclick="cerrarModal()">Cerrar</button>');
+  }, true);
 }

@@ -1000,3 +1000,22 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 .md-e.gris{background:#F1EEF8;color:#5E5878}.md-e.oro{background:#FFF1CC;color:#7A5200}.md-e.verde{background:#E3F4E6;color:#1F5A2C}.md-e.rojo{background:#FDE3DE;color:#8E2A18}
 .md-b{width:40px;height:40px;border:0;border-radius:12px;background:#F4F2F9;color:#5E5878;display:flex;align-items:center;justify-content:center;padding:0}
 span.md-b{background:none}
+
+/* 3.56 · Agenda de Ava */
+.ag-ver{display:block;margin-top:4px;font-weight:700;color:#7C5CFF;font-size:12px}
+.ag-ahora{background:#E9F7EC;border-radius:18px;padding:12px 14px;margin:6px 0 10px}.ag-ahora small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;color:#2F7A3E}
+.ag-ahora b{display:block;font-family:'Fredoka',sans-serif;font-size:21px;color:#1F3B26}.ag-ahora span{font-size:13px;color:#1F5A2C}
+.ag-menu{background:#FFF6DD;border-radius:14px;padding:10px 12px;font-size:14px;margin-bottom:6px}
+.ag-sec{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5E5878;margin:12px 0 6px}
+.ag-lista{display:flex;flex-direction:column;gap:5px}
+.ag-f{display:grid;grid-template-columns:92px minmax(0,1fr);column-gap:8px;align-items:center;background:#fff;border:1px solid #ECE8F4;border-left:5px solid #4D8DF7;border-radius:12px;padding:7px 10px;font-size:14px}
+.ag-f span{font-size:12px;font-weight:700;color:#5E5878}.ag-f small{grid-column:2;font-size:12px;color:#5E5878}
+.ag-f.comedor{border-left-color:#E0A100}.ag-f.act{border-left-color:#D9468A}.ag-f.ya{background:#EEF4FF;box-shadow:0 0 0 2px #4D8DF7}.ag-f.pasado{opacity:.5}
+.ag-sem{display:flex;flex-direction:column;gap:6px}
+.ag-d{display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;background:#fff;border:1px solid #ECE8F4;border-radius:14px;padding:8px 10px}
+.ag-d.hoy{border-color:#7C5CFF;box-shadow:0 0 0 2px #EEE8FF}
+.ag-dn b{display:block;font-family:'Fredoka',sans-serif;font-size:16px}.ag-dn small{font-size:12px;color:#5E5878}
+.ag-dc{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.ag-t{border-radius:999px;padding:4px 9px;font-size:12px;font-weight:700}
+.ag-t.cole{background:#DCE8FD;color:#1D4C9E}.ag-t.comedor{background:#FFF1CC;color:#7A5200}.ag-t.act{background:#FDE3EE;color:#8E1F52}.ag-t.libre{background:#E3F4E6;color:#1F5A2C}
+.ag-mn{flex-basis:100%;font-size:12px;color:#5E5878}

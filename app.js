@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.51';
-const VERSION_APP = '3.55';
+const VERSION_APP = '3.56';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -765,13 +765,13 @@ function panelMenu(x) {
   const c = x.cole; if (!c || c.menuSemana === undefined) return '';
   let h = `<details class="det"><summary>🍽️ Menú del comedor${c.menuHoy ? ' · hoy: ' + esc(c.menuHoy.slice(0, 40)) + (c.menuHoy.length > 40 ? '…' : '') : ''}</summary><div class="panel-j" style="margin-top:8px">`;
   h += `<ul class="lista menu-l">${c.menuSemana.map((m) => `<li><span><b>${esc(m.txt)}</b><br><small class="nota">${esc(m.menu || 'Sin apuntar')}</small></span><button class="mini gris" data-f="${m.fecha}" data-m="${esc(m.menu)}" onclick="formMenuDia(this.dataset.f,this.dataset.m)">✏️</button></li>`).join('')}</ul>`;
-  h += `<label class="mini">📷 Subir la foto del menú del mes<input type="file" accept="image/*" style="display:none" onchange="subirMenu(this)"></label><p class="nota" style="margin:6px 0 0">Claude lo lee y lo apunta día a día. Lo veis en Hoy, lo ve quien cuida de Ava y Lumi se lo cuenta.</p></div></details>`;
+  h += `<label class="mini">📄 Subir el menú del mes (PDF o foto)<input type="file" accept="image/*,application/pdf" style="display:none" onchange="subirMenu(this)"></label><a class="mini gris" href="https://www.educa2.madrid.org/web/centro.cp.sanmarcos.sanmartindelavega/comedor-escolar" target="_blank" rel="noopener">🔗 Web del comedor del cole</a><p class="nota" style="margin:6px 0 0">Claude lo lee y lo apunta día a día. Lo veis en Hoy, lo ve quien cuida de Ava y Lumi se lo cuenta.</p></div></details>`;
   return h;
 }
 async function subirMenu(inp) {
   const f = inp.files[0]; if (!f) return;
   modal(`<div style="text-align:center">${lumiImg(90, 'piensa')}<h3>Leyendo el menú…</h3><p class="nota">Unos segundos.</p></div>`);
-  try { const img = await comprimirA(f, 1800); call('leerMenu', { imagen: img }, (r) => { cerrarModal(); S.d = r; render(); toast(`🍽️ Menú apuntado: ${r.menuLeidos} días`); }, true); } catch (e) { cerrarModal(); toast('No he podido abrir la foto'); }
+  try { const img = /pdf/i.test(f.type) ? await pdfAImagen(f) : await comprimirA(f, 1800); call('leerMenu', { imagen: img }, (r) => { cerrarModal(); S.d = r; render(); toast(`🍽️ Menú apuntado: ${r.menuLeidos} días`); }, true); } catch (e) { cerrarModal(); toast('No he podido abrir la foto'); }
 }
 function formMenuDia(f, m) { modal(`<h3>Menú del ${esc(fechaLarga(f))}</h3><textarea class="campo" id="md-t" rows="3" placeholder="Primero · segundo · postre">${esc(m || '')}</textarea><button class="btn" onclick="cerrarModal();act('menuDia',{fecha:'${f}',texto:$('md-t').value.trim()},'Guardado')">Guardar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`); }
 function panelComunicados(x) {
@@ -1131,7 +1131,7 @@ function tabAva() {
     h += `<div class="panel-j"><button class="btn" onclick="formTarea('ava')">＋ Añadir misión a Ava</button><button class="mini gris" onclick="document.getElementById('fm-misiones-hoy').scrollIntoView({block:'start'})">Ver y editar misiones de hoy</button></div>`;
     h += '<div class="cols"><div class="col">' + panelWalkie(d) + panelCartas(d);
   const ah = x.ahora, activa = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
-  h += `<div class="ahora-card ${activa ? 'on' : ''}"><span class="pulso"></span><div><b>${activa ? 'Ahora mismo: ' + esc(ah.pantalla) : 'Ava no está usando la tablet'}</b><small>${activa ? esc(ah.detalle || '') : (ah ? 'Última vez a las ' + esc(ah.hora) + (ah.pantalla ? ' · ' + esc(ah.pantalla) : '') : 'Todavía sin datos')}</small></div></div>`;
+  h += `<div class="ahora-card ${activa ? 'on' : ''}" role="button" tabindex="0" style="cursor:pointer" onclick="verAgendaAva()"><span class="pulso"></span><div><b>${activa ? 'Ahora mismo: ' + esc(ah.pantalla) : 'Ava no está usando la tablet'}</b><small>${activa ? esc(ah.detalle || '') : (ah ? 'Última vez a las ' + esc(ah.hora) + (ah.pantalla ? ' · ' + esc(ah.pantalla) : '') : 'Todavía sin datos')}</small><small class="ag-ver">📅 Toca para ver dónde está y su semana</small></div></div>`;
   h += `<p class="nota">${esc(d.ava.nombre)} tiene <b>${d.ava.saldo} estrellas</b>.${(() => { const c = (e) => e ? ((CARAS.find((x) => x[0] === e) || [])[2] || '') + ' ' + e : 'sin decir'; return ` Al levantarse: <b>${c(d.ava.animoManana)}</b> · Por la tarde: <b>${c(d.ava.animoTarde)}</b>.${d.ava.primeraHora ? ` Encendió la tablet a las <b>${esc(d.ava.primeraHora)}</b>.` : ''}${d.ava.sinCole ? ' Hoy no tiene cole.' : ''}`; })()} Fichas hoy: <b>${x.fichasHoy || 0}</b> (cada ficha le da 1 estrella, hasta 3 al día).</p>`;
   const esp = d.avaHoy.filter((t) => t.estado === 'esperando');
   h += '<div class="sec-t">Por revisar</div>';
@@ -1154,7 +1154,7 @@ function tabAva() {
     return h + '</div></div>';
   }
   /* 3.40 · Agenda de Ava: extraescolares, apoyo educativo, su acceso y el chat con ellos (el Cole se ha quitado) */
-  if (S.avaSec === 'agenda') return h + '<div class="cols"><div class="col">' + panelActividades(x) + '</div><div class="col">' + (panelEducaAdulto(x) || `<div class="sec-t">🎓 Apoyo educativo</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">¿Va a clases de apoyo o a una academia? Dale acceso a quien se las da: ve por dónde va Ava, os cuenta cada sesión y tenéis un chat para preguntarle cómo va.</p><button class="mini" onclick="formEduca('')">＋ Dar acceso a su profe de apoyo</button></div>`) + '</div></div>';
+  if (S.avaSec === 'agenda') return h + '<div class="cols"><div class="col"><button class="btn" onclick="verAgendaAva()">📅 Ver la agenda de Ava (hoy y la semana)</button>' + panelMenu(x) + panelActividades(x) + '</div><div class="col">' + (panelEducaAdulto(x) || `<div class="sec-t">🎓 Apoyo educativo</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">¿Va a clases de apoyo o a una academia? Dale acceso a quien se las da: ve por dónde va Ava, os cuenta cada sesión y tenéis un chat para preguntarle cómo va.</p><button class="mini" onclick="formEduca('')">＋ Dar acceso a su profe de apoyo</button></div>`) + '</div></div>';
   if (S.avaSec === 'aprende') {
     h += `<div id="en-directo" class="en-directo">${txtDirecto(x.actividadAva && x.actividadAva.ahora)}</div>`; vigilarDirecto();
     h += `<div class="prueba-ava"><div><b>👀 Ver la pantalla de Ava</b><small>Pruébalo todo como ella: fichas, juegos, Lumi… En modo prueba no cuenta nada ni se guarda.</small></div><button class="btn" onclick="entrarComoAva()">Abrir</button></div>`;
@@ -4395,4 +4395,61 @@ function verMonedas(q) {
     }
     modal(h + '<button class="btn sec" onclick="cerrarModal()">Cerrar</button>');
   }, true);
+}
+
+
+/* ================= 3.56 · Agenda de Ava: dónde está ahora, su día y su semana ================= */
+function pdfAImagen(f) {
+  const cargar = () => new Promise((ok, ko) => { if (window.pdfjsLib) return ok(); const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+  return cargar().then(async () => {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise, pg = await pdf.getPage(1);
+    const v0 = pg.getViewport({ scale: 1 }), esc2 = Math.min(3, 2000 / Math.max(v0.width, v0.height)), v = pg.getViewport({ scale: esc2 });
+    const cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({ canvasContext: cx, viewport: v }).promise;
+    return cv.toDataURL('image/jpeg', 0.88);
+  });
+}
+function bloquesAvaDia(f) {
+  const x = S.d.avaExtra || {}, c = x.cole || {}, L = 'DLMXJVS'[fD(f).getDay()], out = [];
+  const fin = ['S', 'D'].indexOf(L) >= 0, sinCole = f === S.d.fecha && S.d.ava.sinCole;
+  if (!fin && !sinCole) {
+    const ficha = c.ficha || {};
+    if (ficha.desayuno) out.push(['07:00', '09:00', 'Desayuno y acogida en el cole', 'cole']);
+    const dia = (c.horario || {})[L];
+    if (dia && dia.length) FRANJAS_COLE.forEach((fr, i) => { if (dia[i]) out.push([fr[0], fr[1], dia[i], 'cole']); });
+    else out.push(['09:00', '14:00', 'Clase en el cole', 'cole']);
+    const cd = String(ficha.comedorDias || '').toUpperCase();
+    if ((c.comedor || {}).si && (!cd || cd.indexOf(L) >= 0)) out.push(['14:00', '16:00', 'Comedor', 'comedor']);
+  }
+  (x.actividades || []).filter((a) => a.activa !== 'no' && String(a.dias || '').indexOf(L) >= 0 && (!a.desde || f >= a.desde) && (!a.hasta || f <= a.hasta) && !(sinCole && a.lugar === 'cole'))
+    .forEach((a) => out.push([a.inicio, a.fin, a.nombre + (a.lugar === 'cole' ? ' (en el cole)' : a.donde ? ' · ' + a.donde : ''), 'act', a]));
+  return out.sort((p, q) => aMin(p[0]) - aMin(q[0]));
+}
+function verAgendaAva() {
+  const d = S.d, x = d.avaExtra || {}, c = x.cole || {}, hoyF = d.fecha, now = new Date(), m = now.getHours() * 60 + now.getMinutes();
+  const hoyB = bloquesAvaDia(hoyF), ahora = hoyB.find((b) => m >= aMin(b[0]) && m < aMin(b[1]));
+  const ah = x.ahora, tab = ah && ah.haceSeg < 90 && ah.pantalla !== 'Tablet en reposo';
+  const quien = (a) => a ? [a.lleva && a.lleva !== 'cole' ? 'lleva ' + quienTxt(a.lleva) : '', a.recoge && a.recoge !== 'cole' ? 'recoge ' + quienTxt(a.recoge) : ''].filter(Boolean).join(' · ') : '';
+  let h = `<h3>📅 Agenda de ${esc(d.ava.nombre)}</h3>`;
+  h += `<div class="ag-ahora"><small>AHORA</small><b>${ahora ? esc(ahora[2]) : (d.ava.sinCole ? 'Hoy no hay cole' : m < 7 * 60 || m >= 21 * 60 ? 'En casa, descansando' : 'En casa o con la familia')}</b><span>${ahora ? 'Hasta las ' + esc(ahora[1]) : ''}${tab ? ` · 📱 En la tablet: ${esc(ah.pantalla)}` : ''}</span></div>`;
+  if (c.menuHoy) h += `<div class="ag-menu">🍽️ <b>Hoy come:</b> ${esc(c.menuHoy)}</div>`;
+  h += '<div class="ag-sec">Hoy</div>';
+  h += hoyB.length ? '<div class="ag-lista">' + hoyB.map((b) => `<div class="ag-f ${b[3]}${b === ahora ? ' ya' : ''}${aMin(b[1]) <= m ? ' pasado' : ''}"><span>${esc(b[0])}–${esc(b[1])}</span><b>${esc(b[2])}</b>${quien(b[4]) ? `<small>${esc(quien(b[4]))}</small>` : ''}</div>`).join('') + '</div>' : '<p class="nota">Hoy no tiene nada apuntado: día en casa.</p>';
+  h += '<div class="ag-sec">Esta semana</div><div class="ag-sem">';
+  const lun = masDias(hoyF, -((fD(hoyF).getDay() + 6) % 7));
+  for (let i = 0; i < 7; i++) {
+    const f = masDias(lun, i), bl = bloquesAvaDia(f), cole = bl.filter((b) => b[3] === 'cole'), com = bl.find((b) => b[3] === 'comedor'), acts = bl.filter((b) => b[3] === 'act');
+    const menu = ((c.menuSemana || []).find((q) => q.fecha === f) || {}).menu;
+    h += `<div class="ag-d${f === hoyF ? ' hoy' : ''}"><div class="ag-dn"><b>${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][i]}</b><small>${fD(f).getDate()}</small></div><div class="ag-dc">`;
+    if (cole.length) h += `<span class="ag-t cole">🏫 Cole ${esc(cole[0][0])}–${esc(cole[cole.length - 1][1])}</span>`;
+    if (com) h += `<span class="ag-t comedor">🍽️ Comedor hasta las 16:00</span>`;
+    acts.forEach((b) => { h += `<span class="ag-t act">🩰 ${esc(b[0])} ${esc(b[2])}${quien(b[4]) ? ' · ' + esc(quien(b[4])) : ''}</span>`; });
+    if (!bl.length) h += '<span class="ag-t libre">🏠 En casa</span>';
+    if (menu) h += `<small class="ag-mn">${esc(menu)}</small>`;
+    h += '</div></div>';
+  }
+  h += '</div><button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
+  modal(h);
 }

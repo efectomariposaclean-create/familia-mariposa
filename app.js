@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.51';
-const VERSION_APP = '3.56';
+const VERSION_APP = '3.57';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -4453,3 +4453,20 @@ function verAgendaAva() {
   h += '</div><button class="btn sec" onclick="cerrarModal()">Cerrar</button>';
   modal(h);
 }
+
+/* 3.57 · Menú del comedor cargado desde comedor.json (una vez por mes) */
+async function cargarComedorAuto() {
+  try {
+    if (!S.d || !S.d.avaExtra || !S.d.fecha) return;
+    const r = await fetch('comedor.json?v=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const j = await r.json(), clave = 'fm_comedor_' + j.mes + '_' + Object.keys(j.dias).length;
+    if (localStorage.getItem(clave)) return;
+    const sem = ((S.d.avaExtra || {}).cole || {}).menuSemana || [], hoyF = S.d.fecha;
+    const yaEsta = (f) => (sem.find((q) => q.fecha === f) || {}).menu === j.dias[f];
+    const dias = Object.keys(j.dias).filter((f) => f >= hoyF && !yaEsta(f));
+    for (const f of dias) await new Promise((ok) => call('menuDia', { fecha: f, texto: j.dias[f] }, (st) => { if (st) S.d = st; ok(); }, true));
+    localStorage.setItem(clave, '1');
+    if (dias.length) { render(); toast('🍽️ Menú del comedor apuntado'); }
+  } catch (e) {}
+}
+setInterval(() => { if (S.d && !window.__fmCom) { window.__fmCom = 1; cargarComedorAuto(); } }, 3000);

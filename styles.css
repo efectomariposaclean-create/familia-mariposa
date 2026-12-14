@@ -933,7 +933,8 @@ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjus
 @media(min-width:1000px){.semtira{display:none}}
 
 /* ================= 3.53 · Tareas, Más, Día por horas y Mi horario ================= */
-nav.abajo div{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:999px){nav.abajo div{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(min-width:1000px){nav.abajo div{grid-template-columns:1fr}}
 .tar-res{background:#fff;border:1px solid #ECE8F4;border-radius:20px;padding:14px 16px;margin:4px 0 12px}
 .tar-res>div{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}.tar-res span{color:#2F7A3E;font-weight:700}
 .tar-bar{display:block;height:10px;border-radius:10px;background:#F1EEF8;overflow:hidden}.tar-bar i{display:block;height:100%;background:#3FA556;border-radius:10px}

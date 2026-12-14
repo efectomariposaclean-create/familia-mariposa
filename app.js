@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.51';
-const VERSION_APP = '3.54';
+const VERSION_APP = '3.54.1';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {

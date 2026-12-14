@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.51';
-const VERSION_APP = '3.57';
+const VERSION_APP = '3.58';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -4290,12 +4290,19 @@ function tareasAvaLista() {
 const hmTxt = (x) => Math.floor(x) + ':' + String(Math.round((x % 1) * 60)).padStart(2, '0');
 const aHoras = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) + Number(m[2]) / 60 : null; };
 const durTxt = (x) => { const h = Math.floor(x + 1e-6), m = Math.round((x - h) * 60); return (h ? h + ' h' : '') + (m ? (h ? ' ' : '') + m + ' min' : ''); };
+function quienEv(e) {
+  const ll = e.lleva, n = (id) => quienTxt(id);
+  if (e.quien === 'ava' && ll) return 'Ava · ' + (ll === 'juntos' ? 'con ' + S.d.yo.nombre + ' y ' + S.d.otro.nombre : ll === 'familia' ? 'con toda la familia' : 'con ' + n(ll));
+  if (e.quien === 'juntos' || ll === 'juntos') return S.d.yo.nombre + ' y ' + S.d.otro.nombre;
+  if (e.quien === 'todos' || e.quien === 'familia') return 'Toda la familia';
+  return n(e.quien);
+}
 function diaPorHoras(f, lista) {
   const d = S.d; S.calQuien = S.calQuien || d.yo.id;
   const q = S.calQuien, todos = q === 'todos';
   const pers = [[d.yo.id, d.yo.nombre, d.yo.color], [d.otro.id, d.otro.nombre, d.otro.color], ['ava', 'Ava', '#E0A100'], ['todos', 'Todos', '#7C5CFF']];
   let h = `<div class="dh-pers">${pers.map((p) => `<button class="${q === p[0] ? 'on' : ''}" onclick="S.calQuien='${p[0]}';render()"><i style="background:${p[2]}"></i>${esc(p[1])}</button>`).join('')}</div>`;
-  const deEl = (e) => todos || e.quien === q || e.quien === 'familia' || (q !== 'ava' && e.quien === 'juntos');
+  const deEl = (e) => todos || e.quien === q || e.quien === 'familia' || e.lleva === q || (q !== 'ava' && (e.quien === 'juntos' || e.lleva === 'juntos' || e.lleva === 'familia'));
   const conHora = lista.filter((e) => aHoras(e.inicio) !== null), todoDia = lista.filter((e) => aHoras(e.inicio) === null && deEl(e));
   const items = conHora.filter(deEl).map((e) => { const a = aHoras(e.inicio), b = aHoras(e.fin); return { e, a, b: b && b > a ? b : a + 1 }; }).sort((x, y) => x.a - y.a);
   let H0 = 8, H1 = 22; items.forEach((x) => { H0 = Math.min(H0, Math.floor(x.a)); H1 = Math.max(H1, Math.ceil(x.b)); });
@@ -4311,12 +4318,17 @@ function diaPorHoras(f, lista) {
   for (let x = H0; x <= H1; x++) h += `<div class="dh-hora" style="top:${(x - H0) * PX}px"><span>${x}:00</span></div>`;
   if (!todos) libres.forEach((l) => { h += `<button class="dh-libre" style="top:${(l[0] - H0) * PX + 2}px;height:${(l[1] - l[0]) * PX - 5}px" onclick="formEvento('${f}',{inicio:'${hmTxt(l[0]).padStart(5, '0')}',fin:'${hmTxt(l[1]).padStart(5, '0')}',quien:'${q === 'ava' ? 'ava' : q}'})">Libre · ${durTxt(l[1] - l[0])}<small> · toca para añadir</small></button>`; });
   /* carriles: si dos cosas coinciden, se ponen una al lado de la otra */
-  const carril = [], fin = [];
-  items.forEach((x) => { let c = fin.findIndex((v) => v <= x.a + 1e-6); if (c < 0) { c = fin.length; fin.push(0); } fin[c] = x.b; carril.push(c); });
-  const nC = Math.max(1, fin.length);
+  /* 3.58: los carriles se calculan por grupos que se pisan, así lo que no coincide va a lo ancho */
+  const carril = [], grupoN = []; let gIni = 0, gFin = -1, fin = [];
+  const cerrar = (hasta) => { for (let k = gIni; k < hasta; k++) grupoN[k] = Math.max(1, fin.length); };
   items.forEach((x, i) => {
-    const e = x.e, col = colorEv(e), w = `calc((100% - 56px) / ${nC} - 4px)`, l = `calc(52px + ${carril[i]} * ((100% - 56px) / ${nC}))`;
-    h += `<div class="dh-ev" style="top:${(x.a - H0) * PX + 1}px;height:${Math.max(22, (x.b - x.a) * PX - 3)}px;left:${l};width:${w};border-left-color:${col};background:${col}1c"${e.origen === 'familia' ? ` onclick="editaEvento('${esc(e.id)}')"` : ''}><b>${esc(e.titulo)}</b><small>${hmTxt(x.a)} – ${hmTxt(x.b)} · ${esc(quienTxt(e.quien))}${e.origen === 'empresa' ? ' · Efecto Mariposa' : ''}</small></div>`;
+    if (x.a >= gFin - 1e-6) { cerrar(i); gIni = i; fin = []; gFin = -1; }
+    let c = fin.findIndex((v) => v <= x.a + 1e-6); if (c < 0) { c = fin.length; fin.push(0); } fin[c] = x.b; carril.push(c); gFin = Math.max(gFin, x.b);
+  });
+  cerrar(items.length);
+  items.forEach((x, i) => {
+    const nC = grupoN[i] || 1, e = x.e, col = colorEv(e), w = `calc((100% - 56px) / ${nC} - 4px)`, l = `calc(52px + ${carril[i]} * ((100% - 56px) / ${nC}))`;
+    h += `<div class="dh-ev" style="top:${(x.a - H0) * PX + 1}px;height:${Math.max(22, (x.b - x.a) * PX - 3)}px;left:${l};width:${w};border-left-color:${col};background:${col}1c"${e.origen === 'familia' ? ` onclick="editaEvento('${esc(e.id)}')"` : ''}><b>${esc(e.titulo)}</b><small>${hmTxt(x.a)} – ${hmTxt(x.b)} · ${esc(quienEv(e))}${e.origen === 'empresa' ? ' · Efecto Mariposa' : ''}</small></div>`;
   });
   if (esHoy && ahora >= H0 && ahora <= H1) h += `<div class="dh-ahora" style="top:${(ahora - H0) * PX}px"></div>`;
   return h + '</div>';

@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.52';
-const VERSION_APP = '3.59';
+const SERVIDOR_ESPERADO = '3.53';
+const VERSION_APP = '3.60';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -570,7 +570,17 @@ function rangoCal() {
   const d = fD(f), ini = iso(new Date(d.getFullYear(), d.getMonth(), 1)), fin = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
   return [masDias(ini, -((fD(ini).getDay() + 6) % 7)), masDias(fin, (7 - fD(fin).getDay()) % 7)];
 }
-function cargarCal() { const [a, b] = rangoCal(); call('cal', { desde: a, hasta: b }, (r) => { S.cal = r; render(); }, true); }
+let calPide = '';
+function cargarCal() { /* 3.60: solo vale la respuesta del día/semana/mes que se está viendo (antes una respuesta vieja pisaba a la buena) */
+  const [a, b] = rangoCal(), k = S.calVista + '|' + a + '|' + b;
+  if (calPide === k) return;
+  calPide = k; setTimeout(() => { if (calPide === k) calPide = ''; }, 15000);
+  call('cal', { desde: a, hasta: b }, (r) => {
+    if (calPide === k) calPide = '';
+    const [a2, b2] = rangoCal(); if (S.calVista + '|' + a2 + '|' + b2 !== k) return;
+    S.cal = r; render();
+  }, true);
+}
 function calMover(n) {
   const f = S.calFecha || S.d.fecha;
   if (S.calVista === 'dia') S.calFecha = masDias(f, n);
@@ -4487,11 +4497,9 @@ setInterval(() => { if (S.d && !window.__fmCom) { window.__fmCom = 1; cargarCome
 /* 3.59 · Pádel con monedas: cuenta atrás */
 function tarjetaPadel(p) {
   if (!p || (!p.proximos.length && !p.deuda)) return '';
-  const pr = p.proximos[0], ok = p.faltan === 0;
-  const pct = p.total ? Math.max(0, Math.min(100, Math.round(Math.max(0, p.saldo) / p.total * 100))) : 0;
-  let h = `<div class="padel-c${p.deuda ? ' deuda' : ok ? ' ok' : ''}" onclick="verMonedas(S.d.yo.id)"><div class="pc-t"><b>🎾 Pádel</b><span>${p.coste} monedas cada partido</span></div>`;
-  if (p.deuda) h += `<div class="pc-g">Estás en <b>−${p.deuda}</b></div><small>Ponte al día con tareas de casa. Mientras estés en negativo no se pueden canjear cartas.</small>`;
-  if (pr) h += `<div class="pc-n">Próximo: <b>${esc(pr.txt)}${pr.inicio ? ' · ' + esc(pr.inicio) : ''}</b> · −${pr.coste}${p.proximos.length > 1 ? ` <small>(+${p.proximos.length - 1} más estas dos semanas)</small>` : ''}</div>`;
-  if (p.total) h += `<div class="pc-bar"><i style="width:${pct}%"></i></div><small>${ok ? `✅ Tienes monedas para ${p.proximos.length > 1 ? 'todos tus pádel' : 'tu pádel'}` : `Te faltan <b>${p.faltan}</b> monedas para cubrir ${p.proximos.length > 1 ? 'tus ' + p.proximos.length + ' pádel' : 'tu pádel'}`}</small>`;
+  const pr = p.proximos[0];
+  let h = `<div class="padel-c${p.deuda ? ' deuda' : ' ok'}" onclick="verMonedas(S.d.yo.id)"><div class="pc-t"><b>🎾 Pádel</b><span>${p.coste} monedas cada partido</span></div>`;
+  h += p.deuda ? `<div class="pc-g">Estás en <b>−${p.deuda}</b></div><small>Te faltan <b>${p.deuda}</b> monedas para volver a 0. Tareas de casa y listo. Mientras estés en negativo no se pueden canjear cartas.</small>` : `<small>✅ Estás al día: te quedan ${p.saldo} monedas.</small>`;
+  if (pr) h += `<div class="pc-n">Próximo: <b>${esc(pr.txt)}${pr.inicio ? ' · ' + esc(pr.inicio) : ''}</b> · ya descontado (−${pr.coste})${p.proximos.length > 1 ? ` <small>(+${p.proximos.length - 1} más estas dos semanas)</small>` : ''}</div>`;
   return h + '</div>';
 }

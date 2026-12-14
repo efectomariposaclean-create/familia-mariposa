@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.51';
-const VERSION_APP = '3.54.1';
+const VERSION_APP = '3.55';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -630,9 +630,11 @@ function formEvento(fecha, e) {
   <label class="lab">Qué es</label><input class="campo" id="ev-t" value="${esc(e.titulo || '')}" placeholder="Ej. Médico de Ava, ruta por la sierra…">
   <label class="lab">Tipo</label><div class="segm" id="ev-tipo">${TIPOS_EV.map((t) => `<button data-v="${t[0]}" class="${(e.tipo || 'otro') === t[0] ? 'on' : ''}" onclick="segm(this)">${t[1]}</button>`).join('')}</div>
   <label class="lab">De quién</label><div class="segm" id="ev-q">${quienes.map((q) => `<button data-v="${q[0]}" class="${(e.quien || d.yo.id) === q[0] ? 'on' : ''}" onclick="segm(this)">${esc(q[1])}</button>`).join('')}</div>
+  <label class="lab">¿Quién va? <small class="nota">(si es de Ava: quién la lleva)</small></label><div class="segm" id="ev-ll">${[[d.yo.id, d.yo.nombre], [d.otro.id, d.otro.nombre], ['juntos', 'Los dos'], ['', 'Sin decidir']].map((q) => `<button data-v="${q[0]}" class="${(e.lleva || '') === q[0] ? 'on' : ''}" onclick="segm(this)">${esc(q[1])}</button>`).join('')}</div>
   <label class="lab">Día</label><input class="campo" id="ev-f" type="date" value="${esc(e.fecha || fecha || d.fecha)}">
   <div class="fila2"><div><label class="lab">Empieza</label><input class="campo" id="ev-i" type="time" value="${esc(e.inicio || '')}"></div><div><label class="lab">Termina</label><input class="campo" id="ev-fin" type="time" value="${esc(e.fin || '')}"></div></div>
   <p class="nota">Sin hora = todo el día. Una salida de toda la familia el día entero no penaliza las tareas de ese día.</p>
+  <label class="lab">Dirección <small class="nota">(si es fuera de casa)</small></label><input class="campo" id="ev-l" value="${esc(e.lugar || '')}" placeholder="Ej. Centro de Salud de San Martín de la Vega">
   <label class="lab">Nota</label><input class="campo" id="ev-n" value="${esc(e.nota || '')}" placeholder="Opcional">
   <button class="btn" onclick="guardaEvento('${esc(e.id || '')}')">Guardar</button>
   ${e.id ? `<button class="btn peligro" onclick="borraEvento('${esc(e.id)}')">Borrar</button>` : ''}
@@ -642,7 +644,7 @@ function editaEvento(id) { const e = S.cal.eventos.find((x) => x.id === id); if 
 function guardaEvento(id) {
   const t = $('ev-t').value.trim(); if (!t) { toast('Escribe qué es'); return; }
   const [a, b] = S.tab === 'cal' ? rangoCal() : [S.d.fecha, S.d.fecha];
-  const p = { id, titulo: t, tipo: valSegm('ev-tipo'), quien: valSegm('ev-q'), fecha: $('ev-f').value, inicio: $('ev-i').value, fin: $('ev-fin').value, nota: $('ev-n').value, desde: a, hasta: b };
+  const p = { id, titulo: t, tipo: valSegm('ev-tipo'), quien: valSegm('ev-q'), lleva: valSegm('ev-ll') || '', lugar: $('ev-l').value.trim(), fecha: $('ev-f').value, inicio: $('ev-i').value, fin: $('ev-fin').value, nota: $('ev-n').value, desde: a, hasta: b };
   cerrarModal();
   call('evento', p, (r) => { toast('Guardado en el calendario'); if (S.tab === 'cal') { S.cal = r; render(); } refrescar(true); });
 }
@@ -1141,9 +1143,14 @@ function tabAva() {
   const msgs = (x.mensajes || []).slice(0, 8);
   if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
 
-  h += '<div class="sec-t" id="fm-misiones-hoy">Misiones de Ava <button class="mini" onclick="formTarea(\'ava\')">+ Añadir</button></div><details class="det" open><summary>Su día (misiones)</summary><ul class="lista">';
-  d.avaHoy.forEach((t) => { h += `<li><span>${esc(t.nombre)}</span><span>${({ pendiente: 'sin hacer', esperando: 'por revisar', aprobada: '★ hecha', caducada: 'no hecha' })[t.estado] || t.estado}</span>${t.estado === 'pendiente' && (!t.fecha || t.fecha === d.fecha) && d.misiones350 === true ? `<button class="mini gris" data-id="${esc(t.id)}" onclick="formMision350(this.dataset.id)">Editar</button>` : ''}</li>`; });
-  h += '</ul></details>';
+  h += '<div class="sec-t" id="fm-misiones-hoy">Misiones de Ava <button class="mini" onclick="formTarea(\'ava\')">+ Añadir</button></div><details class="det" open><summary>Su día (misiones)</summary><div class="mis-dia">';
+  /* 3.55 · Tabla ordenada: hora · misión · estado · editar, todo alineado */
+  d.avaHoy.slice().sort(ordenHora).forEach((t) => {
+    const est = ({ pendiente: ['sin hacer', 'gris'], esperando: ['por revisar', 'oro'], aprobada: ['★ hecha', 'verde'], caducada: ['no hecha', 'rojo'], saltada: ['quitada', 'gris'] })[t.estado] || [t.estado, 'gris'];
+    const edit = t.estado === 'pendiente' && (!t.fecha || t.fecha === d.fecha) && d.misiones350 === true;
+    h += `<div class="md-fila"><span class="md-h">${esc(t.hora || '—')}</span><span class="md-n">${esc(t.nombre)}</span><span class="md-e ${est[1]}">${est[0]}</span>${edit ? `<button class="md-b" aria-label="Editar ${esc(t.nombre)}" data-id="${esc(t.id)}" onclick="formMision350(this.dataset.id)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>` : '<span class="md-b"></span>'}</div>`;
+  });
+  h += '</div></details>';
     return h + '</div></div>';
   }
   /* 3.40 · Agenda de Ava: extraescolares, apoyo educativo, su acceso y el chat con ellos (el Cole se ha quitado) */
@@ -3037,7 +3044,7 @@ function enviarAhora() {
 }
 setInterval(() => { if (S.d && S.d.modo === 'ava' && !document.hidden && AH.p) enviarAhora(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (S.d && S.d.modo === 'ava') { if (document.hidden) { AH = { p: 'Tablet en reposo', d: '' }; enviarAhora(); } else render(); } });
-setInterval(() => { if (S.d && S.d.modo === 'adulto' && S.tab === 'ava' && !document.hidden && !$('modal').classList.contains('show')) refrescar(true); }, 20000);
+setInterval(() => { if (S.d && S.d.modo === 'adulto' && (S.tab === 'ava' || S.tab === 'tareas') && !document.hidden && !$('modal').classList.contains('show')) refrescar(true); }, 8000);
 
 /* ---------- arranque ---------- */
 setInterval(() => { if (S.user && S.d && !document.hidden && !$('modal').classList.contains('show') && !document.querySelector('.pizarra')) refrescar(true); }, 60000);

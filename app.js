@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.53';
-const VERSION_APP = '3.60';
+const VERSION_APP = '3.61';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -333,7 +333,7 @@ function renderAdulto() {
   h += `<header class="top"><div><div class="sub">${esc(d.diaTxt)}</div><div class="hola">Hola, ${esc(yo.nombre)}</div></div><div class="top-der">${(() => { const n = (d.avisos || []).filter((a) => !a.leido).length; return `<button class="campana" onclick="verAvisos()" aria-label="Avisos">🔔${n ? `<span class="punto">${n}</span>` : ''}</button>`; })()}<button class="avbtn" onclick="perfil()" aria-label="Mi perfil">${avatar(yo, 50)}</button></div></header>${d.prueba ? '<div class="aviso azul prueba-b"><b>🧪 Modo prueba</b>Podéis mandaros cartas los dos el mismo día y no se bloquea nada. Cuando queráis empezar de verdad: tu foto › Empezar de verdad.</div>' : ''}`;
   h += `<div class="saldos"><div class="saldo" role="button" tabindex="0" onclick="verMonedas('${yo.id}')" style="cursor:pointer;background:${claro(yo.color)}"><b style="color:${oscuro(yo.color)}">TÚ</b><span style="color:${yo.saldo < 0 ? '#C62828' : oscuro(yo.color)}">${yo.saldo} <small>monedas</small></span></div>`;
   h += `<div class="saldo" role="button" tabindex="0" onclick="verMonedas('${ot.id}')" style="cursor:pointer;background:${claro(ot.color)}"><b style="color:${oscuro(ot.color)}">${esc(String(ot.nombre).toUpperCase())}</b><span style="color:${ot.saldo < 0 ? '#C62828' : oscuro(ot.color)}">${ot.saldo} <small>monedas</small></span></div></div>`;
-  h += tarjetaPadel(yo.padel);
+  if (S.tab === 'hoy') h += tarjetaPadel(yo.padel);
   if (!({ hoy: 1, tareas: 1, listas: 1, cal: 1, cartas: 1, ava: 1, dinero: 1, nos: 1, mas: 1 })[S.tab]) S.tab = 'hoy';
   h += '<main>' + ({ hoy: tabHoy, tareas: tabTareas, listas: tabListas, cal: tabCal, cartas: tabCartas, ava: tabAva, dinero: tabDinero, nos: tabNosotros, mas: tabMas })[S.tab]() + '</main>';
   if (S.tab === 'hoy' || S.tab === 'tareas') h += '<button class="fab" onclick="nuevoMenu()" aria-label="Añadir">+</button>';
@@ -1054,6 +1054,7 @@ function tabCartas() {
   if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Cartas bloqueadas</b>Primero hay que ponerse al día: ${esc(d.bloqueos.join(', '))}.</div>`;
   if (d.bloqueado) h += `<div class="aviso oro"><b>Hoy jugó primero ${esc(d.otro.nombre)}</b>Mañana podrás jugar tú.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>Carta de ${esc(nombreDe(c.de))} sin rascar</span></button>`; });
+  h += cartaPadel(d.yo.padel);
   h += '<div class="sec-t">Cartas de favores</div><div class="cartas">' + d.catalogo.filter((c) => !c.euros).map(htmlCarta).join('') + '</div>';
   h += '<div class="sec-t">Vales con dinero de la caja</div><div class="cartas">' + d.catalogo.filter((c) => c.euros).map(htmlCarta).join('') + '</div>';
   if (d.cartasHoy.length) {
@@ -1065,7 +1066,7 @@ function tabCartas() {
 }
 function htmlCarta(c) {
   const d = S.d, puede = !d.bloqueos.length && !d.bloqueado && d.yo.saldo >= c.coste && (!c.euros || d.caja >= c.euros);
-  return `<div class="carta${c.euros ? ' dinero' : ''}">${sticker(c, 84)}<b>${esc(c.nombre)}</b><span class="nota">${esc(c.descripcion)}</span><span class="precio">${c.coste} monedas</span><button class="mini" ${puede ? '' : 'disabled '}data-id="${c.id}" onclick="mandarCarta(this.dataset.id)">Mandar a ${esc(d.otro.nombre)}</button><button class="mini gris" data-id="${c.id}" onclick="verCartaPrevia(this.dataset.id)">👁 Ver cómo le llega</button></div>`;
+  return `<div class="carta${c.euros ? ' dinero' : ''}">${sticker(c, 84)}<b>${esc(c.nombre)}</b><span class="nota">${esc(descCarta(c))}</span><span class="precio">${c.coste} monedas</span><button class="mini" ${puede ? '' : 'disabled '}data-id="${c.id}" onclick="mandarCarta(this.dataset.id)">Mandar a ${esc(d.otro.nombre)}</button><button class="mini gris" data-id="${c.id}" onclick="verCartaPrevia(this.dataset.id)">👁 Ver cómo le llega</button></div>`;
 }
 function mandarCarta(id) {
   const c = S.d.catalogo.find((x) => x.id === id);
@@ -4502,4 +4503,17 @@ function tarjetaPadel(p) {
   h += p.deuda ? `<div class="pc-g">Estás en <b>−${p.deuda}</b></div><small>Te faltan <b>${p.deuda}</b> monedas para volver a 0. Tareas de casa y listo. Mientras estés en negativo no se pueden canjear cartas.</small>` : `<small>✅ Estás al día: te quedan ${p.saldo} monedas.</small>`;
   if (pr) h += `<div class="pc-n">Próximo: <b>${esc(pr.txt)}${pr.inicio ? ' · ' + esc(pr.inicio) : ''}</b> · ya descontado (−${pr.coste})${p.proximos.length > 1 ? ` <small>(+${p.proximos.length - 1} más estas dos semanas)</small>` : ''}</div>`;
   return h + '</div>';
+}
+
+/* 3.61 · Carta exclusiva de pádel (se juega sola desde el calendario) */
+function descCarta(c) { return /2 horas|horas para m/i.test(c.nombre) ? 'Solo 2 horas para ti, para hacer lo que quieras' : c.descripcion; }
+function cartaPadel(p) {
+  if (!p) return '';
+  const pr = p.proximos[0];
+  return `<div class="sec-t">Tu carta de pádel</div><div class="carta-padel" onclick="verMonedas(S.d.yo.id)">
+    <div class="cp-pista"><i></i><i></i><span>🎾</span></div>
+    <div class="cp-txt"><b>Pádel</b><span class="cp-pr">${p.coste} monedas</span>
+    <small>Se juega sola: en cuanto apuntas un pádel en tu calendario, se descuenta. Si lo borras antes, te las devuelve.</small>
+    <div class="cp-est">${pr ? `Próximo: <b>${esc(pr.txt)}${pr.inicio ? ' · ' + esc(pr.inicio) : ''}</b> · ya descontado` : 'Sin pádel apuntado estas dos semanas'}</div>
+    ${p.deuda ? `<div class="cp-deu">Estás en −${p.deuda} · te faltan ${p.deuda} monedas</div>` : `<div class="cp-ok">✅ Al día · te quedan ${p.saldo}</div>`}</div></div>`;
 }

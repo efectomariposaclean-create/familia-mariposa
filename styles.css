@@ -1027,3 +1027,17 @@ span.md-b{background:none}
 .pc-g{font-family:'Fredoka',sans-serif;font-size:22px;color:#C62828;margin-top:4px}.pc-n{font-size:14px;margin-top:6px}
 .pc-bar{height:9px;background:#fff;border-radius:99px;overflow:hidden;margin:8px 0 4px}.pc-bar i{display:block;height:100%;background:#4D8DF7;border-radius:99px}
 .padel-c.ok .pc-bar i{background:#3BA55C}.padel-c small{font-size:12.5px;color:#3E3A52;display:block}
+
+/* 3.61 · Carta de pádel */
+.carta-padel{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;border-radius:22px;padding:14px;cursor:pointer;
+  background:linear-gradient(135deg,#0E6B4F,#1A8C68);color:#fff;box-shadow:0 5px 0 #0A4F3A;border:3px solid #F4D35E;margin-bottom:6px}
+.cp-pista{position:relative;height:130px;border-radius:12px;background:#2F7FC1;border:3px solid #fff;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.cp-pista i:first-child{position:absolute;left:0;right:0;top:50%;height:3px;background:#fff;opacity:.9}
+.cp-pista i:nth-child(2){position:absolute;top:22%;bottom:22%;left:50%;width:3px;background:#fff;opacity:.7}
+.cp-pista span{position:relative;font-size:46px;filter:drop-shadow(0 3px 2px rgba(0,0,0,.3))}
+.cp-txt b{display:block;font-family:'Fredoka',sans-serif;font-size:26px;line-height:1}
+.cp-pr{display:inline-block;margin:6px 0;background:#F4D35E;color:#4A3500;font-family:'Fredoka',sans-serif;font-weight:600;border-radius:999px;padding:2px 12px;font-size:15px}
+.cp-txt small{display:block;font-size:12.5px;opacity:.92;line-height:1.35}
+.cp-est{font-size:13.5px;margin-top:8px}.cp-deu{margin-top:6px;background:#FDECEC;color:#B71C1C;border-radius:10px;padding:4px 10px;font-weight:700;font-size:13px;display:inline-block}
+.cp-ok{margin-top:6px;background:#E3F4E6;color:#1F5A2C;border-radius:10px;padding:4px 10px;font-weight:700;font-size:13px;display:inline-block}
+.cp-est b{display:inline;font-family:inherit;font-size:inherit;line-height:inherit}

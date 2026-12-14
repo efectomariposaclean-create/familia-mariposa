@@ -1019,3 +1019,11 @@ span.md-b{background:none}
 .ag-t{border-radius:999px;padding:4px 9px;font-size:12px;font-weight:700}
 .ag-t.cole{background:#DCE8FD;color:#1D4C9E}.ag-t.comedor{background:#FFF1CC;color:#7A5200}.ag-t.act{background:#FDE3EE;color:#8E1F52}.ag-t.libre{background:#E3F4E6;color:#1F5A2C}
 .ag-mn{flex-basis:100%;font-size:12px;color:#5E5878}
+
+/* 3.59 · Pádel */
+.padel-c{background:#EEF6FF;border:1px solid #CFE2FB;border-radius:18px;padding:12px 14px;margin:10px 18px 4px;cursor:pointer;box-sizing:border-box;max-width:640px}
+.padel-c.deuda{background:#FDECEC;border-color:#F5C2C2}.padel-c.ok{background:#E9F7EC;border-color:#C8E8CF}
+.pc-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pc-t span{margin-left:auto}.pc-t b{font-family:'Fredoka',sans-serif;font-size:17px}.pc-t span{font-size:12px;color:#5E5878}
+.pc-g{font-family:'Fredoka',sans-serif;font-size:22px;color:#C62828;margin-top:4px}.pc-n{font-size:14px;margin-top:6px}
+.pc-bar{height:9px;background:#fff;border-radius:99px;overflow:hidden;margin:8px 0 4px}.pc-bar i{display:block;height:100%;background:#4D8DF7;border-radius:99px}
+.padel-c.ok .pc-bar i{background:#3BA55C}.padel-c small{font-size:12.5px;color:#3E3A52;display:block}

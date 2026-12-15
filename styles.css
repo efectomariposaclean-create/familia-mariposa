@@ -1041,3 +1041,6 @@ span.md-b{background:none}
 .cp-est{font-size:13.5px;margin-top:8px}.cp-deu{margin-top:6px;background:#FDECEC;color:#B71C1C;border-radius:10px;padding:4px 10px;font-weight:700;font-size:13px;display:inline-block}
 .cp-ok{margin-top:6px;background:#E3F4E6;color:#1F5A2C;border-radius:10px;padding:4px 10px;font-weight:700;font-size:13px;display:inline-block}
 .cp-est b{display:inline;font-family:inherit;font-size:inherit;line-height:inherit}
+
+/* 3.64 · aviso de actualizando / sin cobertura */
+#fm-act{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;background:#2B2540;color:#fff;font-size:13px;font-weight:700;border-radius:999px;padding:6px 14px;box-shadow:0 4px 14px rgba(0,0,0,.2);pointer-events:none;max-width:92vw;text-align:center}

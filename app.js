@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.55';
-const VERSION_APP = '3.63';
+const VERSION_APP = '3.64';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -57,7 +57,7 @@ function errorAcceso(r, action) {
   if (r.vincular) { S.msgPin = r.error; S.buf = ''; S.pinAdulto = ''; pantallaVincular(); return true; }
   if (!r.badPin) return false;
   const u = (S.users || []).find((x) => x.id === S.user);
-  S.token = ''; S.pin = ''; try { localStorage.removeItem('fm_token'); localStorage.removeItem('fm_pin'); } catch (e) {}
+  S.token = ''; S.pin = ''; try { localStorage.removeItem('fm_token'); localStorage.removeItem('fm_pin'); Object.keys(localStorage).filter((k) => k.indexOf('fm_ultimo_') === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
   if (u && u.rol !== 'nina') { S.elegido = u.id; S.buf = ''; S.msgPin = r.error; S.d = null; cerrarModal(); pantallaPin(); return true; }
   toast(r.error); borrarSesionLocal(); pantallaQuien(); return true;
 }
@@ -93,8 +93,11 @@ function call(action, p, cb, silencioso) {
   if (!API || API === 'PENDIENTE') { $('app').innerHTML = '<div class="logo">' + logoSvg(120) + tituloLogo() + '<p class="nota">Falta conectar el servidor.</p></div>'; return; }
   if (!silencioso) barra(true);
   FM350_BUSY++;
-  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo(action, p) })
-    .then((r) => r.json())
+  /* 3.64: si la cobertura es mala, no se queda colgado: a los 25 s corta (las lecturas) y se reintenta */
+  const ctl = window.AbortController && ['estado', 'usuarios', 'cal', 'ahora'].indexOf(action) >= 0 ? new AbortController() : null;
+  const corte = ctl ? setTimeout(() => ctl.abort(), 25000) : 0;
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo(action, p), signal: ctl ? ctl.signal : undefined })
+    .then((r) => { clearTimeout(corte); return r.json(); })
     .then((r) => {
       barra(false); delete S.envios[firma];
       if (r && r.error) {
@@ -107,9 +110,10 @@ function call(action, p, cb, silencioso) {
       }
       if (r && r.token) { S.token = r.token; S.pin = ''; S.pinAdulto = ''; guardarSesion(); }
       if (!silencioso && SIN_PILDORA.indexOf(action) < 0) pildora('✓ Guardado', true);
+      if (r && (r.yo || r.modo === 'ava') && !S.comoAva) guardarUltimo(r);
       if (cb) cb(r);
     })
-    .catch((e) => { barra(false); delete S.envios[firma]; if ($('guardando')) $('guardando').className = ''; if (!silencioso) toast('Sin conexión. Inténtalo otra vez.'); }).finally(() => { FM350_BUSY = Math.max(0, FM350_BUSY - 1); });
+    .catch((e) => { clearTimeout(corte); if (action === 'estado' || action === 'usuarios') sinCobertura(action); barra(false); delete S.envios[firma]; if ($('guardando')) $('guardando').className = ''; if (!silencioso) toast('Sin conexión. Inténtalo otra vez.'); }).finally(() => { FM350_BUSY = Math.max(0, FM350_BUSY - 1); });
 }
 function act(a, p, msg, efecto) { call(a, p, (r) => { S.d = r; render(); if (msg) toast(msg); if (efecto) efecto(); }); }
 function refrescar(silencioso) { if (S.comoAva || REC || LL.vivo || (silencioso && (FM350_BUSY || document.hidden || document.querySelector('.pizarra') || Object.keys(S.envios || {}).length))) return; call('estado', {}, (r) => { S.d = r; if (silencioso && editando()) { S.renderPend = true; return; } if (!$('modal').classList.contains('show') && !document.querySelector('.pizarra')) { const y = window.scrollY; render(); if (silencioso) window.scrollTo(0, y); } }, silencioso); }
@@ -243,6 +247,13 @@ function sticker(c, size) {
 function inicio() {
   const inv = new URLSearchParams(location.search).get('inv'); if (inv) { pantallaInvitacion(inv); return; }
   leerSesion();
+  /* 3.64: si ya estás dentro, abre al momento con lo último guardado y pide lo nuevo directamente (antes eran dos viajes al servidor) */
+  if (S.user && S.token) {
+    const ult = leerUltimo();
+    setTimeout(() => { if (ult) { S.d = ult; S.dViejo = true; render(); avisoActualizando(true); } refrescar(); }, 0);
+    setTimeout(() => call('usuarios', {}, (r) => { if (r && r.usuarios) S.users = r.usuarios; }, true), 4000);
+    return;
+  }
   call('usuarios', {}, (r) => { S.users = r.usuarios; if (S.user) refrescar(); else pantallaQuien(); });
 }
 function pantallaQuien() {
@@ -4516,4 +4527,30 @@ function cartaPadel(p) {
     <small>Se juega sola: en cuanto apuntas un pádel en tu calendario, se descuenta. Si lo borras antes, te las devuelve.</small>
     <div class="cp-est">${pr ? `Próximo: <b>${esc(pr.txt)}${pr.inicio ? ' · ' + esc(pr.inicio) : ''}</b> · ya descontado` : 'Sin pádel apuntado estas dos semanas'}</div>
     ${p.deuda ? `<div class="cp-deu">Estás en −${p.deuda} · te faltan ${p.deuda} monedas</div>` : `<div class="cp-ok">✅ Al día · te quedan ${p.saldo}</div>`}</div></div>`;
+}
+
+/* ===== 3.64 · Abrir rápido aunque haya poca cobertura ===== */
+function claveUltimo() { return 'fm_ultimo_' + (S.user || ''); }
+let FM_ULT_T = 0;
+function guardarUltimo(r) {
+  S.dViejo = false; avisoActualizando(false);
+  if (Date.now() - FM_ULT_T < 20000) return; FM_ULT_T = Date.now();
+  try { const t = JSON.stringify({ t: Date.now(), d: r }); if (t.length < 2500000) localStorage.setItem(claveUltimo(), t); } catch (e) { try { localStorage.removeItem(claveUltimo()); } catch (e2) {} }
+}
+function leerUltimo() {
+  try { const o = JSON.parse(localStorage.getItem(claveUltimo()) || 'null'); if (!o || !o.d || Date.now() - o.t > 3 * 864e5) return null; return o.d; } catch (e) { return null; }
+}
+function avisoActualizando(on, txt) {
+  let el = document.getElementById('fm-act');
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'fm-act'; document.body.appendChild(el); }
+  el.textContent = txt || '⏳ Actualizando…';
+}
+let FM_REINT = 0;
+function sinCobertura(action) {
+  if (action === 'usuarios' && S.d) return;
+  if (S.d) { avisoActualizando(true, '📶 Sin cobertura: ves lo último guardado. Reintentando…'); }
+  else toast('Hay poca cobertura. Lo intento otra vez…');
+  clearTimeout(FM_REINT);
+  FM_REINT = setTimeout(() => { if (action === 'usuarios' && !S.d) inicio(); else refrescar(true); }, 10000);
 }

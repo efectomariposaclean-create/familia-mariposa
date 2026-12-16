@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.55';
-const VERSION_APP = '3.64';
+const SERVIDOR_ESPERADO = '3.56';
+const VERSION_APP = '3.65';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -57,7 +57,7 @@ function errorAcceso(r, action) {
   if (r.vincular) { S.msgPin = r.error; S.buf = ''; S.pinAdulto = ''; pantallaVincular(); return true; }
   if (!r.badPin) return false;
   const u = (S.users || []).find((x) => x.id === S.user);
-  S.token = ''; S.pin = ''; try { localStorage.removeItem('fm_token'); localStorage.removeItem('fm_pin'); Object.keys(localStorage).filter((k) => k.indexOf('fm_ultimo_') === 0).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
+  S.token = ''; S.pin = ''; try { localStorage.removeItem('fm_token'); localStorage.removeItem('fm_pin'); Object.keys(localStorage).filter((k) => (k.indexOf('fm_ultimo_') === 0 || k.indexOf('fm_cal_') === 0)).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
   if (u && u.rol !== 'nina') { S.elegido = u.id; S.buf = ''; S.msgPin = r.error; S.d = null; cerrarModal(); pantallaPin(); return true; }
   toast(r.error); borrarSesionLocal(); pantallaQuien(); return true;
 }
@@ -110,6 +110,7 @@ function call(action, p, cb, silencioso) {
       }
       if (r && r.token) { S.token = r.token; S.pin = ''; S.pinAdulto = ''; guardarSesion(); }
       if (!silencioso && SIN_PILDORA.indexOf(action) < 0) pildora('✓ Guardado', true);
+      if (r && (r.yo || r.modo === 'ava')) arreglarNombresTareas(r);
       if (r && (r.yo || r.modo === 'ava') && !S.comoAva) guardarUltimo(r);
       if (cb) cb(r);
     })
@@ -344,7 +345,7 @@ function renderAdulto() {
   h += `<header class="top"><div><div class="sub">${esc(d.diaTxt)}</div><div class="hola">Hola, ${esc(yo.nombre)}</div></div><div class="top-der">${(() => { const n = (d.avisos || []).filter((a) => !a.leido).length; return `<button class="campana" onclick="verAvisos()" aria-label="Avisos">🔔${n ? `<span class="punto">${n}</span>` : ''}</button>`; })()}<button class="avbtn" onclick="perfil()" aria-label="Mi perfil">${avatar(yo, 50)}</button></div></header>${d.prueba ? '<div class="aviso azul prueba-b"><b>🧪 Modo prueba</b>Podéis mandaros cartas los dos el mismo día y no se bloquea nada. Cuando queráis empezar de verdad: tu foto › Empezar de verdad.</div>' : ''}`;
   h += `<div class="saldos"><div class="saldo" role="button" tabindex="0" onclick="verMonedas('${yo.id}')" style="cursor:pointer;background:${claro(yo.color)}"><b style="color:${oscuro(yo.color)}">TÚ</b><span style="color:${yo.saldo < 0 ? '#C62828' : oscuro(yo.color)}">${yo.saldo} <small>monedas</small></span></div>`;
   h += `<div class="saldo" role="button" tabindex="0" onclick="verMonedas('${ot.id}')" style="cursor:pointer;background:${claro(ot.color)}"><b style="color:${oscuro(ot.color)}">${esc(String(ot.nombre).toUpperCase())}</b><span style="color:${ot.saldo < 0 ? '#C62828' : oscuro(ot.color)}">${ot.saldo} <small>monedas</small></span></div></div>`;
-  if (S.tab === 'hoy') h += tarjetaPadel(yo.padel);
+  if (S.tab === 'hoy') h += tarjetaRacha(yo.racha) + tarjetaPadel(yo.padel);
   if (!({ hoy: 1, tareas: 1, listas: 1, cal: 1, cartas: 1, ava: 1, dinero: 1, nos: 1, mas: 1 })[S.tab]) S.tab = 'hoy';
   h += '<main>' + ({ hoy: tabHoy, tareas: tabTareas, listas: tabListas, cal: tabCal, cartas: tabCartas, ava: tabAva, dinero: tabDinero, nos: tabNosotros, mas: tabMas })[S.tab]() + '</main>';
   if (S.tab === 'hoy' || S.tab === 'tareas') h += '<button class="fab" onclick="nuevoMenu()" aria-label="Añadir">+</button>';
@@ -456,7 +457,7 @@ function colorEv(e) {
 function tabHoy() {
   const d = S.d; let h = portadaHoy();
   if (d.yo.pinDefecto) h += `<div class="aviso oro"><b>Cambia tu PIN</b>Aún tienes el PIN de prueba. Toca tu foto, arriba, para cambiarlo.</div>`;
-  if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Canjes bloqueados para toda la familia</b>Hay tareas pasadas de plazo: ${esc(d.bloqueos.join(', '))}. Ponedlas al día para volver a jugar cartas y canjear.</div>`;
+  if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Tus canjes están bloqueados</b>Tienes tareas pasadas de plazo: ${esc(d.bloqueos.join(', '))}. Ponte al día para volver a jugar cartas.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
 
   if (versionMenor(d.version, SERVIDOR_ESPERADO)) h += `<div class="aviso rojo"><b>Falta actualizar el servidor</b>El servidor está en la versión ${esc(d.version || '?')} y la app espera la ${SERVIDOR_ESPERADO}. Pega el código nuevo en Apps Script y publica una Nueva versión: si no, partes nuevas (como el código de la profe) no funcionan.</div>`;
@@ -501,6 +502,8 @@ function tabTareas() {
   h += `<div class="sec-t" id="pt-tareas">Tus tareas de hoy <span>${mias.filter((t) => t.estado !== 'pendiente').length}/${mias.length}</span></div>`;
   const minDe = (q) => d.hoy.filter((t) => t.quien === q || t.quien === 'juntos').reduce((a, t) => a + (t.dur || 0), 0), mY = minDe(d.yo.id), mO = minDe(d.otro.id), hm = (m) => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min';
   if (mY + mO) h += `<div class="carga"><div class="carga-b"><i style="width:${mY / (mY + mO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${mO / (mY + mO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(mY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(mO)}</b></span><button class="mini gris" onclick="preguntar('Recalcular el reparto','Vuelve a repartir lo que queda de hoy según cómo estáis ahora (horario, trabajo en casa, descanso). Lo que ya está hecho no cambia.','Recalcular',()=>act('replanificar',{},'Reparto recalculado'))">🔄 Recalcular</button></div><p class="nota" style="margin:4px 0 0">Cada tarea lleva su tiempo y 10 min de margen. De lunes a viernes, de 9:00 a 16:00, y durante reuniones o servicios, Enrique no tiene tareas de casa.</p></div>`;
+  { const cs = d.semanaCarga || {}, sY = cs[d.yo.id] || 0, sO = cs[d.otro.id] || 0; /* 3.65: balance de la semana */
+    if (sY + sO) h += `<div class="carga sem"><div class="carga-s">📅 Esta semana</div><div class="carga-b"><i style="width:${sY / (sY + sO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${sO / (sY + sO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(sY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(sO)}</b></span><span class="carga-pc">${Math.round(sY / (sY + sO) * 100)}% · ${Math.round(sO / (sY + sO) * 100)}%</span></div></div>`; }
   h += mias.length ? mias.map((t) => filaMia(t, sig && t.id === sig.id && aMin(t.hora) >= 0)).join('') : '<div class="vacio">Hoy no tienes nada asignado.</div>';
   }
   h += '</div><div class="col">';
@@ -588,6 +591,7 @@ function cargarCal() { /* 3.60: solo vale la respuesta del día/semana/mes que s
   calPide = k; setTimeout(() => { if (calPide === k) calPide = ''; }, 15000);
   call('cal', { desde: a, hasta: b }, (r) => {
     if (calPide === k) calPide = '';
+    if (r && !r.error) calCacheGuardar(a, b, r);
     const [a2, b2] = rangoCal(); if (S.calVista + '|' + a2 + '|' + b2 !== k) return;
     S.cal = r; render();
   }, true);
@@ -611,6 +615,7 @@ function tabCal() {
   let tit = S.calVista === 'dia' ? diaLargo(f) : (S.calVista === 'semana' ? `${diaCorto(a)} – ${diaCorto(b)}` : `${MESES[fD(f).getMonth()][0].toUpperCase() + MESES[fD(f).getMonth()].slice(1)} ${fD(f).getFullYear()}`);
   h += `<div class="calnav"><button onclick="calMover(-1)" aria-label="Anterior">‹</button><b>${esc(tit)}</b><button onclick="calMover(1)" aria-label="Siguiente">›</button></div>`;
   h += `<button class="btn sec" onclick="formEvento('${S.calVista === 'dia' ? f : d.fecha}')">+ Añadir al calendario</button>`;
+  if (!S.cal) { const c = calCacheLeer(a, b); if (c) { S.cal = c; setTimeout(cargarCal, 0); } } /* 3.65: al momento con lo último guardado; se actualiza por detrás */
   if (!S.cal) return h + '<p class="nota" style="text-align:center;margin-top:20px">Cargando…</p>';
   const c = S.cal, evDia = (x) => c.eventos.filter((e) => e.fecha === x), taDia = (x) => c.tareas.filter((t) => t.fecha === x);
   if (S.calVista === 'mes') {
@@ -962,7 +967,7 @@ function panelJuegosAdulto(j) {
 function panelMusicaAdulto(x) {
   const l = x.musica || [], fi = x.fichasInfo;
   let h = '';
-  if (fi) h += `<div class="sec-t">📝 Fichas de Ava</div><div class="panel-j"><p class="nota" style="margin:0">Hoy Lumi le recomienda: <b>${fi.recomendadas.map((t) => esc(nombreFichaA(t))).join(', ')}</b>. Abiertas: ${fi.abiertas.length} de ${Object.keys(x.fichasMax || {}).length}${fi.dominadas.length ? ` · Dominadas 👑: ${fi.dominadas.map((t) => esc(nombreFichaA(t))).join(', ')}` : ''}. Las nuevas se abren solas cuando sube de nivel y cambian cada día.</p></div>`;
+  if (fi) h += `<div class="sec-t">📝 Fichas de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 6px">${fi.lenguaHoy ? '✅ Hoy ya ha hecho su ficha de Lengua: juegos abiertos.' : '✏️ Primero una ficha de Lengua: hasta entonces, juegos cerrados.'}</p><p class="nota" style="margin:0">Hoy Lumi le recomienda: <b>${fi.recomendadas.map((t) => esc(nombreFichaA(t))).join(', ')}</b>. Abiertas: ${fi.abiertas.length} de ${Object.keys(x.fichasMax || {}).length}${fi.dominadas.length ? ` · Dominadas 👑: ${fi.dominadas.map((t) => esc(nombreFichaA(t))).join(', ')}` : ''}. Las nuevas se abren solas cuando sube de nivel y cambian cada día.</p></div>`;
   h += panelMediosAdulto(x);
   return h;
 }
@@ -1044,7 +1049,7 @@ async function fichaHechaFoto(inp) { const f = inp.files[0]; if (!f) return; toa
 function verAvisos() {
   const av = S.d.avisos || [];
   let h = '<h3>Avisos</h3>';
-  h += av.length ? '<div class="avisos-l">' + av.map((a) => `<div class="av-item${a.leido ? '' : ' nuevo'}"><b>${esc(a.asunto)}</b><small>${esc(a.ts)}${a.otroVisto === 'si' ? ' · <span class="visto">✓✓ ' + esc(S.d.otro.nombre) + ' lo ha visto</span>' : a.otroVisto === 'no' ? ' · ' + esc(S.d.otro.nombre) + ' aún no lo ha visto' : ''}</small><p>${esc(a.texto).replace(/\n/g, '<br>')}</p></div>`).join('') + '</div>' : '<div class="vacio">No tienes avisos.</div>';
+  h += av.length ? '<div class="avisos-l">' + av.map((a) => String(a.texto || '').indexOf('§TUDIA§') === 0 ? tuDiaVisual(a) : `<div class="av-item${a.leido ? '' : ' nuevo'}"><b>${esc(a.asunto)}</b><small>${esc(a.ts)}${a.otroVisto === 'si' ? ' · <span class="visto">✓✓ ' + esc(S.d.otro.nombre) + ' lo ha visto</span>' : a.otroVisto === 'no' ? ' · ' + esc(S.d.otro.nombre) + ' aún no lo ha visto' : ''}</small><p>${esc(a.texto).replace(/\n/g, '<br>')}</p></div>`).join('') + '</div>' : '<div class="vacio">No tienes avisos.</div>';
   h += `<p class="nota">Por correo te llega ${S.d.modoAvisos === 'todo' ? '<b>todo</b>' : 'solo <b>lo urgente</b> (alertas de Lumi y mensajes de Ava)'}. Lo cambias en tu perfil.</p><button class="btn" onclick="cerrarModal();render()">Cerrar</button>`;
   modal(h);
   if (av.some((a) => !a.leido)) call('avisosLeidos', {}, (r) => { S.d = r; }, true);
@@ -1062,7 +1067,8 @@ function tabCartas() {
   const d = S.d;
   let h = `<p class="nota">Tienes <b>${d.yo.saldo} monedas</b> y en la caja hay <b>${euros(d.caja)}</b>. La primera carta del día gana: quien la recibe no puede contraatacar hasta mañana, y no se puede rechazar.</p>`;
   if (d.cajaMia) h += `<div class="aviso oro"><b>💶 Dinero del juego de este mes</b>Mete 100 € en el sobre del juego y pulsa el botón; así cuenta en la caja.<button class="mini verde" style="margin-top:8px" onclick="act('cajaPuesta',{},'¡Apuntado en la caja!',()=>clink())">Ya lo he metido</button></div>`;
-  if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Cartas bloqueadas</b>Primero hay que ponerse al día: ${esc(d.bloqueos.join(', '))}.</div>`;
+  if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Tus cartas están bloqueadas</b>Primero ponte al día: ${esc(d.bloqueos.join(', '))}.</div>`;
+  if (d.yo.saldo < 0) h += `<div class="aviso rojo"><b>Estás en negativo (${d.yo.saldo})</b>Mientras estés en negativo, tú no puedes canjear cartas. ${esc(d.otro.nombre)} sí puede.</div>`;
   if (d.bloqueado) h += `<div class="aviso oro"><b>Hoy jugó primero ${esc(d.otro.nombre)}</b>Mañana podrás jugar tú.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>Carta de ${esc(nombreDe(c.de))} sin rascar</span></button>`; });
   h += cartaPadel(d.yo.padel);
@@ -1076,7 +1082,7 @@ function tabCartas() {
   return h;
 }
 function htmlCarta(c) {
-  const d = S.d, puede = !d.bloqueos.length && !d.bloqueado && d.yo.saldo >= c.coste && (!c.euros || d.caja >= c.euros);
+  const d = S.d, puede = !d.bloqueos.length && !d.bloqueado && d.yo.saldo >= 0 && d.yo.saldo >= c.coste && (!c.euros || d.caja >= c.euros);
   return `<div class="carta${c.euros ? ' dinero' : ''}">${sticker(c, 84)}<b>${esc(c.nombre)}</b><span class="nota">${esc(descCarta(c))}</span><span class="precio">${c.coste} monedas</span><button class="mini" ${puede ? '' : 'disabled '}data-id="${c.id}" onclick="mandarCarta(this.dataset.id)">Mandar a ${esc(d.otro.nombre)}</button><button class="mini gris" data-id="${c.id}" onclick="verCartaPrevia(this.dataset.id)">👁 Ver cómo le llega</button></div>`;
 }
 function mandarCarta(id) {
@@ -1163,8 +1169,16 @@ function tabAva() {
     h += panelEstrellasAdulto(x);
     h += '</div><div class="col">';
   h += `<div class="sec-t">Mensajes</div><button class="btn" onclick="formMensajeAva()">💌 Mensaje para Ava (Lumi se lo dice)</button>`;
-  const msgs = (x.mensajes || []).slice(0, 8);
-  if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
+  /* 3.65: el mismo mensaje de Ava a papá y a mamá sale una sola vez: «Ava → Papá y Mamá» */
+  const msgs = [], vistos = {};
+  (x.mensajes || []).forEach((m) => {
+    if (m.de !== 'ava') { msgs.push(m); return; }
+    const k = String(m.texto || '').trim() + '|' + String(m.ts || '').slice(0, 16);
+    if (vistos[k]) { if (vistos[k].para !== m.para) vistos[k].paraTxt = 'Papá y Mamá'; return; }
+    vistos[k] = Object.assign({}, m); msgs.push(vistos[k]);
+  });
+  msgs.splice(8);
+  if (msgs.length) h += '<ul class="lista">' + msgs.map((m) => `<li><span><b>${m.de === 'ava' ? 'Ava → ' + esc(m.paraTxt || quienTxt(m.para)) : esc(quienTxt(m.de)) + ' → Ava'}</b><br>${esc(m.texto)}<br><small class="nota">${esc(m.ts)}${m.para === 'ava' ? (m.leido ? ' · leído' : ' · para el ' + esc(m.fecha)) : ''}</small></span>${m.de === 'ava' ? '<button class="mini gris" onclick="formMensajeAva(true)">Contestar</button>' : ''}</li>`).join('') + '</ul>';
 
   h += '<div class="sec-t" id="fm-misiones-hoy">Misiones de Ava <button class="mini" onclick="formTarea(\'ava\')">+ Añadir</button></div><details class="det" open><summary>Su día (misiones)</summary><div class="mis-dia">';
   /* 3.55 · Tabla ordenada: hora · misión · estado · editar, todo alineado */
@@ -1195,7 +1209,7 @@ function tabAva() {
 
   h += '<div class="sec-t">Su tienda</div>';
   d.tienda.forEach((p) => {
-    const ok = !d.bloqueos.length && d.ava.saldo >= p.estrellas && (!p.euros || d.caja >= p.euros);
+    const ok = d.ava.saldo >= p.estrellas && (!p.euros || d.caja >= p.euros);
     const ped = (d.ava.pedidos || {})[p.id];
     h += `<div class="tarea${ped ? ' espera' : ''}"><div class="tinfo"><div class="tnom">${emojiPremio(p)} ${esc(p.nombre)}${ped ? '<span class="etq oro">¡Ava lo ha pedido!</span>' : ''}</div><div class="thora">${p.estrellas} estrellas${p.euros ? ' · ' + euros(p.euros) + ' de la caja' : ''}</div></div><button class="mini" ${ok ? '' : 'disabled '}data-id="${p.id}" onclick="canjear(this.dataset.id)">Canjear</button></div>`;
   });
@@ -2056,6 +2070,12 @@ function cambiaAnimo() {
 }
 function primeroDeberes(que) {
   sonido('burbuja');
+  if (!lenguaHoy()) { /* 3.65: la primera ficha del día, de Lengua */
+    const t = (S.d.fichasInfo || {}).primeraLengua, fx = FICHAS.find((f) => f[1] === t);
+    lumiDice('¡Primero una de letras y luego jugamos!' + (fx ? ' Hoy toca ' + fx[2] + '.' : ''));
+    setTimeout(() => { try { abrirFichas(); } catch (e) {} }, 2200);
+    return;
+  }
   const deb = S.d.tareas.find((t) => /deberes/i.test(t.nombre));
   const f = deb && deb.estado === 'esperando' ? `¡Ya casi, Ava! Papá o mamá tienen que mirar tus deberes. Cuando los aprueben, se abre ${que === 'juegos' ? 'los juegos' : 'la pizarra'}.` : `Primero los deberes, Ava. Cuando los termines y papá o mamá los revisen, ¡${que === 'juegos' ? 'a jugar' : 'a pintar'}!`;
   lumiDice(f);
@@ -2271,7 +2291,8 @@ function lumiPrepara(a) {
     else if (a.que === 'fichas') abrirFichas();
   }, 2800);
 }
-function deberesHechos() { const d = S.d; return !(d.tareas || []).some((t) => /deberes/i.test(t.nombre) && t.estado !== 'aprobada'); }
+function lenguaHoy() { const fi = S.d.fichasInfo; return !fi || fi.lenguaHoy !== false; }
+function deberesHechos() { const d = S.d; return lenguaHoy() && !(d.tareas || []).some((t) => /deberes/i.test(t.nombre) && t.estado !== 'aprobada'); }
 
 /* ---------- fichas y dibujos en la vista de papá y mamá ---------- */
 function fechaCorta(f) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f || '')); return m ? `${+m[3]}/${+m[2]}` : String(f || ''); }
@@ -2438,16 +2459,18 @@ function abrirFichas() {
   const fi = S.d.fichasInfo || { abiertas: FICHAS.map((f) => f[1]).slice(0, 9), dominadas: [], recomendadas: [] }, abre = (t) => fi.abiertas.indexOf(t) >= 0;
   let h = `<div class="barra-p"><b style="font-size:24px;flex:1">Mis fichas</b><button class="pbtn" onclick="cerrarFichas()">Salir</button></div><div class="fichas-menu">`;
   const rec = (fi.recomendadas || []).map((t) => FICHAS.find((f) => f[1] === t)).filter(Boolean);
-  if (rec.length) h += `<h3 style="color:#FF8A3D">⭐ Lumi te recomienda hoy</h3><div class="fgrid rec">` + rec.map((f) => `<button class="ficha-btn" style="background:linear-gradient(135deg,#FF8A3D,#FFC23D)" data-t="${f[1]}" onclick="empezarFicha(this.dataset.t)">${f[2]}<small>${f[3]}</small><small class="nivel-f">${'★'.repeat((S.d.fichasNivel || {})[f[1]] || 1)}</small></button>`).join('') + '</div>';
+  const soloL = fi.lenguaHoy === false;
+  if (soloL) h += `<div class="lengua-1">✏️ <b>¡Primero una de letras y luego jugamos!</b></div>`;
+  if (rec.length) h += `<h3 style="color:#FF8A3D">⭐ Lumi te recomienda hoy</h3><div class="fgrid rec">` + rec.map((f) => `<button class="ficha-btn${soloL && f[0] !== 'lengua' ? ' bloq' : ''}" style="background:linear-gradient(135deg,#FF8A3D,#FFC23D)" data-t="${f[1]}" onclick="${soloL && f[0] !== 'lengua' ? 'fichaPrimeroLengua()' : 'empezarFicha(this.dataset.t)'}">${f[2]}<small>${f[3]}</small><small class="nivel-f">${'★'.repeat((S.d.fichasNivel || {})[f[1]] || 1)}</small></button>`).join('') + '</div>';
   [['lengua', 'Lengua', '#E85D9A'], ['mates', 'Mates', '#4D8DF7']].forEach(([k, n, col]) => {
-    h += `<h3 style="color:${col}">${n}</h3><div class="fgrid">` + FICHAS.filter((f) => f[0] === k && abre(f[1])).map((f) => `<button class="ficha-btn" style="background:${col}" data-t="${f[1]}" onclick="empezarFicha(this.dataset.t)">${f[2]}<small>${f[3]}</small><small class="nivel-f">${fi.dominadas.indexOf(f[1]) >= 0 ? '👑' : '★'.repeat((S.d.fichasNivel || {})[f[1]] || 1)}</small></button>`).join('') + '</div>';
+    h += `<h3 style="color:${col}">${n}</h3><div class="fgrid">` + FICHAS.filter((f) => f[0] === k && abre(f[1])).map((f) => `<button class="ficha-btn${soloL && k !== 'lengua' ? ' bloq' : ''}" style="background:${col}" data-t="${f[1]}" onclick="${soloL && k !== 'lengua' ? 'fichaPrimeroLengua()' : 'empezarFicha(this.dataset.t)'}">${f[2]}<small>${f[3]}</small><small class="nivel-f">${fi.dominadas.indexOf(f[1]) >= 0 ? '👑' : '★'.repeat((S.d.fichasNivel || {})[f[1]] || 1)}</small></button>`).join('') + '</div>';
   });
   const cerr = FICHAS.filter((f) => !abre(f[1]));
   if (cerr.length) h += `<p class="nota" style="text-align:center">🔒 Hay ${cerr.length} fichas nuevas esperando. ¡Se abren solas cuando vayas subiendo de nivel!</p>`;
   h += `<p class="nota" style="text-align:center">Cada ficha terminada te da 1 estrella (hasta 3 al día). Hoy llevas ${S.d.fichasHoy || 0}.</p></div>`;
   div.innerHTML = h; document.body.appendChild(div);
   avaAhora('Fichas', 'eligiendo ficha');
-  hablar(rec.length ? 'Hoy te recomiendo ' + rec.map((f) => f[2]).join(', ') + '. ¿Cuál te apetece?' : '¿Qué ficha te apetece hoy, Ava?');
+  hablar(soloL ? '¡Primero una de letras y luego jugamos!' + (rec[0] ? ' Te recomiendo ' + rec[0][2] + '.' : '') : rec.length ? 'Hoy te recomiendo ' + rec.map((f) => f[2]).join(', ') + '. ¿Cuál te apetece?' : '¿Qué ficha te apetece hoy, Ava?');
 }
 function cerrarFichas() { clearInterval(S.fTimer); pararVoz(); const p = document.querySelector('.fichas'); if (p) p.remove(); render(); }
 function empezarFicha(tipo) {
@@ -2736,7 +2759,8 @@ function abrirDibujos(idDirecto) {
   const div = document.createElement('div'); div.className = 'pizarra musica dibujos-p';
   let aviso = '';
   if (!di.quedanSeg) {
-    if (di.motivo === 'deberes') aviso = '📚 Primero los deberes. Cuando papá o mamá los aprueben, ¡a ver dibujos!';
+    if (di.motivo === 'lengua') aviso = '✏️ ¡Primero una de letras y luego vemos dibujos!';
+    else if (di.motivo === 'deberes') aviso = '📚 Primero los deberes. Cuando papá o mamá los aprueben, ¡a ver dibujos!';
     else if (di.motivo === 'dormir') aviso = '🌙 Ya es tarde. ¡Mañana más dibujos!';
     else if (di.motivo === 'estrellas') aviso = `⭐ Los dibujos cuestan ${di.precio} estrellas. ¡Haz una misión o una ficha!`;
   }
@@ -3319,8 +3343,9 @@ const ESCALA = [[90, 'Sobresaliente', '#1F8A4C'], [75, 'Notable', '#3FA556'], [6
 function panelAsignaturas(x) {
   const niv = x.fichasNivel || {}, max = x.fichasMax || {}, ev = (x.evaluacion || {}).tipos || [], notas = x.notasCole || {}, evs = Object.keys(notas), ult = evs[evs.length - 1];
   const bloque = (k, nom, ico, col) => {
-    const fs = FICHAS.filter((f) => f[0] === k), av = Math.round(100 * fs.reduce((s, f) => s + (niv[f[1]] || 1) / (max[f[1]] || 1), 0) / fs.length);
+    const fs = FICHAS.filter((f) => f[0] === k); let av = Math.round(100 * fs.reduce((s, f) => s + (niv[f[1]] || 1) / (max[f[1]] || 1), 0) / fs.length);
     const e = ev.filter((t) => FICHAS.find((f) => f[1] === t.tipo && f[0] === k) && t.veces >= 1), pct = e.length ? Math.round(e.reduce((s, t) => s + t.pct, 0) / e.length) : null;
+    if (!e.length) av = 0; /* 3.65: sin fichas hechas, el avance es 0 % */
     const esc2 = pct === null ? null : ESCALA.find((q) => pct >= q[0]), nc = ult && notas[ult] ? notas[ult][nom] : '';
     return `<div class="asig-c"><div class="asig-top"><span class="asig-i" style="background:${col}">${ico}</span><b>${nom}</b>${esc2 ? `<span class="asig-n" style="background:${esc2[2]}">${esc2[1]}</span>` : '<span class="asig-n gris">Sin fichas aún</span>'}</div>
       <div class="asig-bar"><i style="width:${av}%;background:${col}"></i></div><small>Avance en el temario de 1º: <b>${av}%</b>${pct !== null ? ` · aciertos a la primera: <b>${pct}%</b>` : ''}</small>
@@ -3391,12 +3416,12 @@ function precargar(lista) { (lista || []).filter((w) => w.tipo === 'audio' && w.
 function burbujaW(w, yo) {
   let c;
   if (w.tipo === 'audio') c = `<button class="wk-play" onclick="oirW('${w.id}')">▶️ Audio · ${w.dur || 1} s${w.de !== yo && !w.escuchado ? ' · nuevo' : ''}</button>`;
-  else if (w.tipo === 'llamada') c = `<span>📞 ${w.de === yo ? 'Llamada sin contestar' : 'Llamada perdida'}</span>`;
+  else if (w.tipo === 'llamada') c = w.n > 1 ? `<span>📞 ${w.n} llamadas ${w.de === yo ? 'sin contestar' : 'perdidas'}${w.de === yo ? '' : ' de ' + esc(nomW(w.de))} (${esc(String(w.ts0).slice(-5))}–${esc(String(w.ts).slice(-5))})</span>` : `<span>📞 ${w.de === yo ? 'Llamada sin contestar' : 'Llamada perdida'}</span>`;
   else c = `<span>${esc(w.texto)}</span>`;
   return `<div class="wk ${w.de === yo ? 'mio' : ''}"><small>${esc(nomW(w.de))} → ${esc(nomW(w.para))} · ${esc(String(w.ts).slice(-5))}</small>${c}${w.enviando ? '<small>⏳ enviando…</small>' : w.de === yo && w.escuchado ? '<small>✓✓ escuchado</small>' : ''}</div>`;
 }
 function panelWalkie(d) {
-  const l = (d.walkie || []).slice(-8);
+  const l = agruparLlamadas(d.walkie || []).slice(-8);
   let h = `<div class="sec-t">📻 Walkie con Ava</div><div class="panel-j"><div class="wk-lista">${l.map((w) => burbujaW(w, d.yo.id)).join('') || '<p class="nota" style="margin:0">Mandaos audios sin WhatsApp: Ava tiene el botón en su tablet.</p>'}</div>`;
   h += `<div class="fila-b"><button class="btn wk-rec" onclick="grabar(this,'ava')">🎤 Mandar audio a Ava</button><button class="btn verde-b" onclick="iniciarLlamada('ava')">📹 Llamar a Ava</button></div><div class="fila2"><input class="campo" id="wk-t" placeholder="O escríbele (Lumi se lo lee)"><button class="btn" onclick="const t=$('wk-t').value.trim();if(t)enviarW({para:'ava',texto:t},{tipo:'texto'})">Enviar</button></div>`;
   return h + '<p class="nota" style="margin:6px 0 0">🔒 Va por vuestra propia app: Ava no puede hablar ni llamar a nadie más.</p></div>';
@@ -3405,7 +3430,8 @@ function avisoLlamada(d) {
   const yo = d.yo && d.yo.id, u = (d.walkie || []).filter((w) => w.de === 'ava' && w.para === yo).slice(-1)[0];
   if (!u || u.tipo !== 'llamada' || String(u.ts).slice(0, 10) !== new Date().toISOString().slice(0, 10)) return '';
   try { if (localStorage.getItem('fm_llq_' + yo) === u.id) return ''; } catch (e) {}
-  return `<div class="aviso rojo aviso-x"><button class="x-cerrar" aria-label="Quitar aviso" onclick="try{localStorage.setItem('fm_llq_${esc(yo)}','${esc(u.id)}')}catch(e){};this.parentNode.remove()">✕</button><b>📞 Ava te ha llamado (${esc(String(u.ts).slice(-5))})</b><button class="mini" style="margin-top:6px" onclick="iniciarLlamada('ava')">📹 Devolver la llamada</button></div>`;
+  const g = agruparLlamadas((d.walkie || []).filter((w) => w.de === 'ava' && w.para === yo)).slice(-1)[0] || u;
+  return `<div class="aviso rojo aviso-x"><button class="x-cerrar" aria-label="Quitar aviso" onclick="try{localStorage.setItem('fm_llq_${esc(yo)}','${esc(u.id)}')}catch(e){};this.parentNode.remove()">✕</button><b>📞 ${g.n > 1 ? g.n + ' llamadas perdidas de Ava (' + esc(String(g.ts0).slice(-5)) + '–' + esc(String(g.ts).slice(-5)) + ')' : 'Ava te ha llamado (' + esc(String(u.ts).slice(-5)) + ')'}</b><button class="mini" style="margin-top:6px" onclick="iniciarLlamada('ava')">📹 Devolver la llamada</button></div>`;
 }
 function walkieAva(d) {
   let h = `<div class="panel"><h3>📻 Hablar con papá y mamá</h3><div class="contactos">`;
@@ -3463,10 +3489,15 @@ const BOT_COLGAR = '<button class="ll-b rojo" onclick="colgarYo()" aria-label="C
 function nombreVer(id) { return S.d.modo === 'ava' ? nomW(id) : id === 'ava' ? 'Ava' : nomW(id); }
 function iniciarLlamada(para) {
   if (LL.vivo) return;
+  if (S.d && S.d.modo === 'ava') { /* 3.65: después de una llamada sin contestar, 2 minutos sin volver a llamar a esa persona (los audios sí) */
+    let cd = 0; try { cd = Number(localStorage.getItem('fm_llcd_' + para) || 0); } catch (e) {}
+    if (Date.now() < cd) { ocupadoAva(para, false); return; }
+  }
   if (!S.d.videoActivo) { if (S.d.modo === 'ava') toast('Las llamadas aún no están listas. Díselo a papá o mamá.'); else modal('<h3>📹 Falta conectar las videollamadas</h3><p class="nota">Es un momento: tu usuario › Ajustes del sistema › 📹 Videollamadas con Ava › pega la clave de Daily y Guardar.</p><button class="btn" onclick="cerrarModal()">Entendido</button>'); return; }
   Object.keys(LL).forEach((k) => delete LL[k]); LL.vivo = true; LL.estado = 'saliente'; LL.con = para;
   LL.media = pedirMedia(); /* el iPhone solo deja encender la cámara en el mismo toque */
   pantallaLlamada('Llamando a ' + nombreVer(para) + '…', 'Esperando a que conteste', BOT_COLGAR, para); timbre('saliente');
+  if (S.d.modo === 'ava') { clearTimeout(LL_T30); LL_T30 = setTimeout(() => { if (LL.vivo && LL.estado === 'saliente' && LL.con === para) ocupadoAva(para, true); }, 30000); }
   rapido('llamar', { para }, (r) => { if (!LL.vivo) { rapido('colgar', { id: r.llamada.id }, null, () => {}); return; } LL.id = r.llamada.id; unirse(r.llamada.url, r.token); },
     (e) => finLlamadaUI('No se ha podido llamar', e));
 }
@@ -3482,6 +3513,7 @@ function manejarLlamada(ll) {
   if (!LL.vivo || LL.id !== ll.id) return;
   if (ll.estado === 'curso' && LL.estado === 'saliente') conectado();
   if (['fin', 'rechazada', 'cancelada', 'perdida'].indexOf(ll.estado) >= 0) {
+    if (S.d.modo === 'ava' && LL.estado === 'saliente' && ll.estado !== 'fin') { ocupadoAva(LL.con, true); return; }
     const otro = nombreVer(LL.con);
     finLlamadaUI({ fin: 'Llamada terminada', rechazada: otro + ' no puede ahora', cancelada: 'Llamada perdida', perdida: LL.estado === 'saliente' ? otro + ' no contesta' : 'Llamada perdida' }[ll.estado], '');
   }
@@ -4511,7 +4543,7 @@ function tarjetaPadel(p) {
   if (!p || (!p.proximos.length && !p.deuda)) return '';
   const pr = p.proximos[0];
   let h = `<div class="padel-c${p.deuda ? ' deuda' : ' ok'}" onclick="verMonedas(S.d.yo.id)"><div class="pc-t"><b>🎾 Pádel</b><span>${p.coste} monedas cada partido</span></div>`;
-  h += p.deuda ? `<div class="pc-g">Estás en <b>−${p.deuda}</b></div><small>Te faltan <b>${p.deuda}</b> monedas para volver a 0. Tareas de casa y listo. Mientras estés en negativo no se pueden canjear cartas.</small>` : `<small>✅ Estás al día: te quedan ${p.saldo} monedas.</small>`;
+  h += p.deuda ? `<div class="pc-g">Estás en <b>−${p.deuda}</b></div><small>Te faltan <b>${p.deuda}</b> monedas para volver a 0. Tareas de casa y listo. Mientras estés en negativo, tú no puedes canjear cartas.</small>` : `<small>✅ Estás al día: te quedan ${p.saldo} monedas.</small>`;
   if (pr) h += `<div class="pc-n">Próximo: <b>${esc(pr.txt)}${pr.inicio ? ' · ' + esc(pr.inicio) : ''}</b> · ya descontado (−${pr.coste})${p.proximos.length > 1 ? ` <small>(+${p.proximos.length - 1} más estas dos semanas)</small>` : ''}</div>`;
   return h + '</div>';
 }
@@ -4526,7 +4558,7 @@ function cartaPadel(p) {
     <div class="cp-txt"><b>Pádel</b><span class="cp-pr">${p.coste} monedas</span>
     <small>Se juega sola: en cuanto apuntas un pádel en tu calendario, se descuenta. Si lo borras antes, te las devuelve.</small>
     <div class="cp-est">${pr ? `Próximo: <b>${esc(pr.txt)}${pr.inicio ? ' · ' + esc(pr.inicio) : ''}</b> · ya descontado` : 'Sin pádel apuntado estas dos semanas'}</div>
-    ${p.deuda ? `<div class="cp-deu">Estás en −${p.deuda} · te faltan ${p.deuda} monedas</div>` : `<div class="cp-ok">✅ Al día · te quedan ${p.saldo}</div>`}</div></div>`;
+    ${p.deuda ? `<div class="cp-deu">Estás en −${p.deuda} · te faltan ${p.deuda} monedas</div><small>Mientras estés en negativo, tú no puedes canjear cartas.</small>` : `<div class="cp-ok">✅ Al día · te quedan ${p.saldo}</div>`}</div></div>`;
 }
 
 /* ===== 3.64 · Abrir rápido aunque haya poca cobertura ===== */
@@ -4553,4 +4585,82 @@ function sinCobertura(action) {
   else toast('Hay poca cobertura. Lo intento otra vez…');
   clearTimeout(FM_REINT);
   FM_REINT = setTimeout(() => { if (action === 'usuarios' && !S.d) inicio(); else refrescar(true); }, 10000);
+}
+
+/* 3.65 · «Despertar a Ava» y «Ava» siempre con mayúscula en los nombres de tareas */
+function arreglarNombresTareas(o, n) {
+  n = n || 0; if (!o || typeof o !== 'object' || n > 5) return;
+  if (Array.isArray(o)) { o.forEach((x) => arreglarNombresTareas(x, n + 1)); return; }
+  if (typeof o.nombre === 'string' && ('estado' in o || 'hora' in o)) o.nombre = o.nombre.replace(/despegar\s+(a\s+)?ava/ig, 'Despertar a Ava').replace(/\bava\b/g, 'Ava');
+  Object.keys(o).forEach((k) => { const v = o[k]; if (v && typeof v === 'object' && k !== 'foto') arreglarNombresTareas(v, n + 1); });
+}
+
+/* 3.65 · Caché del calendario (por rango de días), en memoria y en el móvil */
+const FM_CALC = {};
+function calCacheLeer(a, b) {
+  const k = a + '|' + b; if (FM_CALC[k]) return FM_CALC[k];
+  try { const o = JSON.parse(localStorage.getItem('fm_cal_' + (S.user || '')) || '{}'); if (o[k] && Date.now() - o[k].t < 7 * 864e5) return (FM_CALC[k] = o[k].d); } catch (e) {}
+  return null;
+}
+function calCacheGuardar(a, b, r) {
+  const k = a + '|' + b; FM_CALC[k] = r;
+  try {
+    const clave = 'fm_cal_' + (S.user || ''), o = JSON.parse(localStorage.getItem(clave) || '{}'); o[k] = { t: Date.now(), d: r };
+    Object.keys(o).sort((x, y) => o[y].t - o[x].t).slice(8).forEach((x) => delete o[x]);
+    const t = JSON.stringify(o); if (t.length < 1500000) localStorage.setItem(clave, t); else localStorage.removeItem(clave);
+  } catch (e) {}
+}
+
+/* 3.65 · Walkie de Ava: si no contestan en 30 s, Lumi le propone un audio; 2 min sin volver a llamar a esa persona */
+let LL_T30 = 0;
+function ocupadoAva(para, colgar) {
+  clearTimeout(LL_T30);
+  try { localStorage.setItem('fm_llcd_' + para, String(Date.now() + 120000)); } catch (e) {}
+  const nom = nomW(para), a = /mam|mar[ií]a|abuela|tía|tia/i.test(nom) ? 'a' : 'o';
+  const txt = `${nom} está ocupad${a} ahora, ¿le dejas un audio?`;
+  const boton = `<button class="btn wk-rec ll-audio" onclick="grabar(this,'${esc(para)}')">🎤 Grabar un audio para ${esc(nom)}</button>`;
+  if (colgar && LL.vivo) { const id = LL.id; if (id) rapido('colgar', { id }, null, () => {}); finLlamadaUI(txt, 'Toca el botón y habla. Vuelve a tocar para enviarlo.', boton, 60000); }
+  else { Object.keys(LL).forEach((k) => delete LL[k]); LL.con = para; pantallaLlamada(txt, 'Toca el botón y habla. Vuelve a tocar para enviarlo.', boton + '<button class="btn sec" style="max-width:280px" onclick="const c=$(\'llamada\');if(c)c.remove()">Cerrar</button>', para); }
+  setTimeout(() => { try { hablar(txt); } catch (e) {} }, 500);
+}
+/* Llamadas perdidas seguidas de la misma persona, en un solo aviso: «5 llamadas perdidas de Ava (19:49–19:53)» */
+function agruparLlamadas(lista) {
+  const out = [];
+  lista.forEach((w) => {
+    const u = out[out.length - 1];
+    if (w.tipo === 'llamada' && u && u.tipo === 'llamada' && u.de === w.de && u.para === w.para) { u.n = (u.n || 1) + 1; u.ts = w.ts; u.id = w.id; return; }
+    out.push(w.tipo === 'llamada' ? Object.assign({ n: 1, ts0: w.ts }, w) : w);
+  });
+  return out;
+}
+
+function fichaPrimeroLengua() { sonido('burbuja'); hablar('¡Primero una de letras! Luego puedes hacer esta.'); toast('✏️ Primero una de letras'); }
+
+/* 3.65 · Racha semanal en Hoy */
+function tarjetaRacha(r) {
+  if (!r) return '';
+  const n = r.semanas || 0, fuego = n ? '🔥'.repeat(Math.min(n, 5)) : '🔥';
+  const est = r.fallos ? `<span class="rc-mal">⚠ ${r.fallos} sin hacer a su hora esta semana: este domingo no hay premio</span>` : `<span class="rc-ok">✅ Vas limpio: el domingo +${r.premio}</span>`;
+  return `<div class="racha-c${r.fallos ? ' mal' : ''}"><div class="rc-n"><b>${fuego}</b><span>Racha: <b>${n}</b> ${n === 1 ? 'semana' : 'semanas'}</span></div>${est}${r.rota ? `<small>💔 Se rompió tu racha de ${r.rota} ${r.rota === 1 ? 'semana' : 'semanas'}</small>` : ''}</div>`;
+}
+/* 3.65 · «Tu día» visual: mañana · tarde · noche */
+function icoTarea(n) {
+  const t = String(n || '').toLowerCase();
+  const M = [[/lavadora|secadora|ropa|tender|doblar|plancha/, '🧺'], [/desayuno|cena|comida|cocinar|merienda/, '🍳'], [/llevar|recoger|cole/, '🚗'], [/ducha|baño de ava|pijama/, '🛁'], [/deberes|leer|ficha/, '📚'],
+    [/barrer|fregar|aspirar|suelo/, '🧹'], [/baño|wc|váter/, '🚽'], [/cama|ventilar/, '🛏️'], [/basura|reciclaje/, '🗑️'], [/lavavajillas|platos/, '🍽️'], [/compra/, '🛒'], [/ava|despertar|vestir|preparar a/, '👧'], [/perro|gato|planta/, '🌱']];
+  const x = M.find((m) => m[0].test(t)); return x ? x[1] : '✅';
+}
+function tuDiaVisual(a) {
+  let d = null; try { d = JSON.parse(String(a.texto).slice(7)); } catch (e) {}
+  if (!d) return '';
+  const fila = (x) => `<div class="td-f"><span class="td-h">${esc(x.h || '—')}</span><span class="td-i">${icoTarea(x.n)}</span><span class="td-n">${esc(x.n)}</span>${x.m ? `<span class="td-m">+${x.m}</span>` : ''}</div>`;
+  const tramos = [['🌅', 'Mañana', (x) => x.h && x.h < '14:00'], ['🌆', 'Tarde', (x) => x.h >= '14:00' && x.h < '20:00'], ['🌙', 'Noche', (x) => x.h >= '20:00' || !x.h]];
+  let h = `<div class="av-item tudia${a.leido ? '' : ' nuevo'}"><div class="td-top"><b>☀️ Tu día</b><small>${esc(a.ts)}</small></div>`;
+  h += `<div class="td-kpi"><div><b>${d.enJuego}</b><small>🪙 en juego hoy</small></div><div><b class="${d.saldo < 0 ? 'neg' : ''}">${d.saldo}</b><small>monedas</small></div><div><b>${d.racha}</b><small>🔥 racha</small></div></div>`;
+  if (d.rota) h += `<div class="td-rota">💔 Se rompió tu racha de ${d.rota} ${d.rota === 1 ? 'semana' : 'semanas'}</div>`;
+  if ((d.urgente || []).length) h += `<div class="td-urg"><b>⚠ Lo primero</b>${d.urgente.map((x) => `<div class="td-f"><span class="td-h">${x.atr ? 'hace ' + x.atr + ' d' : esc(x.h || '')}</span><span class="td-i">${icoTarea(x.n)}</span><span class="td-n">${esc(x.n)}</span></div>`).join('')}</div>`;
+  tramos.forEach(([ic, nom, f]) => { const l = (d.tareas || []).filter(f); if (l.length) h += `<div class="td-b"><div class="td-bt">${ic} ${nom}</div>${l.map(fila).join('')}</div>`; });
+  if (!(d.tareas || []).length) h += '<div class="td-b"><div class="td-bt">🎉 Hoy no tienes tareas asignadas</div></div>';
+  if ((d.agenda || []).length) h += `<div class="td-b ag"><div class="td-bt">📅 Agenda</div>${d.agenda.map((x) => `<div class="td-f"><span class="td-h">${esc(x.h || 'Día')}</span><span class="td-n">${esc(x.n)}</span></div>`).join('')}</div>`;
+  return h + '</div>';
 }

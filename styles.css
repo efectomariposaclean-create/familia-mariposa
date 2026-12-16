@@ -1089,3 +1089,9 @@ span.md-b{background:none}
 /* 3.67 · cerrar Recalcular */
 .rc-x{border:0;background:#F1EEF7;color:#3E3A52;border-radius:999px;width:38px;height:38px;font-size:18px;cursor:pointer}
 .rc-luego{margin-top:12px;width:100%}
+
+/* 3.71 · Cómo se juega */
+.reglas{display:flex;flex-direction:column;gap:8px}
+.regla{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start;background:#fff;border:1px solid #ECE8F4;border-radius:16px;padding:10px 12px}
+.rg-i{font-size:26px;line-height:1.2;text-align:center}.regla b{font-family:'Fredoka',sans-serif;font-size:17px}.regla p{margin:3px 0 0;font-size:14px;line-height:1.45;color:#3E3A52}
+.regla ul{margin:4px 0 0;padding-left:18px;font-size:14px;line-height:1.45;color:#3E3A52}.regla li{margin-bottom:3px}

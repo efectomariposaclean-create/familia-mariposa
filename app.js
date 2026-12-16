@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.58';
-const VERSION_APP = '3.70';
+const VERSION_APP = '3.71';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -1806,17 +1806,25 @@ function tabNotas() {
   if (!d.notas.length) h += '<li><span class="nota">No hay notas pendientes.</span></li>';
   return h + '</ul>';
 }
+/* Reglas del juego · cada vez que cambie una regla, se actualiza aquí en la misma versión */
+const REGLAS = [
+  ['🏠', 'Tareas', 'La app reparte sola las tareas según el horario de cada uno. De lunes a viernes, de 9:00 a 16:00, y durante reuniones o servicios, Enrique no tiene tareas de casa. Las tareas de mañana (hacer la cama, ventilar…) van antes de las 9:00 o el fin de semana por la mañana. Marcar una tarea hecha da sus monedas.'],
+  ['✅', 'Validar', 'Lo que marca uno lo valida el otro antes de dormir. Si nadie la valida, cuenta sola. Marcar algo sin hacerlo resta 1 moneda.'],
+  ['⏩', 'Adelantar', 'Si dejas algo hecho antes de su hora (o de otro día), lo marcas y suma sus monedas. Ese día ya no vuelve a salir.'],
+  ['🔄', 'Recalcular', 'Si algo cambia en el día, pulsa «Recalcular». La app pregunta, tarea por tarea, quién la hace: Yo, el otro, Cuidadora o Aplazar. Cada tarea se puede aplazar como máximo 2 veces; después hay que hacerla. Las tareas nunca desaparecen.'],
+  ['🤝', 'Pasar una tarea al otro', ['«No puedo» (trabajo, cita, imprevisto): el otro tiene que aceptar. Si acepta, no pierdes nada y él cobra el doble. Si no acepta, vuelve a ti.', '«No quiero»: pagas 8 monedas (carta «Cambiar una tarea hoy»). Sin monedas, no se puede.']],
+  ['🦸', 'Rescatar', 'Si el otro no hace una tarea a su hora y la haces tú, cobras el doble y él pierde lo que valía. Si llevaba 3 días o más atrasada, cobras el triple.'],
+  ['👫', 'Juntos', 'Si la hacéis entre los dos, cada uno cobra lo normal. «Ava a dormir: cuento y rutina» es de los dos por defecto.'],
+  ['👵', 'Cuidadora o abuelos', 'Si la hace otra persona, nadie gana ni pierde.'],
+  ['⏰', 'Sin hacer', 'Lo diario que se queda sin hacer resta sus monedas por la noche. La ropa y las limpiezas pasan al día siguiente como atrasadas.'],
+  ['🔥', 'Racha semanal', 'Si terminas la semana (lunes a domingo) sin ninguna tarea tuya atrasada, ganas +5 monedas el domingo por la noche. Cada semana seguida suma 1 más (+6, +7…), hasta +10. Cada uno tiene su racha.'],
+  ['🎾', 'Pádel', 'Cada partido de pádel de Enrique en el calendario cuesta 20 monedas y se descuenta solo al apuntarlo. Si lo borras antes, te las devuelve. María no juega al pádel: a ella no se le cobra.'],
+  ['🔒', 'Bloqueo', 'Quien está en negativo o tiene tareas atrasadas (pasadas de su plazo, la ropa 2 días) no puede canjear cartas hasta ponerse al día. El bloqueo es solo para esa persona: el otro juega con normalidad.'],
+  ['🃏', 'Cartas', 'La primera carta del día gana: no se puede rechazar ni contraatacar ese día.'],
+  ['💶', 'Caja', '100 € al mes cada uno. Sin dinero en la caja, no hay vales con dinero.']
+];
 function tabReglas() {
-  return `<h3 style="margin-top:8px">Cómo se juega</h3><ul class="lista">
-  <li><span><b>Tareas.</b> Cada mañana la app reparte las tareas compartidas según quién está en casa. Marcarlas te da monedas.</span></li>
-  <li><span><b>Rescatar.</b> Si el otro no hace una tarea a su hora y la haces tú, cobras el doble y él pierde lo que valía. Si lleva 3 días o más atrasada, cobras el triple.</span></li>
-  <li><span><b>Juntos.</b> Si la hacéis entre los dos, cada uno cobra lo normal.</span></li>
-  <li><span><b>Relevo.</b> Si sabes que no llegas, pide relevo: pagas lo que vale y el otro lo cobra al hacerla.</span></li>
-  <li><span><b>Cuidadora o abuelos.</b> Si la hace otra persona, nadie gana ni pierde.</span></li>
-  <li><span><b>Sin hacer.</b> Lo diario que se queda sin hacer resta sus monedas por la noche. La ropa y las limpiezas pasan al día siguiente como atrasadas.</span></li>
-  <li><span><b>Bloqueo.</b> Si algo pasa de su plazo (la ropa, 2 días), se bloquean las cartas y los canjes de toda la familia hasta ponerse al día.</span></li>
-  <li><span><b>Cartas.</b> La primera carta del día gana: no se puede rechazar ni contraatacar ese día.</span></li>
-  <li><span><b>Caja.</b> 100 € al mes cada uno. Sin dinero en la caja, no hay vales con dinero.</span></li></ul>`;
+  return `<h3 style="margin-top:8px">Cómo se juega</h3><div class="reglas">` + REGLAS.map((r) => `<div class="regla"><span class="rg-i">${r[0]}</span><div><b>${esc(r[1])}</b>${Array.isArray(r[2]) ? '<ul>' + r[2].map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : `<p>${esc(r[2])}</p>`}</div></div>`).join('') + '</div>';
 }
 function perfil() {
   const yo = S.d.yo;

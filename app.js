@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.57';
-const VERSION_APP = '3.66';
+const SERVIDOR_ESPERADO = '3.58';
+const VERSION_APP = '3.67';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -965,7 +965,7 @@ function panelJuegosAdulto(j) {
 function panelMusicaAdulto(x) {
   const l = x.musica || [], fi = x.fichasInfo;
   let h = '';
-  if (fi) h += `<div class="sec-t">📝 Fichas de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 6px">${fi.lenguaHoy ? '✅ Hoy ya ha hecho su ficha de Lengua: juegos abiertos.' : '✏️ Primero una ficha de Lengua: hasta entonces, juegos cerrados.'}</p><p class="nota" style="margin:0">Hoy Lumi le recomienda: <b>${fi.recomendadas.map((t) => esc(nombreFichaA(t))).join(', ')}</b>. Abiertas: ${fi.abiertas.length} de ${Object.keys(x.fichasMax || {}).length}${fi.dominadas.length ? ` · Dominadas 👑: ${fi.dominadas.map((t) => esc(nombreFichaA(t))).join(', ')}` : ''}. Las nuevas se abren solas cuando sube de nivel y cambian cada día.</p></div>`;
+  if (fi) h += `<div class="sec-t">📝 Fichas de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 6px">${fi.lenguaHoy ? '✅ Hoy ya ha hecho su ficha de Lengua: juegos abiertos.' : '✏️ Primero una ficha de Lengua: hasta entonces, juegos cerrados.'}</p><p class="nota" style="margin:0">Hoy Lumi le recomienda: <b>${recFichas(fi).map((t) => esc(nombreFichaA(t))).join(', ')}</b>. Abiertas: ${fi.abiertas.length} de ${Object.keys(x.fichasMax || {}).length}${fi.dominadas.length ? ` · Dominadas 👑: ${fi.dominadas.map((t) => esc(nombreFichaA(t))).join(', ')}` : ''}. Las nuevas se abren solas cuando sube de nivel y cambian cada día.</p></div>`;
   h += panelMediosAdulto(x);
   return h;
 }
@@ -2456,7 +2456,7 @@ function abrirFichas() {
   const div = document.createElement('div'); div.className = 'pizarra fichas';
   const fi = S.d.fichasInfo || { abiertas: FICHAS.map((f) => f[1]).slice(0, 9), dominadas: [], recomendadas: [] }, abre = (t) => fi.abiertas.indexOf(t) >= 0;
   let h = `<div class="barra-p"><b style="font-size:24px;flex:1">Mis fichas</b><button class="pbtn" onclick="cerrarFichas()">Salir</button></div><div class="fichas-menu">`;
-  const rec = (fi.recomendadas || []).map((t) => FICHAS.find((f) => f[1] === t)).filter(Boolean);
+  const rec = recFichas(fi).map((t) => FICHAS.find((f) => f[1] === t)).filter(Boolean);
   const soloL = fi.lenguaHoy === false;
   if (soloL) h += `<div class="lengua-1">✏️ <b>¡Primero una de letras y luego jugamos!</b></div>`;
   if (rec.length) h += `<h3 style="color:#FF8A3D">⭐ Lumi te recomienda hoy</h3><div class="fgrid rec">` + rec.map((f) => `<button class="ficha-btn${soloL && f[0] !== 'lengua' ? ' bloq' : ''}" style="background:linear-gradient(135deg,#FF8A3D,#FFC23D)" data-t="${f[1]}" onclick="${soloL && f[0] !== 'lengua' ? 'fichaPrimeroLengua()' : 'empezarFicha(this.dataset.t)'}">${f[2]}<small>${f[3]}</small><small class="nivel-f">${'★'.repeat((S.d.fichasNivel || {})[f[1]] || 1)}</small></button>`).join('') + '</div>';
@@ -4690,30 +4690,48 @@ function tuDiaVisual(a) {
 
 /* ================= 3.66 · La app se organiza sola ================= */
 /* «🔄 Recalcular»: primero reparte sola; lo que no cabe o está atrasado, una a una con botones grandes */
+function rcNecesitan(d) {
+  const yo = d.yo.id;
+  const l = d.hoy.filter((t) => t.estado === 'pendiente' && t.quien !== 'ava' && (t.conflicto || t.quien === 'reparto' || (t.valida === 'rechazada' && t.quien === yo)))
+    .concat((d.atrasadas || []).filter((t) => t.quien !== 'ava' && (t.quien === yo || t.quien === 'reparto' || t.quien === 'juntos')));
+  const v = {}; return l.filter((t) => !v[t.id] && (v[t.id] = 1)).map((t) => t.id);
+}
+/* 3.67: se abre al momento con lo que hay; el reparto y las respuestas se guardan por detrás */
+let RC_COLA = Promise.resolve();
+function rcEnviar(a, p) {
+  RC_COLA = RC_COLA.then(() => new Promise((ok) => { call(a, p, (r) => { if (r && (r.yo || r.hoy)) { S.d = r; if (!$('modal').classList.contains('show')) render(); } ok(); }, true); setTimeout(ok, 40000); }));
+}
 function recalcularPreguntas() {
   cerrarModal();
-  call('replanificar', {}, (r) => {
-    S.d = r; render();
-    const d = S.d, yo = d.yo.id, f = d.fecha;
-    const lista = d.hoy.filter((t) => t.estado === 'pendiente' && t.quien !== 'ava' && (t.conflicto || t.quien === 'reparto' || (t.valida === 'rechazada' && t.quien === yo)))
-      .concat((d.atrasadas || []).filter((t) => t.quien !== 'ava' && (t.quien === yo || t.quien === 'reparto' || t.quien === 'juntos')));
-    const vistos = {}; S.rcLista = lista.filter((t) => !vistos[t.id] && (vistos[t.id] = 1)).map((t) => t.id); S.rcN = S.rcLista.length; S.rcHechas = 0;
-    if (!S.rcLista.length) { toast('✅ Todo organizado: nada que decidir'); return; }
-    rcPaso();
-  });
+  S.rcLista = rcNecesitan(S.d); S.rcN = S.rcLista.length;
+  RC_COLA = RC_COLA.then(() => new Promise((ok) => {
+    call('replanificar', {}, (r) => {
+      if (r && r.yo) {
+        S.d = r; const siguen = rcNecesitan(r), actual = S.rcLista[0];
+        S.rcLista = S.rcLista.filter((id) => id === actual || siguen.indexOf(id) >= 0).concat(siguen.filter((id) => S.rcLista.indexOf(id) < 0 && !(S.rcHechos || {})[id]));
+        S.rcN = Object.keys(S.rcHechos || {}).length + S.rcLista.length;
+        if (!$('modal').classList.contains('show')) { render(); if (S.rcLista.length && S.rcAbierto) rcPaso(); else if (S.rcAbierto && !S.rcLista.length) { S.rcAbierto = false; toast('✅ Todo organizado: nada que decidir'); } }
+      }
+      ok();
+    }, true);
+    setTimeout(ok, 40000);
+  }));
+  S.rcHechos = {}; S.rcAbierto = true;
+  if (!S.rcLista.length) { toast('🔄 Recolocando… Si algo no cabe, te pregunto'); S.rcAbierto = true; return; }
+  rcPaso();
 }
 function rcTarea(id) { const d = S.d; return d.hoy.concat(d.atrasadas || []).find((t) => t.id === id); }
 function rcPaso() {
   let t = null;
   while (S.rcLista.length && !(t = rcTarea(S.rcLista[0]))) S.rcLista.shift();
-  if (!t) { cerrarModal(); toast('✅ Listo: todo organizado'); render(); return; }
-  const d = S.d, n = S.rcN - S.rcLista.length + 1, apl = t.aplazada || 0;
+  if (!t) { cerrarModal(); S.rcAbierto = false; toast('✅ Listo: todo organizado'); render(); return; }
+  const d = S.d, n = Math.max(1, S.rcN - S.rcLista.length + 1), apl = t.aplazada || 0;
   const motivo = t.valida === 'rechazada' ? `${esc(d.otro.nombre)} no puede` : t.dias ? `Atrasada ${t.dias} ${t.dias === 1 ? 'día' : 'días'}` : t.quien === 'reparto' ? 'No cabe hoy en ningún hueco' : `${esc(quienTxt(t.quien))} está ocupado a esa hora`;
-  modal(`<div class="rc"><div class="rc-top"><span>${n} de ${S.rcN}</span><button class="x-cerrar" onclick="cerrarModal();render()">✕</button></div>
+  modal(`<div class="rc"><div class="rc-top"><span>${n} de ${S.rcN}</span><button class="rc-x" aria-label="Cerrar" onclick="rcLuego()">✕</button></div>
     <div class="rc-ico">${icoTarea(t.nombre)}</div><h3>${esc(t.nombre)}</h3>
     <p class="rc-mot">${t.hora ? esc(t.hora) + ' · ' : ''}${motivo}${apl ? ` · <b>aplazada ${apl}/2</b>` : ''}</p>
     <div class="rc-b"><button class="rc-q yo" onclick="rcDecidir('yo')">🙋 Yo</button><button class="rc-q otro" onclick="rcDecidir('otro')">${esc(d.otro.nombre)}</button>
-    <button class="rc-q cui" onclick="rcDecidir('cuidadora')">👩‍🍼 Cuidadora</button>${apl < 2 ? `<button class="rc-q apl" onclick="rcAplazar()">📅 Aplazar</button>` : '<div class="rc-max">Ya se aplazó 2 veces: hoy hay que hacerla</div>'}</div></div>`);
+    <button class="rc-q cui" onclick="rcDecidir('cuidadora')">👩‍🍼 Cuidadora</button>${apl < 2 ? `<button class="rc-q apl" onclick="rcAplazar()">📅 Aplazar</button>` : '<div class="rc-max">Ya se aplazó 2 veces: hoy hay que hacerla</div>'}</div><button class="btn sec rc-luego" onclick="rcLuego()">Luego</button></div>`);
 }
 function rcAplazar() {
   const f = S.d.fecha;
@@ -4723,7 +4741,9 @@ function rcAplazar() {
 }
 function rcDecidir(que, extra) {
   const id = S.rcLista[0]; if (!id) return;
-  call('decidir', Object.assign({ id, que }, extra || {}), (r) => { S.d = r; S.rcLista.shift(); sonido('pop'); rcPaso(); });
+  S.rcHechos = S.rcHechos || {}; S.rcHechos[id] = 1; S.rcLista.shift(); sonido('pop');
+  rcEnviar('decidir', Object.assign({ id, que }, extra || {}));
+  rcPaso();
 }
 /* Pasar una tarea: «No puedo» (el otro acepta, sin penalización) o «No quiero» (carta de 8 monedas) */
 function pasarTarea(id) {
@@ -4745,3 +4765,14 @@ function verAdelantar() {
     <button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
 }
 function hacerAdelantada(i) { const x = S.adelL[i]; if (!x) return; cerrarModal(); act('adelantar', x.id ? { id: x.id } : { tareaId: x.tareaId, fecha: x.fecha }, '⏩ ¡Adelantada! Cuando ' + S.d.otro.nombre + ' la valide, suma sus monedas'); }
+
+function rcLuego() { S.rcAbierto = false; S.rcLista = []; cerrarModal(); render(); }
+
+/* 3.67: si el servidor no trae recomendación, se calcula aquí (la primera, de Lengua) */
+function recFichas(fi) {
+  let r = (fi.recomendadas || []).filter((t) => FICHAS.find((f) => f[1] === t));
+  const ab = (fi.abiertas || []).filter((t) => FICHAS.find((f) => f[1] === t)), esL = (t) => (FICHAS.find((f) => f[1] === t) || [])[0] === 'lengua';
+  if (!r.length) { const L = ['bd', 'silabas', 'letras', 'leer', 'ordenar', 'rimas', 'frases'].filter((t) => ab.indexOf(t) >= 0), M = ab.filter((t) => !esL(t)); r = [L[0], M[0], L[1]].filter(Boolean); }
+  const l1 = r.find(esL) || ab.find(esL); if (l1) r = [l1].concat(r.filter((t) => t !== l1));
+  return r.slice(0, 3);
+}

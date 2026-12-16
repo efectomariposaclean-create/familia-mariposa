@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.58';
-const VERSION_APP = '3.69';
+const VERSION_APP = '3.70';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -4290,16 +4290,16 @@ function cargarPortada() {
   const d = S.d, desde = masDias(d.fecha, 1), hasta = masDias(d.fecha, 3);
   if (S.ptPidiendo || (S.calHoy && S.calHoy.desde === desde)) return;
   S.ptPidiendo = true;
-  call('cal', { desde, hasta }, (r) => { S.ptPidiendo = false; if (r && r.eventos) { S.calHoy = { desde, eventos: r.eventos, horario: r.horario || [] }; if (S.tab === 'hoy' && !$('modal').classList.contains('show')) { const y = window.scrollY; render(); window.scrollTo(0, y); } } }, true);
+  call('cal', { desde, hasta }, (r) => { S.ptPidiendo = false; if (r && r.eventos) { S.calHoy = { desde, eventos: r.eventos, horario: r.horario || [] }; try { localStorage.setItem('fm_calhoy_' + (S.user || ''), JSON.stringify(S.calHoy)); } catch (e) {} if (S.tab === 'hoy' && !$('modal').classList.contains('show')) { const y = window.scrollY; render(); window.scrollTo(0, y); } } }, true);
   setTimeout(() => { S.ptPidiendo = false; }, 20000);
 }
-function ptDia(f, evs, i) {
+function ptDia(f, evs, i, cargando) {
   const fd = fD(f), dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   const et = i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : 'Pasado mañana';
   const titulo = fd.getDate() + ' de ' + MESES[fd.getMonth()];
   const max = 4, l = evs.slice(0, max);
   let h = `<button class="pt-dia pt-c${i % 4}" onclick="calDiaDesdeHoy('${f}')"><span class="pt-et">${i < 3 ? et + ' · ' : ''}${dias[fd.getDay()]}</span><span class="pt-fecha">${titulo}</span><span class="pt-evs">`;
-  if (!l.length) h += `<span class="pt-vacio">Día tranquilo: nada en el calendario</span>`;
+  if (!l.length) h += cargando ? `<span class="pt-vacio">⏳ Cargando…</span>` : `<span class="pt-vacio">Día tranquilo: nada en el calendario</span>`;
   l.forEach((e) => { h += `<span class="pt-ev"><i style="background:${colorEv(e)}"></i><span><b>${esc(e.titulo)}</b><small>${esc(quienTxt(e.quien))}${e.inicio ? ' · ' + esc(e.inicio) + (e.fin ? ' – ' + esc(e.fin) : '') : ' · todo el día'}</small></span></span>`; });
   if (evs.length > max) h += `<span class="pt-mas">y ${evs.length - max} más</span>`;
   return h + `</span>${i === 0 ? FM_MARIPOSA : ''}</button>`;
@@ -4310,11 +4310,17 @@ function portadaHoy() {
   const d = S.d; if (!d || !d.yo) return '';
   cargarPortada();
   const dias = [[d.fecha, agendaOrdenada((d.eventosHoy || []).filter((e) => e.origen !== 'horario'), [])]];
+  /* 3.70: mientras llegan los datos, lo último guardado; si no hay nada guardado, «Cargando…» (nunca «Día tranquilo» por error) */
+  const fresco = S.calHoy && S.calHoy.desde === masDias(d.fecha, 1);
+  let c = fresco ? S.calHoy : null;
+  if (!c) { try { c = JSON.parse(localStorage.getItem('fm_calhoy_' + (S.user || '')) || 'null'); } catch (e) {} }
+  if (!c) { const m = calCacheLeer(masDias(d.fecha, 1), masDias(d.fecha, 3)); if (m && m.eventos) c = { eventos: m.eventos, horario: m.horario || [] }; }
+  const tiene = (f) => c && (c.desde ? c.desde <= f && f <= masDias(c.desde, 2) : true);
   for (let i = 1; i <= 3; i++) {
-    const f = masDias(d.fecha, i), c = S.calHoy;
-    dias.push([f, c ? agendaOrdenada(c.eventos.filter((e) => e.fecha === f && e.origen !== 'horario'), c.horario.filter((y) => y.fecha === f)) : []]);
+    const f = masDias(d.fecha, i);
+    dias.push([f, tiene(f) ? agendaOrdenada(c.eventos.filter((e) => e.fecha === f && e.origen !== 'horario'), (c.horario || []).filter((y) => y.fecha === f)) : [], !fresco && !tiene(f)]);
   }
-  let h = '<section class="portada"><div class="pt-carrusel" onscroll="ptPuntos(this)">' + dias.map((x, i) => ptDia(x[0], x[1], i)).join('') + '</div>';
+  let h = '<section class="portada"><div class="pt-carrusel" onscroll="ptPuntos(this)">' + dias.map((x, i) => ptDia(x[0], x[1], i, x[2] || (i === 0 && S.dViejo && !(x[1] || []).length))).join('') + '</div>';
   h += '<div class="pt-puntos" aria-hidden="true">' + dias.map((x, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('') + '</div>';
   const mias = (d.hoy || []).filter((t) => t.quien === d.yo.id), hechas = mias.filter((t) => t.estado !== 'pendiente').length;
   const av = d.avaHoy || [], avHechas = av.filter((t) => t.estado === 'aprobada').length;

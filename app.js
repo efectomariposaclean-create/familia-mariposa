@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.58';
-const VERSION_APP = '3.68';
+const VERSION_APP = '3.69';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -3804,7 +3804,9 @@ function cartaNueva(d) {
 }
 function avisoCarta(d) {
   const c = cartaNueva(d); if (!c) return '';
-  if (!S.cartaVista) { S.cartaVista = c.id; setTimeout(() => verCartaNueva(c.id), 600); }
+  /* 3.69: la ventana sale sola solo la primera vez; luego sigue el aviso en Hoy y en Ava → Cartas */
+  let vista = false; try { vista = !!localStorage.getItem('fm_cartapop_' + d.yo.id + '_' + c.id); } catch (e) {}
+  if (!S.cartaVista && !vista) { S.cartaVista = c.id; try { localStorage.setItem('fm_cartapop_' + d.yo.id + '_' + c.id, '1'); } catch (e) {} setTimeout(() => verCartaNueva(c.id), 600); }
   return `<div class="aviso-cartaN aviso-x"><button class="x-cerrar" aria-label="Quitar aviso" onclick="cartaOk('${esc(c.id)}');this.parentNode.remove()">✕</button><b>💌 ¡Ava ha escrito su carta a ${esc(c.para)}!</b><span>${esc(String(c.texto).slice(0, 90))}${String(c.texto).length > 90 ? '…' : ''}</span><div class="fila-b"><button class="mini" onclick="verCartaNueva('${esc(c.id)}')">👀 Verla</button><button class="mini verde" onclick="descargarCarta('${esc(c.id)}')">📄 Descargar la carta (PDF)</button></div></div>`;
 }
 function verCartaNueva(id) {

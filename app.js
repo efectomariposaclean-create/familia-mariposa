@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.58';
-const VERSION_APP = '3.67';
+const VERSION_APP = '3.68';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -111,6 +111,7 @@ function call(action, p, cb, silencioso) {
       if (r && r.token) { S.token = r.token; S.pin = ''; S.pinAdulto = ''; guardarSesion(); }
       if (!silencioso && SIN_PILDORA.indexOf(action) < 0) pildora('✓ Guardado', true);
       if (r && (r.yo || r.modo === 'ava')) arreglarNombresTareas(r);
+      if (r && (r.yo || r.modo === 'ava')) normFichas(r);
       if (r && (r.yo || r.modo === 'ava') && !S.comoAva) guardarUltimo(r);
       if (cb) cb(r);
     })
@@ -251,7 +252,7 @@ function inicio() {
   /* 3.64: si ya estás dentro, abre al momento con lo último guardado y pide lo nuevo directamente (antes eran dos viajes al servidor) */
   if (S.user && S.token) {
     const ult = leerUltimo();
-    setTimeout(() => { if (ult) { S.d = ult; S.dViejo = true; render(); avisoActualizando(true); } refrescar(); }, 0);
+    setTimeout(() => { if (ult) { normFichas(ult); S.d = ult; S.dViejo = true; render(); avisoActualizando(true); } refrescar(); }, 0);
     setTimeout(() => call('usuarios', {}, (r) => { if (r && r.usuarios) S.users = r.usuarios; }, true), 4000);
     return;
   }
@@ -4775,4 +4776,22 @@ function recFichas(fi) {
   if (!r.length) { const L = ['bd', 'silabas', 'letras', 'leer', 'ordenar', 'rimas', 'frases'].filter((t) => ab.indexOf(t) >= 0), M = ab.filter((t) => !esL(t)); r = [L[0], M[0], L[1]].filter(Boolean); }
   const l1 = r.find(esL) || ab.find(esL); if (l1) r = [l1].concat(r.filter((t) => t !== l1));
   return r.slice(0, 3);
+}
+
+/* 3.68 · Las recomendaciones de Lumi nunca vacías, ni para los padres ni en la tablet de Ava */
+function normFichasInfo(fi) {
+  fi = fi || {};
+  const ids = FICHAS.map((f) => f[1]), nuevas = ['rimas', 'frases', 'reloj', 'decenas'];
+  let ab = (fi.abiertas || []).filter((t) => ids.indexOf(t) >= 0);
+  if (!ab.length) ab = ids.filter((t) => nuevas.indexOf(t) < 0);
+  fi.abiertas = ab; fi.dominadas = (fi.dominadas || []).filter((t) => ids.indexOf(t) >= 0);
+  fi.recomendadas = recFichas(fi);
+  if (!fi.primeraLengua) fi.primeraLengua = fi.recomendadas[0] || 'bd';
+  return fi;
+}
+function normFichas(r) {
+  try {
+    if (r.avaExtra) r.avaExtra.fichasInfo = normFichasInfo(r.avaExtra.fichasInfo);
+    if (r.modo === 'ava' || r.fichasInfo) r.fichasInfo = normFichasInfo(r.fichasInfo);
+  } catch (e) {}
 }

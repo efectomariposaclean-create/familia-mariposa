@@ -1069,3 +1069,19 @@ span.md-b{background:none}
 .td-f{display:grid;grid-template-columns:52px 26px minmax(0,1fr) auto;align-items:center;gap:4px;padding:3px 0;border-bottom:1px solid #F0EDF6;font-size:14px}
 .td-h{font-size:12px;font-weight:700;color:#5E5878}.td-i{font-size:16px;text-align:center}.td-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.td-m{font-size:12px;font-weight:700;color:#7A5200;background:#FFF1CC;border-radius:999px;padding:1px 7px}
 .td-b.ag .td-f{grid-template-columns:52px minmax(0,1fr)}
+
+/* 3.66 · Recalcular, pasar tarea, adelantar */
+.rc{display:flex;flex-direction:column;align-items:center;text-align:center}
+.rc-top{display:flex;justify-content:space-between;align-items:center;width:100%;font-weight:700;color:#5E5878;font-size:13px}
+.rc-ico{font-size:52px;margin:6px 0 0}.rc h3{margin:6px 0 2px;font-size:22px}.rc-mot{color:#5E5878;font-size:14px;margin:0 0 12px}
+.rc-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.rc-q{border:0;border-radius:18px;padding:18px 10px;font-family:'Fredoka',sans-serif;font-size:20px;font-weight:600;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:74px;justify-content:center}
+.rc-q small{font-family:inherit;font-size:12px;font-weight:500;opacity:.92;line-height:1.25}
+.rc-q.yo{background:#7C5CFF}.rc-q.otro{background:#3BA55C}.rc-q.cui{background:#E0A100}.rc-q.apl{background:#4D8DF7}.rc-q.dia{background:#5E5878;position:relative;overflow:hidden}
+.rc-q.dia input{position:absolute;inset:0;opacity:0;cursor:pointer}.rc-q:disabled{opacity:.4}
+.rc-max{grid-column:span 2;background:#FDECEC;color:#B71C1C;border-radius:14px;padding:12px;font-weight:700;font-size:14px}
+.rc-nota{background:#EEF4FF;border:1px solid #CFE0FB;border-radius:14px;padding:10px 12px;margin:8px 0;font-size:14px;cursor:pointer}
+.etq.apl{background:#E3ECFD;color:#1D4C9E}
+.adel-btn{margin:6px 0}
+.adel-f{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;gap:8px;align-items:center;width:100%;background:#fff;border:1px solid #ECE8F4;border-radius:14px;padding:10px;margin:0 0 6px;text-align:left;cursor:pointer;font-size:15px}
+.adel-f span{font-size:20px}.adel-f small{color:#5E5878;font-size:12px}.adel-f i{font-style:normal;font-weight:700;color:#7A5200;background:#FFF1CC;border-radius:999px;padding:2px 8px;font-size:12px}

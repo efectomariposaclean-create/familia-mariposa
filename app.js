@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.56';
-const VERSION_APP = '3.65';
+const SERVIDOR_ESPERADO = '3.57';
+const VERSION_APP = '3.66';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -379,7 +379,7 @@ function filaMia(t, marcaAhora) {
   let h = `<div class="tarea${hecho ? ' ok' : ''}${espera || t.estado === 'pideRelevo' ? ' espera' : ''}${t.estado === 'saltada' ? ' saltada' : ''}${marcaAhora ? ' ahora' : ''}${sem ? ' t-' + sem : ''}">`;
   const puede = (['pendiente', 'hecha'].includes(t.estado) && t.hechoPor !== 'juntos') || (espera && t.hechoPor === S.d.yo.id);
   h += `<button class="check" ${puede ? '' : 'disabled '}data-id="${t.id}" onclick="marcar(this.dataset.id)" aria-label="Marcar hecha">${hecho ? '✓' : espera ? '⏳' : ''}</button>`;
-  h += `<div class="tinfo"><div class="tnom">${esc(t.nombre)}${marcaAhora ? '<span class="etq ahora">AHORA</span>' : ''}${t.auto ? '<span class="etq gris">te tocó</span>' : ''}</div><div class="thora">${esc(t.hora || 'Durante el día')}${t.dur ? ' · ⏱ ' + t.dur + ' min' : ''}${extra ? ' · ' + esc(extra) : ''}${sem === 'tarde' ? ' · <b>⚠ debería estar hecha</b>' : sem === 'cerca' ? ' · <b>se acerca la hora</b>' : ''}</div></div>`;
+  h += `<div class="tinfo"><div class="tnom">${esc(t.nombre)}${marcaAhora ? '<span class="etq ahora">AHORA</span>' : ''}${t.auto ? '<span class="etq gris">te tocó</span>' : ''}${t.aplazada ? `<span class="etq apl">aplazada ${t.aplazada}/2</span>` : ''}</div><div class="thora">${esc(t.hora || 'Durante el día')}${t.dur ? ' · ⏱ ' + t.dur + ' min' : ''}${extra ? ' · ' + esc(extra) : ''}${sem === 'tarde' ? ' · <b>⚠ debería estar hecha</b>' : sem === 'cerca' ? ' · <b>se acerca la hora</b>' : ''}</div></div>`;
   h += `<span class="coin">+${t.monedas}</span>`;
   if (t.estado === 'pendiente' || t.estado === 'pideRelevo') h += `<button class="mas" data-id="${t.id}" onclick="opciones(this.dataset.id)" aria-label="Más opciones">⋯</button>`;
   return h + '</div>';
@@ -483,14 +483,10 @@ function tabTareas() {
   }
   h += '<div class="cols"><div class="col">';
   if (v === 'mias') {
-  const conf = d.hoy.filter((t) => t.conflicto);
-  if (conf.length) {
-    h += '<div class="sec-t">Hay que decidir</div>';
-    conf.sort(ordenHora).forEach((t) => {
-      const motivo = t.quien === 'reparto' ? 'Nadie está libre a esa hora' : `${quienTxt(t.quien)} está ocupado a esa hora`;
-      h += `<div class="tarea atras"><div class="tinfo"><div class="tnom">${esc(t.nombre)}</div><div class="thora">${esc(t.hora || '')} · ${esc(motivo)}</div></div><button class="mini" data-id="${t.id}" onclick="act('tomar',{id:this.dataset.id},'¡Te encargas tú!')">Yo</button><button class="mini gris" data-id="${t.id}" onclick="act('cuidadora',{id:this.dataset.id},'Anotado: cuidadora o abuelos')">Cuidadora</button></div>`;
-    });
-  }
+  /* 3.57: la app reparte sola; solo pregunta si tú pulsas «🔄 Recalcular» */
+  const conf = d.hoy.filter((t) => t.conflicto || (t.estado === 'pendiente' && t.valida === 'rechazada' && t.quien === d.yo.id));
+  if (conf.length) h += `<div class="rc-nota" onclick="recalcularPreguntas()">🔄 ${conf.length} ${conf.length === 1 ? 'tarea no cabe' : 'tareas no caben'} hoy · <b>Recalcular</b></div>`;
+  h += `<button class="btn sec adel-btn" onclick="verAdelantar()">⏩ Dejar hecho algo de antes</button>`;
   if (false && d.eventosHoy.length) {
     h += '<div class="sec-t">Agenda de hoy</div><div class="agenda">';
     d.eventosHoy.forEach((e) => { h += `<div class="chip" style="border-left-color:${colorEv(e)}"><b>${esc(e.inicio ? e.inicio + (e.fin ? '–' + e.fin : '') : 'Todo el día')} · ${esc(quienTxt(e.quien))}</b>${esc(e.titulo)}</div>`; });
@@ -501,8 +497,8 @@ function tabTareas() {
   const sig = mias.find((t) => t.estado === 'pendiente' && (aMin(t.hora) < 0 || aMin(t.hora) >= ahoraM - 30));
   h += `<div class="sec-t" id="pt-tareas">Tus tareas de hoy <span>${mias.filter((t) => t.estado !== 'pendiente').length}/${mias.length}</span></div>`;
   const minDe = (q) => d.hoy.filter((t) => t.quien === q || t.quien === 'juntos').reduce((a, t) => a + (t.dur || 0), 0), mY = minDe(d.yo.id), mO = minDe(d.otro.id), hm = (m) => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min';
-  if (mY + mO) h += `<div class="carga"><div class="carga-b"><i style="width:${mY / (mY + mO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${mO / (mY + mO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(mY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(mO)}</b></span><button class="mini gris" onclick="preguntar('Recalcular el reparto','Vuelve a repartir lo que queda de hoy según cómo estáis ahora (horario, trabajo en casa, descanso). Lo que ya está hecho no cambia.','Recalcular',()=>act('replanificar',{},'Reparto recalculado'))">🔄 Recalcular</button></div><p class="nota" style="margin:4px 0 0">Cada tarea lleva su tiempo y 10 min de margen. De lunes a viernes, de 9:00 a 16:00, y durante reuniones o servicios, Enrique no tiene tareas de casa.</p></div>`;
-  { const cs = d.semanaCarga || {}, sY = cs[d.yo.id] || 0, sO = cs[d.otro.id] || 0; /* 3.65: balance de la semana */
+  if (mY + mO) h += `<div class="carga"><div class="carga-b"><i style="width:${mY / (mY + mO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${mO / (mY + mO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(mY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(mO)}</b></span><button class="mini gris" onclick="recalcularPreguntas()">🔄 Recalcular</button></div><p class="nota" style="margin:4px 0 0">Cada tarea lleva su tiempo y 10 min de margen. De lunes a viernes, de 9:00 a 16:00, y durante reuniones o servicios, Enrique no tiene tareas de casa.</p></div>`;
+  { const cs = d.semanaCarga || d.yo.semanaCarga || {}, sY = cs[d.yo.id] || 0, sO = cs[d.otro.id] || 0; /* 3.65: balance de la semana */
     if (sY + sO) h += `<div class="carga sem"><div class="carga-s">📅 Esta semana</div><div class="carga-b"><i style="width:${sY / (sY + sO) * 100}%;background:${esc(d.yo.color)}"></i><i style="width:${sO / (sY + sO) * 100}%;background:${esc(d.otro.color)}"></i></div><div class="carga-t"><span>Tú: <b>${hm(sY)}</b></span><span>${esc(d.otro.nombre)}: <b>${hm(sO)}</b></span><span class="carga-pc">${Math.round(sY / (sY + sO) * 100)}% · ${Math.round(sO / (sY + sO) * 100)}%</span></div></div>`; }
   h += mias.length ? mias.map((t) => filaMia(t, sig && t.id === sig.id && aMin(t.hora) >= 0)).join('') : '<div class="vacio">Hoy no tienes nada asignado.</div>';
   }
@@ -540,7 +536,8 @@ function opciones(id) {
   if (t.estado === 'pideRelevo') { modal(`<h3>${esc(t.nombre)}</h3><p class="nota">Le has pedido a ${esc(d.otro.nombre)} que la haga. Si no puede, se pospone sola y sigue siendo tuya, sin perder nada.</p><button class="btn sec" data-id="${id}" onclick="cerrarModal();act('posponer',{id:this.dataset.id},'Pospuesta, sin perder nada')">📅 Mejor la pospongo yo</button><button class="btn sec" onclick="cerrarModal()">Cerrar</button>`); return; }
   const pos = t.fecha && t.fecha < d.fecha ? 'hoy' : 'mañana';
   if ((t.quien === d.yo.id || t.quien === 'juntos') && t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('posponer',{id:this.dataset.id},'Pospuesta a ${pos}. Te la recuerdo, sin perder nada')">📅 Posponer a ${pos} · no pierdes nada</button>`;
-  if (t.quien === d.yo.id && t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('relevo',{id:this.dataset.id},'Petición enviada a ${esc(d.otro.nombre)}')">🙏 Pedir a ${esc(d.otro.nombre)} que la haga · si acepta, le pasas ${t.monedas}</button>`;
+  if (t.quien === d.yo.id && t.estado === 'pendiente') h += `<button class="btn sec" data-id="${id}" onclick="pasarTarea(this.dataset.id)">🔁 Pasársela a ${esc(d.otro.nombre)}</button>`;
+  if (false) h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('relevo',{id:this.dataset.id},'Petición enviada a ${esc(d.otro.nombre)}')">🙏 Pedir a ${esc(d.otro.nombre)} que la haga · si acepta, le pasas ${t.monedas}</button>`;
   if (['pendiente', 'relevo'].includes(t.estado)) {
     h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('cuidadora',{id:this.dataset.id},'Anotado: la hizo otra persona')">La ha hecho otra persona (abuela, cuidadora…) · ni suma ni resta</button>`;
     h += `<button class="btn sec" data-id="${id}" onclick="noLaHice(this.dataset.id)">No la he hecho porque no he querido · −1</button>`;
@@ -956,8 +953,9 @@ function enviaInforme() { if (!S.inf.comida && !S.inf.animo && !S.inf.hizo.lengt
 /* ----- control de los juegos de Ava desde el móvil ----- */
 function panelJuegosAdulto(j) {
   if (!j) return '';
-  const q = j.quedanSeg, est = j.cerrados ? '⛔ Cerrados' : q > 0 ? `▶️ Jugando: quedan ${Math.ceil(q / 60)} min` : `Hoy ha usado ${j.veces} de ${j.max} ratos`;
-  let h = `<div class="sec-t">🎮 Juegos de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px"><b>${est}</b> · ${j.precio ? j.precio + ' ⭐' : 'gratis'} por ${j.minutos} min, ${j.max} ratos al día${j.sinDeberes ? ' · hoy abiertos sin deberes' : ''}</p>`;
+  const fiJ = (S.d.avaExtra || {}).fichasInfo, sinL = fiJ && fiJ.lenguaHoy === false;
+  const q = j.quedanSeg, est = j.cerrados ? '⛔ Cerrados' : sinL ? '🔒 Cerrados hasta que haga su ficha de Lengua' : q > 0 ? `▶️ Jugando: quedan ${Math.ceil(q / 60)} min` : `Hoy ha usado ${j.veces} de ${j.max} ratos`;
+  let h = `<div class="sec-t">🎮 Juegos de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px"><b>${est}</b> · ${j.precio ? j.precio + ' ⭐' : 'gratis'} por ${j.minutos} min, ${j.max} ratos al día${j.sinDeberes && !sinL ? ' · hoy abiertos sin deberes' : j.sinDeberes ? ' · sin deberes hoy, pero primero la ficha de Lengua' : ''}</p>`;
   h += `<div class="fila-b"><button class="mini verde" onclick="ajJ({regalo:10},'¡10 minutos de regalo!')">🎁 +10 min</button><button class="mini verde" onclick="ajJ({regalo:20},'¡20 minutos de regalo!')">🎁 +20 min</button>${q > 0 ? `<button class="mini gris" onclick="ajJ({parar:true},'Juegos parados')">⏹ Parar ahora</button>` : ''}<button class="mini gris" onclick="ajJ({reiniciar:true},'Ratos de hoy a cero')">↺ Reiniciar ratos de hoy</button></div>`;
   h += `<div class="fila-b"><button class="mini ${j.sinDeberes ? '' : 'gris'}" onclick="ajJ({sinDeberes:${!j.sinDeberes}},'${j.sinDeberes ? 'Vuelven a pedir deberes' : 'Abiertos hoy sin deberes'}')">${j.sinDeberes ? '📚 Volver a pedir deberes' : '🔓 Abrir hoy sin deberes'}</button><button class="mini ${j.cerrados ? 'verde' : 'gris'}" onclick="ajJ({cerrar:${!j.cerrados}},'${j.cerrados ? 'Juegos abiertos' : 'Juegos cerrados'}')">${j.cerrados ? '✅ Abrir juegos' : '⛔ Cerrar juegos'}</button></div>`;
   h += `<details class="aj-j"><summary>Cambiar precio y tiempo</summary><div class="fila3"><label>Estrellas<input class="campo" id="jj-p" type="number" min="0" value="${j.precio}"></label><label>Minutos<input class="campo" id="jj-m" type="number" min="1" value="${j.minutos}"></label><label>Ratos al día<input class="campo" id="jj-x" type="number" min="0" value="${j.max}"></label></div><button class="btn sec" onclick="ajJ({precio:$('jj-p').value,minutos:$('jj-m').value,max:$('jj-x').value},'Guardado')">Guardar</button></details></div>`;
@@ -3418,10 +3416,10 @@ function burbujaW(w, yo) {
   if (w.tipo === 'audio') c = `<button class="wk-play" onclick="oirW('${w.id}')">▶️ Audio · ${w.dur || 1} s${w.de !== yo && !w.escuchado ? ' · nuevo' : ''}</button>`;
   else if (w.tipo === 'llamada') c = w.n > 1 ? `<span>📞 ${w.n} llamadas ${w.de === yo ? 'sin contestar' : 'perdidas'}${w.de === yo ? '' : ' de ' + esc(nomW(w.de))} (${esc(String(w.ts0).slice(-5))}–${esc(String(w.ts).slice(-5))})</span>` : `<span>📞 ${w.de === yo ? 'Llamada sin contestar' : 'Llamada perdida'}</span>`;
   else c = `<span>${esc(w.texto)}</span>`;
-  return `<div class="wk ${w.de === yo ? 'mio' : ''}"><small>${esc(nomW(w.de))} → ${esc(nomW(w.para))} · ${esc(String(w.ts).slice(-5))}</small>${c}${w.enviando ? '<small>⏳ enviando…</small>' : w.de === yo && w.escuchado ? '<small>✓✓ escuchado</small>' : ''}</div>`;
+  return `<div class="wk ${w.de === yo ? 'mio' : ''}"><small>${esc(nomW(w.de))} → ${esc(nomW(w.para))} · <b>${esc(diaW(w.ts))}</b> ${esc(String(w.ts).slice(-5))}</small>${c}${w.enviando ? '<small>⏳ enviando…</small>' : w.de === yo && w.escuchado ? '<small>✓✓ escuchado</small>' : ''}</div>`;
 }
 function panelWalkie(d) {
-  const l = agruparLlamadas(d.walkie || []).slice(-8);
+  const l = agruparLlamadas(d.walkie || []).slice(-8).reverse(); /* 3.66: lo más nuevo arriba */
   let h = `<div class="sec-t">📻 Walkie con Ava</div><div class="panel-j"><div class="wk-lista">${l.map((w) => burbujaW(w, d.yo.id)).join('') || '<p class="nota" style="margin:0">Mandaos audios sin WhatsApp: Ava tiene el botón en su tablet.</p>'}</div>`;
   h += `<div class="fila-b"><button class="btn wk-rec" onclick="grabar(this,'ava')">🎤 Mandar audio a Ava</button><button class="btn verde-b" onclick="iniciarLlamada('ava')">📹 Llamar a Ava</button></div><div class="fila2"><input class="campo" id="wk-t" placeholder="O escríbele (Lumi se lo lee)"><button class="btn" onclick="const t=$('wk-t').value.trim();if(t)enviarW({para:'ava',texto:t},{tipo:'texto'})">Enviar</button></div>`;
   return h + '<p class="nota" style="margin:6px 0 0">🔒 Va por vuestra propia app: Ava no puede hablar ni llamar a nadie más.</p></div>';
@@ -4566,6 +4564,7 @@ function claveUltimo() { return 'fm_ultimo_' + (S.user || ''); }
 let FM_ULT_T = 0;
 function guardarUltimo(r) {
   S.dViejo = false; avisoActualizando(false);
+  if (!window.__fmPre && r.yo) { window.__fmPre = 1; setTimeout(precargarCal, 100); }
   if (Date.now() - FM_ULT_T < 20000) return; FM_ULT_T = Date.now();
   try { const t = JSON.stringify({ t: Date.now(), d: r }); if (t.length < 2500000) localStorage.setItem(claveUltimo(), t); } catch (e) { try { localStorage.removeItem(claveUltimo()); } catch (e2) {} }
 }
@@ -4599,8 +4598,25 @@ function arreglarNombresTareas(o, n) {
 const FM_CALC = {};
 function calCacheLeer(a, b) {
   const k = a + '|' + b; if (FM_CALC[k]) return FM_CALC[k];
-  try { const o = JSON.parse(localStorage.getItem('fm_cal_' + (S.user || '')) || '{}'); if (o[k] && Date.now() - o[k].t < 7 * 864e5) return (FM_CALC[k] = o[k].d); } catch (e) {}
-  return null;
+  let o = {}; try { o = JSON.parse(localStorage.getItem('fm_cal_' + (S.user || '')) || '{}'); } catch (e) {}
+  if (o[k] && Date.now() - o[k].t < 7 * 864e5) return (FM_CALC[k] = o[k].d);
+  /* 3.66: si hay guardado un rango más grande que lo cubre (el mes), se recorta al momento */
+  const todos = Object.assign({}, ...Object.keys(o).filter((x) => Date.now() - o[x].t < 7 * 864e5).map((x) => ({ [x]: o[x].d })), FM_CALC);
+  const kk = Object.keys(todos).find((x) => { const [a2, b2] = x.split('|'); return a2 <= a && b2 >= b; });
+  if (!kk) return null;
+  const src = todos[kk], r = {};
+  Object.keys(src).forEach((p) => { const v = src[p]; r[p] = Array.isArray(v) && v.length && v[0] && typeof v[0] === 'object' && 'fecha' in v[0] ? v.filter((x) => x.fecha >= a && x.fecha <= b) : v; });
+  r.desde = a; r.hasta = b; return r;
+}
+/* Al abrir la app, se guarda por detrás el calendario de este mes y el siguiente: así abre al momento */
+function precargarCal() {
+  if (!S.d || !S.d.fecha || S.d.modo === 'ava') return;
+  const f = S.d.fecha, d = fD(f);
+  [0, 1].forEach((m, i) => setTimeout(() => {
+    const ini = iso(new Date(d.getFullYear(), d.getMonth() + m, 1)), fin = iso(new Date(d.getFullYear(), d.getMonth() + m + 1, 0));
+    const a = masDias(ini, -((fD(ini).getDay() + 6) % 7)), b = masDias(fin, (7 - fD(fin).getDay()) % 7);
+    call('cal', { desde: a, hasta: b }, (r) => { if (r && !r.error) calCacheGuardar(a, b, r); }, true);
+  }, 6000 + i * 5000));
 }
 function calCacheGuardar(a, b, r) {
   const k = a + '|' + b; FM_CALC[k] = r;
@@ -4624,11 +4640,18 @@ function ocupadoAva(para, colgar) {
   setTimeout(() => { try { hablar(txt); } catch (e) {} }, 500);
 }
 /* Llamadas perdidas seguidas de la misma persona, en un solo aviso: «5 llamadas perdidas de Ava (19:49–19:53)» */
+function tsMs(ts) { const m = /(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(String(ts || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : 0; }
+function diaW(ts) {
+  const m = /(\d{4})-(\d\d)-(\d\d)/.exec(String(ts || '')); if (!m) return '';
+  const f = m[0], hoyF = S.d.fecha, ayer = masDias(hoyF, -1);
+  return f === hoyF ? 'Hoy' : f === ayer ? 'Ayer' : +m[3] + ' ' + (MESES[+m[2] - 1] || '').slice(0, 3);
+}
 function agruparLlamadas(lista) {
   const out = [];
   lista.forEach((w) => {
     const u = out[out.length - 1];
-    if (w.tipo === 'llamada' && u && u.tipo === 'llamada' && u.de === w.de && u.para === w.para) { u.n = (u.n || 1) + 1; u.ts = w.ts; u.id = w.id; return; }
+    /* 3.66: solo se juntan las que están a menos de 10 minutos entre sí */
+    if (w.tipo === 'llamada' && u && u.tipo === 'llamada' && u.de === w.de && u.para === w.para && Math.abs(tsMs(w.ts) - tsMs(u.ts)) < 10 * 60000) { u.n = (u.n || 1) + 1; u.ts = w.ts; u.id = w.id; return; }
     out.push(w.tipo === 'llamada' ? Object.assign({ n: 1, ts0: w.ts }, w) : w);
   });
   return out;
@@ -4664,3 +4687,61 @@ function tuDiaVisual(a) {
   if ((d.agenda || []).length) h += `<div class="td-b ag"><div class="td-bt">📅 Agenda</div>${d.agenda.map((x) => `<div class="td-f"><span class="td-h">${esc(x.h || 'Día')}</span><span class="td-n">${esc(x.n)}</span></div>`).join('')}</div>`;
   return h + '</div>';
 }
+
+/* ================= 3.66 · La app se organiza sola ================= */
+/* «🔄 Recalcular»: primero reparte sola; lo que no cabe o está atrasado, una a una con botones grandes */
+function recalcularPreguntas() {
+  cerrarModal();
+  call('replanificar', {}, (r) => {
+    S.d = r; render();
+    const d = S.d, yo = d.yo.id, f = d.fecha;
+    const lista = d.hoy.filter((t) => t.estado === 'pendiente' && t.quien !== 'ava' && (t.conflicto || t.quien === 'reparto' || (t.valida === 'rechazada' && t.quien === yo)))
+      .concat((d.atrasadas || []).filter((t) => t.quien !== 'ava' && (t.quien === yo || t.quien === 'reparto' || t.quien === 'juntos')));
+    const vistos = {}; S.rcLista = lista.filter((t) => !vistos[t.id] && (vistos[t.id] = 1)).map((t) => t.id); S.rcN = S.rcLista.length; S.rcHechas = 0;
+    if (!S.rcLista.length) { toast('✅ Todo organizado: nada que decidir'); return; }
+    rcPaso();
+  });
+}
+function rcTarea(id) { const d = S.d; return d.hoy.concat(d.atrasadas || []).find((t) => t.id === id); }
+function rcPaso() {
+  let t = null;
+  while (S.rcLista.length && !(t = rcTarea(S.rcLista[0]))) S.rcLista.shift();
+  if (!t) { cerrarModal(); toast('✅ Listo: todo organizado'); render(); return; }
+  const d = S.d, n = S.rcN - S.rcLista.length + 1, apl = t.aplazada || 0;
+  const motivo = t.valida === 'rechazada' ? `${esc(d.otro.nombre)} no puede` : t.dias ? `Atrasada ${t.dias} ${t.dias === 1 ? 'día' : 'días'}` : t.quien === 'reparto' ? 'No cabe hoy en ningún hueco' : `${esc(quienTxt(t.quien))} está ocupado a esa hora`;
+  modal(`<div class="rc"><div class="rc-top"><span>${n} de ${S.rcN}</span><button class="x-cerrar" onclick="cerrarModal();render()">✕</button></div>
+    <div class="rc-ico">${icoTarea(t.nombre)}</div><h3>${esc(t.nombre)}</h3>
+    <p class="rc-mot">${t.hora ? esc(t.hora) + ' · ' : ''}${motivo}${apl ? ` · <b>aplazada ${apl}/2</b>` : ''}</p>
+    <div class="rc-b"><button class="rc-q yo" onclick="rcDecidir('yo')">🙋 Yo</button><button class="rc-q otro" onclick="rcDecidir('otro')">${esc(d.otro.nombre)}</button>
+    <button class="rc-q cui" onclick="rcDecidir('cuidadora')">👩‍🍼 Cuidadora</button>${apl < 2 ? `<button class="rc-q apl" onclick="rcAplazar()">📅 Aplazar</button>` : '<div class="rc-max">Ya se aplazó 2 veces: hoy hay que hacerla</div>'}</div></div>`);
+}
+function rcAplazar() {
+  const f = S.d.fecha;
+  modal(`<div class="rc"><div class="rc-top"><span>¿A qué día?</span><button class="x-cerrar" onclick="rcPaso()">←</button></div>
+    <div class="rc-b"><button class="rc-q apl" onclick="rcDecidir('aplazar',{dias:1})">Mañana</button><button class="rc-q apl" onclick="rcDecidir('aplazar',{dias:2})">Pasado mañana</button>
+    <label class="rc-q dia">📆 Elegir día<input type="date" min="${masDias(f, 1)}" onchange="rcDecidir('aplazar',{fecha:this.value})"></label></div></div>`);
+}
+function rcDecidir(que, extra) {
+  const id = S.rcLista[0]; if (!id) return;
+  call('decidir', Object.assign({ id, que }, extra || {}), (r) => { S.d = r; S.rcLista.shift(); sonido('pop'); rcPaso(); });
+}
+/* Pasar una tarea: «No puedo» (el otro acepta, sin penalización) o «No quiero» (carta de 8 monedas) */
+function pasarTarea(id) {
+  const d = S.d, t = buscarTarea(id); if (!t) return;
+  const puedeCarta = d.yo.saldo >= 8 && !d.bloqueos.length;
+  modal(`<div class="rc"><div class="rc-top"><span>Pasar a ${esc(d.otro.nombre)}</span><button class="x-cerrar" onclick="cerrarModal()">✕</button></div><div class="rc-ico">${icoTarea(t.nombre)}</div><h3>${esc(t.nombre)}</h3>
+    <div class="rc-b"><button class="rc-q otro" data-id="${id}" onclick="cerrarModal();act('relevo',{id:this.dataset.id},'Petición enviada a ${esc(d.otro.nombre)}')">🙏 No puedo<small>trabajo, cita o imprevisto · ${esc(d.otro.nombre)} tiene que aceptar · no pierdes nada</small></button>
+    <button class="rc-q apl" data-id="${id}" ${puedeCarta ? '' : 'disabled'} onclick="cerrarModal();act('pasarNoQuiero',{id:this.dataset.id},'Carta usada: ahora es de ${esc(d.otro.nombre)}')">🃏 No quiero<small>${puedeCarta ? 'carta «Cambiar una tarea hoy» · −8 monedas' : 'necesitas 8 monedas (y no estar bloqueado)'}</small></button></div></div>`);
+}
+/* Tareas adelantadas */
+function verAdelantar() {
+  const l = (S.d.yo.proximas || []);
+  if (!l.length) { toast('No hay nada que adelantar ahora'); return; }
+  const man = l.filter((x) => x.fecha !== S.d.fecha), hoyL = l.filter((x) => x.fecha === S.d.fecha);
+  const fila = (x, i) => `<button class="adel-f" onclick="hacerAdelantada(${i})"><span>${icoTarea(x.nombre)}</span><b>${esc(x.nombre)}</b><small>${esc(x.hora || '')}</small><i>+${x.monedas}</i></button>`;
+  S.adelL = l;
+  modal(`<h3>⏩ Dejar hecho algo de antes</h3><p class="nota">Si ya lo has hecho o preparado, márcalo: suma sus monedas y ese día ya no vuelve a salir.</p>
+    ${hoyL.length ? '<div class="sec-t">Más tarde hoy</div>' + hoyL.map((x) => fila(x, l.indexOf(x))).join('') : ''}${man.length ? '<div class="sec-t">Mañana</div>' + man.map((x) => fila(x, l.indexOf(x))).join('') : ''}
+    <button class="btn sec" onclick="cerrarModal()">Cerrar</button>`);
+}
+function hacerAdelantada(i) { const x = S.adelL[i]; if (!x) return; cerrarModal(); act('adelantar', x.id ? { id: x.id } : { tareaId: x.tareaId, fecha: x.fecha }, '⏩ ¡Adelantada! Cuando ' + S.d.otro.nombre + ' la valide, suma sus monedas'); }

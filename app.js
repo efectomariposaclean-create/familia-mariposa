@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.60';
-const VERSION_APP = '3.73';
+const SERVIDOR_ESPERADO = '3.61';
+const VERSION_APP = '3.74';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -456,7 +456,7 @@ function colorEv(e) {
   return colorTipo(e.tipo);
 }
 function tabHoy() {
-  const d = S.d; let h = portadaHoy();
+  const d = S.d; let h = tarjetasCambio() + portadaHoy();
   if (d.yo.pinDefecto) h += `<div class="aviso oro"><b>Cambia tu PIN</b>Aún tienes el PIN de prueba. Toca tu foto, arriba, para cambiarlo.</div>`;
   if (d.bloqueos.length) h += `<div class="aviso rojo"><b>Tus canjes están bloqueados</b>Tienes tareas pasadas de plazo: ${esc(d.bloqueos.join(', '))}. Ponte al día para volver a jugar cartas.</div>`;
   d.cartasRecibidas.forEach((c) => { h += `<button class="aviso-carta" data-id="${c.id}" onclick="abrirCarta(this.dataset.id)">${sticker({ id: 'estrella' }, 44)}<span>¡Te ha llegado una carta de ${esc(nombreDe(c.de))}!<br><small style="font-weight:500">Toca para rascar</small></span></button>`; });
@@ -671,10 +671,14 @@ function guardaEvento(id) {
   const [a, b] = S.tab === 'cal' ? rangoCal() : [S.d.fecha, S.d.fecha];
   const p = { id, titulo: t, tipo: valSegm('ev-tipo'), quien: valSegm('ev-q'), lleva: valSegm('ev-ll') || '', lugar: $('ev-l').value.trim(), fecha: $('ev-f').value, inicio: $('ev-i').value, fin: $('ev-fin').value, nota: $('ev-n').value, desde: a, hasta: b };
   cerrarModal();
-  call('evento', p, (r) => { toast('Guardado en el calendario'); if (S.tab === 'cal') { S.cal = r; render(); } refrescar(true); });
+  const viejo = id ? evPorId(id) : null, quienP = p.quien === 'yo' || !p.quien ? S.d.yo.id : p.quien;
+  const antes = viejo ? [evTxt(viejo)] : evsQueChocan(p.fecha, p.inicio, p.fin, quienP).map(evTxt);
+  confirmarCambio(p.fecha, antes, [evTxt(p)], () => call('evento', p, (r) => { toast('Cambiado ✅'); if (S.tab === 'cal') { S.cal = r; render(); } refrescar(true); }), null, !viejo);
 }
 function borraEvento(id) {
   const [a, b] = rangoCal(); cerrarModal();
+  const viejo = evPorId(id);
+  if (viejo && !S.borrarOk) { confirmarCambio(viejo.fecha, [evTxt(viejo)], [], () => { S.borrarOk = 1; borraEvento(id); S.borrarOk = 0; }); return; }
   call('borrarEvento', { id, desde: a, hasta: b }, (r) => { S.cal = r; render(); toast('Borrado'); refrescar(true); });
 }
 function tabHorario() {
@@ -1048,7 +1052,7 @@ async function fichaHechaFoto(inp) { const f = inp.files[0]; if (!f) return; toa
 function verAvisos() {
   const av = S.d.avisos || [];
   let h = '<h3>Avisos</h3>';
-  h += av.length ? '<div class="avisos-l">' + av.map((a) => String(a.texto || '').indexOf('§TUDIA§') === 0 ? tuDiaVisual(a) : String(a.texto || '').indexOf('§RESUMEN§') === 0 ? resumenVisual(a) : `<div class="av-item${a.leido ? '' : ' nuevo'}"><b>${esc(a.asunto)}</b><small>${esc(a.ts)}${a.otroVisto === 'si' ? ' · <span class="visto">✓✓ ' + esc(S.d.otro.nombre) + ' lo ha visto</span>' : a.otroVisto === 'no' ? ' · ' + esc(S.d.otro.nombre) + ' aún no lo ha visto' : ''}</small><p>${esc(a.texto).replace(/\n/g, '<br>')}</p></div>`).join('') + '</div>' : '<div class="vacio">No tienes avisos.</div>';
+  h += av.length ? '<div class="avisos-l">' + av.map((a) => String(a.texto || '').indexOf('§TUDIA§') === 0 ? tuDiaVisual(a) : String(a.texto || '').indexOf('§RESUMEN§') === 0 ? resumenVisual(a) : String(a.texto || '').indexOf('§CAMBIO§') === 0 ? cambioAviso(a) : `<div class="av-item${a.leido ? '' : ' nuevo'}"><b>${esc(a.asunto)}</b><small>${esc(a.ts)}${a.otroVisto === 'si' ? ' · <span class="visto">✓✓ ' + esc(S.d.otro.nombre) + ' lo ha visto</span>' : a.otroVisto === 'no' ? ' · ' + esc(S.d.otro.nombre) + ' aún no lo ha visto' : ''}</small><p>${esc(a.texto).replace(/\n/g, '<br>')}</p></div>`).join('') + '</div>' : '<div class="vacio">No tienes avisos.</div>';
   h += `<p class="nota">Por correo te llega ${S.d.modoAvisos === 'todo' ? '<b>todo</b>' : 'solo <b>lo urgente</b> (alertas de Lumi y mensajes de Ava)'}. Lo cambias en tu perfil.</p><button class="btn" onclick="cerrarModal();render()">Cerrar</button>`;
   modal(h);
   if (av.some((a) => !a.leido)) call('avisosLeidos', {}, (r) => { S.d = r; }, true);
@@ -1782,6 +1786,7 @@ function enviaAsis() {
     S.asis.pop(); const a = r.asistente || {}; S.asis.push({ q: 'as', t: a.respuesta || 'Hecho.', h: a.hecho || [] }); pintaAsis();
     if (S.asisVoz) { S.asisVoz = false; try { hablarAdulto(a.respuesta || 'Hecho.'); } catch (e) {} }
     delete r.asistente; S.d = r; S.cal = null; if (S.tab === 'dinero' || S.tab === 'nos') render();
+    if ((a.propuestas || []).length) setTimeout(() => confirmarPropuestas(a.propuestas.slice()), 400);
   });
 }
 const volver = () => `<button class="mini gris" style="margin:6px 0" onclick="S.mas='menu';render()">‹ Volver</button>`;
@@ -1808,7 +1813,7 @@ function tabNotas() {
 }
 /* Reglas del juego · cada vez que cambie una regla, se actualiza aquí en la misma versión */
 const REGLAS = [
-  ['🏠', 'Tareas', 'La app reparte sola las tareas según el horario de cada uno. De lunes a viernes, de 9:00 a 16:00, y durante reuniones o servicios, Enrique no tiene tareas de casa. Si un plan es de los dos («con María», «con Enrique», «[Los dos]», «[Familia]»), ninguno de los dos tiene tareas en ese rato. Las tareas de mañana (hacer la cama, ventilar…) van antes de las 9:00 o el fin de semana por la mañana. Si Ava tiene otra actividad con ida y vuelta, ese día no hay que recogerla del cole. Marcar una tarea hecha da sus monedas.'],
+  ['🏠', 'Tareas', 'La app reparte sola las tareas según el horario de cada uno. De lunes a viernes, de 9:00 a 16:00, y durante reuniones o servicios, Enrique no tiene tareas de casa. Si un plan es de los dos («con María», «con Enrique», «[Los dos]», «[Familia]»), ninguno de los dos tiene tareas en ese rato. «Oficina en casa» se recorta sola alrededor de cualquier otro plan (reuniones, servicios, compras, citas, idas y vueltas); si el hueco que queda es de menos de 15 minutos, no sale. Cuando cambia algo del horario de Enrique o de María (desde la app, por voz o porque llega del calendario), la app enseña «Tenías esto / Ahora» y pregunta «¿Lo cambio?»: con «Sí» recoloca el día y reparte las tareas que choquen; con «No» lo deja como estaba. Las tareas de mañana (hacer la cama, ventilar…) van antes de las 9:00 o el fin de semana por la mañana. Si Ava tiene otra actividad con ida y vuelta, ese día no hay que recogerla del cole. Marcar una tarea hecha da sus monedas.'],
   ['✅', 'Validar', 'Lo que marca uno lo valida el otro antes de dormir. Si nadie la valida, cuenta sola. Marcar algo sin hacerlo resta 1 moneda.'],
   ['⏩', 'Adelantar', 'Si dejas algo hecho antes de su hora (o de otro día), lo marcas y suma sus monedas. Ese día ya no vuelve a salir.'],
   ['🔄', 'Recalcular', 'Si algo cambia en el día, pulsa «Recalcular». La app pregunta, tarea por tarea, quién la hace: Yo, el otro, Cuidadora o Aplazar. Cada tarea se puede aplazar como máximo 2 veces; después hay que hacerla. Las tareas nunca desaparecen.'],
@@ -4456,7 +4461,10 @@ function editarDiaHorario(f) {
 function guardaDiaHorario(f) {
   const est = valSegm('hd-e'), p = { fecha: f, estado: est, lugar: valSegm('hd-l'), ocio: $('hd-o').value.trim() };
   if (est === 'trabaja') { p.horas = $('hd-h').value.trim(); if (!p.horas) { toast('Pon las horas de trabajo'); return; } }
-  cerrarModal(); act('horario', p, 'Horario guardado');
+  cerrarModal();
+  const y = ((S.cal || {}).horario || []).find((x) => x.fecha === f && x.quien === (S.horQuien || S.d.yo.id));
+  const txtH = (x) => !x ? 'Sin horario apuntado' : x.estado === 'libra' ? '🌴 Libra' + (x.ocio ? ' · ' + x.ocio : '') : '💼 Trabaja ' + (x.horas || '') + (x.lugar === 'casa' ? ' (en casa)' : '') + (x.ocio ? ' · ' + x.ocio : '');
+  confirmarCambio(f, [txtH(y)], [txtH(p)], () => act('horario', p, 'Horario cambiado ✅'));
 }
 
 
@@ -4838,4 +4846,54 @@ function resumenVisual(a) {
   if ((d.fichas || []).length) h += `<div class="td-b"><div class="td-bt">📝 Fichas de Ava</div><div class="rs-fi">${d.fichas.map((x) => `<span>${esc(x.n)} <b>${x.a}/${x.t}</b></span>`).join('')}</div></div>`;
   if (d.mensajeAva) h += `<button class="btn sec rs-msg" onclick="cerrarModal();formMensajeAva()">💌 Dejarle un mensaje a Ava para mañana</button>`;
   return h + '</div>';
+}
+
+/* ================= 3.74 · Cambios de horario con confirmación ================= */
+function evTxt(e) {
+  if (!e) return '';
+  const h = e.inicio ? e.inicio + (e.fin ? '–' + e.fin : '') : 'Todo el día';
+  return h + ' · ' + (e.titulo || e.t || '');
+}
+function evPorId(id) {
+  const l = ((S.cal || {}).eventos || []).concat(S.d.eventosHoy || []);
+  return l.find((e) => e.id === id) || null;
+}
+function evsQueChocan(f, ini, fin, q) {
+  const c = (S.cal && S.cal.eventos) ? S.cal : calCacheLeer(f, f) || {}, a = ini ? aMin(ini) : 0, b = fin ? aMin(fin) : (ini ? aMin(ini) + 60 : 24 * 60);
+  return (c.eventos || []).filter((e) => e.fecha === f && e.inicio && e.origen !== 'horario' && (e.quien === q || e.lleva === q || e.lleva === 'juntos' || e.quien === 'familia') && aMin(e.inicio) < b && aMin(e.fin || e.inicio) > a);
+}
+function confirmarCambio(f, antes, ahora, onSi, onNo, nuevo) {
+  const li = (l, vacio) => l.length ? l.map((x) => `<div class="cb-i">${esc(x)}</div>`).join('') : `<div class="cb-i vacio">${vacio}</div>`;
+  S.cbSi = onSi; S.cbNo = onNo || null;
+  modal(`<div class="cb"><div class="cb-t">📅 ${esc(textoDiaCorto(f))}</div>
+    <div class="cb-b antes${nuevo ? ' sigue' : ''}"><small>${nuevo ? 'A esa hora ya tienes' : 'Tenías esto'}</small>${li(antes, 'Nada a esa hora')}</div><div class="cb-fl">${nuevo ? '➕' : '⬇️'}</div>
+    <div class="cb-b ahora"><small>${nuevo ? 'Se añade' : 'Ahora'}</small>${li(ahora, 'Nada (se quita)')}</div>
+    <h3>¿Lo cambio?</h3><div class="rc-b"><button class="rc-q otro" onclick="cerrarModal();const f=S.cbSi;S.cbSi=null;f&&f()">✅ Sí, cámbialo</button><button class="rc-q apl" style="background:#8A8399" onclick="cerrarModal();const f=S.cbNo;S.cbNo=null;f&&f();toast('Lo dejo como estaba')">✋ No</button></div></div>`);
+}
+function textoDiaCorto(f) { try { return f === S.d.fecha ? 'Hoy' : f === masDias(S.d.fecha, 1) ? 'Mañana' : fD(f).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return f; } }
+function confirmarPropuestas(l) {
+  const a = l.shift(); if (!a) return;
+  const sig = () => setTimeout(() => confirmarPropuestas(l), 300);
+  if (a.tipo === 'evento') confirmarCambio(a.fecha, evsQueChocan(a.fecha, a.inicio, a.fin, a.quien || S.d.yo.id).map(evTxt), [evTxt(a)], () => call('aplicarPropuesta', { a }, (r) => { S.d = r; S.cal = null; render(); toast('Cambiado ✅'); sig(); }), sig, true);
+  else confirmarCambio(a.fecha, ['Tu horario de ese día'], [a.estado === 'borrar' ? 'Sin horario' : a.estado === 'libra' ? '🌴 Libra' : '💼 Trabaja ' + (a.horas || '') + (a.lugar === 'casa' ? ' (en casa)' : '')], () => call('aplicarPropuesta', { a }, (r) => { S.d = r; S.cal = null; render(); toast('Cambiado ✅'); sig(); }), sig);
+}
+/* Cambios que llegan del calendario: tarjeta arriba en Hoy (y en Avisos) hasta que se conteste */
+const cbFmt = (x) => String(x).replace(/^(\d\d:\d\d)-(\d\d:\d\d) /, '$1–$2 · ');
+function cambioHtml(c) {
+  return `<div class="cb-card"><b>📅 Ha cambiado tu calendario · ${esc(c.txt || '')}</b>
+    <div class="cb-b antes"><small>Tenías esto</small>${(c.antes || []).length ? c.antes.map((x) => `<div class="cb-i">${esc(cbFmt(x))}</div>`).join('') : '<div class="cb-i vacio">Nada</div>'}</div>
+    <div class="cb-b ahora"><small>Ahora</small>${(c.ahora || []).length ? c.ahora.map((x) => `<div class="cb-i">${esc(cbFmt(x))}</div>`).join('') : '<div class="cb-i vacio">Nada (se ha quitado)</div>'}</div>
+    <p class="cb-p">¿Recoloco el día? (recorto la oficina y reparto las tareas que choquen)</p>
+    <div class="fila2"><button class="btn" onclick="responderCambio('${esc(c.id)}',true)">✅ Sí, cámbialo</button><button class="btn sec" onclick="responderCambio('${esc(c.id)}',false)">✋ No</button></div></div>`;
+}
+function tarjetasCambio() { return ((S.d.yo || {}).cambios || []).map(cambioHtml).join(''); }
+function responderCambio(id, si) {
+  cerrarModal();
+  call('cambioHorario', { id, si }, (r) => { S.d = r; S.cal = null; render(); toast(si ? '✅ Día recolocado' : 'Lo dejo como estaba'); });
+}
+function cambioAviso(a) {
+  let c = null; try { c = JSON.parse(String(a.texto).slice(8)); } catch (e) {}
+  if (!c) return '';
+  const pend = ((S.d.yo || {}).cambios || []).some((x) => x.id === c.id);
+  return `<div class="av-item${a.leido ? '' : ' nuevo'}">${pend ? cambioHtml(c) : `<b>📅 Cambio de calendario · ${esc(c.txt || '')}</b><span class="nota">Ya contestado.</span>`}</div>`;
 }

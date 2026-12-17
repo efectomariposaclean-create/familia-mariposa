@@ -1105,3 +1105,13 @@ span.md-b{background:none}
 .rs-l{margin-top:4px}.rs-pasa{font-size:11px;font-weight:700;color:#1D4C9E;background:#E3ECFD;border-radius:999px;padding:1px 7px}
 .rs-ok{font-size:13px;font-weight:700;color:#1F5A2C;margin-top:4px}.rs-v{font-size:13px;margin:2px 0}.rs-s{font-size:11px;color:#5E5878}
 .rs-fi{display:flex;flex-wrap:wrap;gap:6px}.rs-fi span{background:#FDE3EE;color:#8E1F52;border-radius:999px;padding:3px 9px;font-size:12px}.rs-msg{margin-top:8px;width:100%}
+
+/* 3.74 · Cambios de horario */
+.cb{display:flex;flex-direction:column;gap:8px}.cb-t{font-weight:700;color:#5E5878;text-transform:capitalize}
+.cb-b{border-radius:14px;padding:8px 12px}.cb-b small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+.cb-b.antes{background:#F1EEF7;color:#5E5878}.cb-b.antes .cb-i{text-decoration:line-through;text-decoration-color:rgba(94,88,120,.5)}
+.cb-b.ahora{background:#E9F7EC;color:#1F3B26}.cb-i{font-size:15px;font-weight:600;padding:2px 0}.cb-i.vacio{font-weight:500;font-style:italic;text-decoration:none}
+.cb-fl{text-align:center;font-size:18px;margin:-4px 0}.cb h3{text-align:center;margin:4px 0}
+.cb-card{background:#FFF8E6;border:2px solid #F4C95D;border-radius:18px;padding:12px 14px;margin:8px 18px;display:flex;flex-direction:column;gap:6px;max-width:640px;box-sizing:border-box}
+.cb-p{font-size:13px;margin:2px 0;color:#5E4300}
+.cb-b.antes.sigue .cb-i{text-decoration:none}

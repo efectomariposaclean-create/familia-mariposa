@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.59';
-const VERSION_APP = '3.72';
+const SERVIDOR_ESPERADO = '3.60';
+const VERSION_APP = '3.73';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -1814,7 +1814,7 @@ const REGLAS = [
   ['🔄', 'Recalcular', 'Si algo cambia en el día, pulsa «Recalcular». La app pregunta, tarea por tarea, quién la hace: Yo, el otro, Cuidadora o Aplazar. Cada tarea se puede aplazar como máximo 2 veces; después hay que hacerla. Las tareas nunca desaparecen.'],
   ['🤝', 'Pasar una tarea al otro', ['«No puedo» (trabajo, cita, imprevisto): el otro tiene que aceptar. Si acepta, no pierdes nada y él cobra el doble. Si no acepta, vuelve a ti.', '«No quiero»: pagas 8 monedas (carta «Cambiar una tarea hoy»). Sin monedas, no se puede.']],
   ['🦸', 'Rescatar', 'Si el otro no hace una tarea a su hora y la haces tú, cobras el doble y él pierde lo que valía. Si llevaba 3 días o más atrasada, cobras el triple.'],
-  ['👫', 'Juntos', 'Si la hacéis entre los dos, cada uno cobra lo normal. «Ava a dormir: cuento y rutina» es de los dos por defecto.'],
+  ['👫', 'Juntos', 'Si la hacéis entre los dos, cada uno cobra lo normal (llevar o recoger a Ava juntos: 2 para cada uno). «Ava a dormir: cuento y rutina» es de los dos por defecto.'],
   ['👵', 'Cuidadora o abuelos', 'Si la hace otra persona, nadie gana ni pierde.'],
   ['⏰', 'Sin hacer', 'Lo diario que se queda sin hacer resta sus monedas por la noche. La ropa y las limpiezas pasan al día siguiente como atrasadas.'],
   ['🔥', 'Racha semanal', 'Si terminas la semana (lunes a domingo) sin ninguna tarea tuya atrasada, ganas +5 monedas el domingo por la noche. Cada semana seguida suma 1 más (+6, +7…), hasta +10. Cada uno tiene su racha.'],

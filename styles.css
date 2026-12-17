@@ -1095,3 +1095,13 @@ span.md-b{background:none}
 .regla{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start;background:#fff;border:1px solid #ECE8F4;border-radius:16px;padding:10px 12px}
 .rg-i{font-size:26px;line-height:1.2;text-align:center}.regla b{font-family:'Fredoka',sans-serif;font-size:17px}.regla p{margin:3px 0 0;font-size:14px;line-height:1.45;color:#3E3A52}
 .regla ul{margin:4px 0 0;padding-left:18px;font-size:14px;line-height:1.45;color:#3E3A52}.regla li{margin-bottom:3px}
+
+/* 3.72 · Resumen de la noche */
+.rs-p{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.rs-c{background:#F7F5FB;border-radius:14px;padding:8px 10px}
+.rs-n{display:flex;justify-content:space-between;align-items:baseline}.rs-n b{font-family:'Fredoka',sans-serif;font-size:17px}.rs-n span{font-size:12px;font-weight:700;color:#5E5878}
+.rs-bar{height:9px;background:#E7E2F1;border-radius:99px;overflow:hidden;margin:5px 0}.rs-bar i{display:block;height:100%;border-radius:99px}
+.rs-m{display:flex;justify-content:space-between;font-size:13px;font-weight:700}.rs-m .pos{color:#1F5A2C}.rs-m .neg{color:#C62828}
+.rs-l{margin-top:4px}.rs-pasa{font-size:11px;font-weight:700;color:#1D4C9E;background:#E3ECFD;border-radius:999px;padding:1px 7px}
+.rs-ok{font-size:13px;font-weight:700;color:#1F5A2C;margin-top:4px}.rs-v{font-size:13px;margin:2px 0}.rs-s{font-size:11px;color:#5E5878}
+.rs-fi{display:flex;flex-wrap:wrap;gap:6px}.rs-fi span{background:#FDE3EE;color:#8E1F52;border-radius:999px;padding:3px 9px;font-size:12px}.rs-msg{margin-top:8px;width:100%}

@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.61';
-const VERSION_APP = '3.74';
+const SERVIDOR_ESPERADO = '3.62';
+const VERSION_APP = '3.75';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -4414,6 +4414,7 @@ function tabHorario() {
   const q = S.horQuien, mio = q === d.yo.id, per = mio ? d.yo : d.otro, color = per.color || '#4D8DF7';
   let h = panelHorariosAlDia(d);
   h += `<div class="hr-pers">${[d.yo, d.otro].map((u) => `<button class="${q === u.id ? 'on' : ''}" style="${q === u.id ? 'background:' + esc(u.color) + ';border-color:' + esc(u.color) : ''}" onclick="S.horQuien='${u.id}';render()">${esc(u.id === d.yo.id ? 'Yo (' + u.nombre + ')' : u.nombre)}</button>`).join('')}</div>`;
+  if (q !== 'enrique') h += `<label class="btn hr-subir">📄 Subir horario del trabajo (PDF o foto)<input type="file" accept="application/pdf,image/*" style="display:none" onchange="subirHorarioTrabajo(this,'${esc(q)}')"></label>`;
   const sem = d.semana || [], corte = sem.findIndex((x, i) => i > 0 && x.letra === 'L'), semanas = [sem.slice(0, corte < 0 ? sem.length : corte), corte < 0 ? [] : sem.slice(corte)];
   if (!semanas[1].length) S.horSem = 0;
   const dias = semanas[S.horSem] || [];
@@ -4896,4 +4897,58 @@ function cambioAviso(a) {
   if (!c) return '';
   const pend = ((S.d.yo || {}).cambios || []).some((x) => x.id === c.id);
   return `<div class="av-item${a.leido ? '' : ' nuevo'}">${pend ? cambioHtml(c) : `<b>📅 Cambio de calendario · ${esc(c.txt || '')}</b><span class="nota">Ya contestado.</span>`}</div>`;
+}
+
+/* ================= 3.75 · Horario del trabajo desde el planning (PDF o foto) ================= */
+function pdfAImagenes(f, max) {
+  const cargar = () => new Promise((ok, ko) => { if (window.pdfjsLib) return ok(); const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+  return cargar().then(async () => {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise, out = [];
+    for (let n = 1; n <= Math.min(pdf.numPages, max || 4); n++) {
+      const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), e = Math.min(3, 2200 / Math.max(v0.width, v0.height)), v = pg.getViewport({ scale: e });
+      const cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+      await pg.render({ canvasContext: cx, viewport: v }).promise; out.push(cv.toDataURL('image/jpeg', 0.85));
+    }
+    return out;
+  });
+}
+async function subirHorarioTrabajo(inp, q) {
+  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  modal(`<div style="text-align:center;padding:20px">${typeof lumiImg === 'function' ? lumiImg(80, 'piensa') : ''}<h3>Leyendo el horario…</h3><p class="nota">Busco a ${esc(nombreDe(q))} en el planning. Tarda unos segundos.</p></div>`);
+  try {
+    S.hrImgs = /pdf/i.test(f.type) ? await pdfAImagenes(f, 4) : [await comprimirA(f, 2000)];
+    S.hrQ = q; S.hrResp = []; leerHorarioIA();
+  } catch (e) { cerrarModal(); toast('No he podido abrir el archivo'); }
+}
+function nombreDe(q) { const d = S.d; return q === d.yo.id ? d.yo.nombre : q === d.otro.id ? d.otro.nombre : q; }
+function leerHorarioIA() {
+  call('leerHorario', { imgs: S.hrImgs, quien: S.hrQ, respuestas: S.hrResp }, (r) => {
+    const L = r && r.lectura; if (!L) { cerrarModal(); return; }
+    S.hrL = L; S.hrDudas = (L.dudas || []).slice();
+    if (S.hrDudas.length) hrDuda(); else hrConfirmar();
+  });
+}
+/* Si algo no queda claro, se pregunta a ella, una cosa cada vez */
+function hrDuda() {
+  const du = S.hrDudas[0];
+  if (!du) { modal(`<div style="text-align:center;padding:20px">${typeof lumiImg === 'function' ? lumiImg(80, 'piensa') : ''}<h3>Vuelvo a leerlo con tus respuestas…</h3></div>`); leerHorarioIA(); return; }
+  const n = S.hrResp.length + 1;
+  modal(`<div class="rc"><div class="rc-top"><span>Duda ${n}</span><button class="rc-x" onclick="cerrarModal()">✕</button></div><div class="rc-ico">🤔</div>
+    <h3>${esc(du.pregunta)}</h3>${du.fecha ? `<p class="rc-mot">${esc(textoDiaCorto(du.fecha))}</p>` : ''}
+    <div class="rc-b">${(du.opciones || []).slice(0, 4).map((o, i) => `<button class="rc-q ${['yo', 'otro', 'apl', 'cui'][i]}" data-r="${esc(o)}" onclick="hrResponder(this.dataset.r)">${esc(o)}</button>`).join('')}</div>
+    <input class="campo" id="hr-otra" placeholder="O escríbelo tú (ej. M = 9:30 a 14:30)" style="margin-top:10px"><button class="btn sec" onclick="const v=$('hr-otra').value.trim();if(v)hrResponder(v)">Responder</button></div>`);
+}
+function hrResponder(v) { const du = S.hrDudas.shift(); S.hrResp.push({ pregunta: (du.fecha ? du.fecha + ' · ' : '') + du.pregunta, respuesta: v }); hrDuda(); }
+function hrConfirmar() {
+  const L = S.hrL, dias = L.dias || [];
+  if (!dias.length) { modal(`<h3>No he encontrado a ${esc(L.nombre)}</h3><p class="nota">Prueba con una foto más nítida o dime cómo sale su nombre en el planning.</p><button class="btn" onclick="cerrarModal()">Vale</button>`); return; }
+  const txt = (d) => d.estado === 'libra' ? '🌴 Libra' + (d.nota ? ' · ' + d.nota : '') : '💼 ' + String(d.horas || '').replace(/,/g, ' y ').replace(/-/g, '–');
+  modal(`<div class="cb"><div class="cb-t" style="text-transform:none">📄 Horario de ${esc(nombreDe(L.quien))}${L.persona ? ` <small>(en el planning: ${esc(L.persona)})</small>` : ''}</div>
+    <div class="hr-tabla">${dias.map((d, i) => `<div class="hr-f${L.antes[i] && L.antes[i] !== txt(d).replace(/^💼 /, 'Trabaja ') ? ' cambia' : ''}"><b>${esc(textoDiaCorto(d.fecha))}</b>${L.antes[i] ? `<s>${esc(L.antes[i])}</s>` : '<s></s>'}<span>${esc(txt(d))}</span></div>`).join('')}</div>
+    <h3>¿Lo pongo así?</h3><div class="rc-b"><button class="rc-q otro" onclick="hrGuardar()">✅ Sí, ponlo</button><button class="rc-q apl" style="background:#8A8399" onclick="cerrarModal();toast('No he cambiado nada')">✋ No</button></div></div>`);
+}
+function hrGuardar() {
+  const L = S.hrL; cerrarModal();
+  call('guardarHorarioLote', { quien: L.quien, dias: L.dias, turnos: L.turnos || {} }, (r) => { S.d = r; S.cal = null; render(); toast('✅ Horario puesto: ' + L.dias.length + ' días'); });
 }

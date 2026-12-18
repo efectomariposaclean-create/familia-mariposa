@@ -1115,3 +1115,9 @@ span.md-b{background:none}
 .cb-card{background:#FFF8E6;border:2px solid #F4C95D;border-radius:18px;padding:12px 14px;margin:8px 18px;display:flex;flex-direction:column;gap:6px;max-width:640px;box-sizing:border-box}
 .cb-p{font-size:13px;margin:2px 0;color:#5E4300}
 .cb-b.antes.sigue .cb-i{text-decoration:none}
+
+/* 3.75 · Subir horario del trabajo */
+.hr-subir{display:block;text-align:center;margin:8px 0;cursor:pointer}
+.hr-tabla{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow-y:auto}
+.hr-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:6px;align-items:center;background:#F7F5FB;border-radius:10px;padding:6px 8px;font-size:13px}
+.hr-f b{text-transform:capitalize}.hr-f s{color:#8A8399;font-size:12px}.hr-f span{font-weight:700}.hr-f.cambia{background:#FFF6DD}

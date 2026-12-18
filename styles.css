@@ -1121,3 +1121,4 @@ span.md-b{background:none}
 .hr-tabla{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow-y:auto}
 .hr-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:6px;align-items:center;background:#F7F5FB;border-radius:10px;padding:6px 8px;font-size:13px}
 .hr-f b{text-transform:capitalize}.hr-f s{color:#8A8399;font-size:12px}.hr-f span{font-weight:700}.hr-f.cambia{background:#FFF6DD}
+.hr-tiempo{font-size:11px;color:#8A8399;text-align:center;margin:4px 0 0}

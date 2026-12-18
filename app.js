@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.62';
-const VERSION_APP = '3.75';
+const SERVIDOR_ESPERADO = '3.63';
+const VERSION_APP = '3.76';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -4917,14 +4917,20 @@ async function subirHorarioTrabajo(inp, q) {
   const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
   modal(`<div style="text-align:center;padding:20px">${typeof lumiImg === 'function' ? lumiImg(80, 'piensa') : ''}<h3>Leyendo el horario…</h3><p class="nota">Busco a ${esc(nombreDe(q))} en el planning. Tarda unos segundos.</p></div>`);
   try {
-    S.hrImgs = /pdf/i.test(f.type) ? await pdfAImagenes(f, 4) : [await comprimirA(f, 2000)];
+    const t0 = Date.now(); S.hrT = { kb: Math.round(f.size / 1024) };
+    S.hrTexto = ''; S.hrImgs = [];
+    if (/pdf/i.test(f.type)) { S.hrTexto = await pdfATexto(f, 6); if (S.hrTexto.length < 50) S.hrImgs = await pdfAImagenes(f, 4); }
+    else S.hrImgs = [await comprimirA(f, 1600)];
+    S.hrT.preparar = Date.now() - t0; S.hrT.envioKb = Math.round((S.hrTexto.length + S.hrImgs.join('').length) / 1024);
     S.hrQ = q; S.hrResp = []; leerHorarioIA();
   } catch (e) { cerrarModal(); toast('No he podido abrir el archivo'); }
 }
 function nombreDe(q) { const d = S.d; return q === d.yo.id ? d.yo.nombre : q === d.otro.id ? d.otro.nombre : q; }
 function leerHorarioIA() {
-  call('leerHorario', { imgs: S.hrImgs, quien: S.hrQ, respuestas: S.hrResp }, (r) => {
+  const t1 = Date.now();
+  call('leerHorario', { imgs: S.hrTexto ? [] : S.hrImgs, texto: S.hrTexto, quien: S.hrQ, respuestas: S.hrResp }, (r) => {
     const L = r && r.lectura; if (!L) { cerrarModal(); return; }
+    S.hrT.total = Date.now() - t1; S.hrT.ia = L.ms || 0; S.hrT.modo = L.modo;
     S.hrL = L; S.hrDudas = (L.dudas || []).slice();
     if (S.hrDudas.length) hrDuda(); else hrConfirmar();
   });
@@ -4946,9 +4952,29 @@ function hrConfirmar() {
   const txt = (d) => d.estado === 'libra' ? '🌴 Libra' + (d.nota ? ' · ' + d.nota : '') : '💼 ' + String(d.horas || '').replace(/,/g, ' y ').replace(/-/g, '–');
   modal(`<div class="cb"><div class="cb-t" style="text-transform:none">📄 Horario de ${esc(nombreDe(L.quien))}${L.persona ? ` <small>(en el planning: ${esc(L.persona)})</small>` : ''}</div>
     <div class="hr-tabla">${dias.map((d, i) => `<div class="hr-f${L.antes[i] && L.antes[i] !== txt(d).replace(/^💼 /, 'Trabaja ') ? ' cambia' : ''}"><b>${esc(textoDiaCorto(d.fecha))}</b>${L.antes[i] ? `<s>${esc(L.antes[i])}</s>` : '<s></s>'}<span>${esc(txt(d))}</span></div>`).join('')}</div>
-    <h3>¿Lo pongo así?</h3><div class="rc-b"><button class="rc-q otro" onclick="hrGuardar()">✅ Sí, ponlo</button><button class="rc-q apl" style="background:#8A8399" onclick="cerrarModal();toast('No he cambiado nada')">✋ No</button></div></div>`);
+    <p class="hr-tiempo">⏱ ${hrTiempos()}</p><h3>¿Lo pongo así?</h3><div class="rc-b"><button class="rc-q otro" onclick="hrGuardar()">✅ Sí, ponlo</button><button class="rc-q apl" style="background:#8A8399" onclick="cerrarModal();toast('No he cambiado nada')">✋ No</button></div></div>`);
 }
 function hrGuardar() {
   const L = S.hrL; cerrarModal();
   call('guardarHorarioLote', { quien: L.quien, dias: L.dias, turnos: L.turnos || {} }, (r) => { S.d = r; S.cal = null; render(); toast('✅ Horario puesto: ' + L.dias.length + ' días'); });
+}
+
+/* 3.76 · El texto del PDF (los que salen de Excel lo llevan): mucho más ligero y rápido que mandar fotos */
+function pdfATexto(f, max) {
+  const cargar = () => new Promise((ok, ko) => { if (window.pdfjsLib) return ok(); const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+  return cargar().then(async () => {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise; let out = '';
+    for (let n = 1; n <= Math.min(pdf.numPages, max || 6); n++) {
+      const pg = await pdf.getPage(n), tc = await pg.getTextContent(), filas = [];
+      tc.items.forEach((it) => { const t = String(it.str || '').trim(); if (!t) return; const x = it.transform[4], y = it.transform[5]; let fila = filas.find((r) => Math.abs(r.y - y) < 3); if (!fila) { fila = { y, c: [] }; filas.push(fila); } fila.c.push([x, t]); });
+      filas.sort((a, b) => b.y - a.y);
+      out += (n > 1 ? '\n--- página ' + n + ' ---\n' : '') + filas.map((r) => r.c.sort((a, b) => a[0] - b[0]).map((c) => c[1]).join(' | ')).join('\n') + '\n';
+    }
+    return out.trim();
+  });
+}
+function hrTiempos() {
+  const t = S.hrT || {}, sg = (ms) => (Math.round((ms || 0) / 100) / 10).toString().replace('.', ',') + ' s';
+  return `Archivo ${t.kb} KB · preparar ${sg(t.preparar)} · enviar ${t.envioKb} KB (${t.modo === 'texto' ? 'texto' : 'fotos'}) · lectura IA ${sg(t.ia)} · total ${sg(t.total)}`;
 }

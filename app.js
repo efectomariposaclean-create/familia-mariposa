@@ -34,8 +34,8 @@ function nombreDe(id) {
 function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) return S.d.yo.nombre; return nombreDe(id); }
 
 /* ---------- sesión y servidor ---------- */
-const SERVIDOR_ESPERADO = '3.63';
-const VERSION_APP = '3.76';
+const SERVIDOR_ESPERADO = '3.64';
+const VERSION_APP = '3.77';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -1198,7 +1198,7 @@ function tabAva() {
   if (S.avaSec === 'aprende') {
     h += `<div id="en-directo" class="en-directo">${txtDirecto(x.actividadAva && x.actividadAva.ahora)}</div>`; vigilarDirecto();
     h += `<div class="prueba-ava"><div><b>👀 Ver la pantalla de Ava</b><small>Pruébalo todo como ella: fichas, juegos, Lumi… En modo prueba no cuenta nada ni se guarda.</small></div><button class="btn" onclick="entrarComoAva()">Abrir</button></div>`;
-    h += '<div class="cols"><div class="col">' + panelAsignaturas(x) + panelEvaluacion(x) + panelJuegosAdulto(x.juegos) + panelActividadAva(x) + panelMusicaAdulto(x) + '</div><div class="col">' + fichasAdultos(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>`;
+    h += '<div class="cols"><div class="col">' + panelAsignaturas(x) + panelEvaluacion(x) + panelJuegosAdulto(x.juegos) + panelActividadAva(x) + panelMusicaAdulto(x) + panelCancionesAdulto(x) + '</div><div class="col">' + fichasAdultos(x) + `<div class="sec-t">🖨 Fichas en papel</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Fichas para imprimir según su nivel: contar, sumas, letras, leer, formas, reloj…</p><button class="mini" onclick="imprimirFichas()">🖨 Preparar fichas para imprimir</button></div>`;
   if (d.dibujos.length) {
     h += `<div class="sec-t">Sus dibujos${x.carpetaDibujos ? ` <a class="mini gris" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/${esc(x.carpetaDibujos)}">Ver todos</a>` : ''}</div><div class="dibujos">`;
     h += d.dibujos.map((y, i) => `<button class="dibujo-btn" onclick="verDibujo(${i})"><img src="${esc(y.url)}" alt="Dibujo de Ava del ${esc(y.fecha)}" loading="lazy"><small>${esc(fechaCorta(y.fecha))}</small></button>`).join('') + '</div>';
@@ -2281,6 +2281,7 @@ function enviarLumi() {
     if (lm.palabra) mostrarPalabra(lm.palabra);
     if (lm.abrir) setTimeout(() => lumiPrepara(lm.abrir), 1800);
     if (lm.video) { const mv = magiaExpandida().find((z) => z.id === lm.video) || magiasParaVer()[0]; if (mv) setTimeout(() => { pararVoz(); MAGIA.repeticion = true; verMagia(mv); }, 2800); }
+    if (lm.melodia) { if (lm.melodia.notas && !(S.d.canciones || []).some((c) => c.id === lm.melodia.id)) (S.d.canciones = S.d.canciones || []).push({ id: lm.melodia.id, titulo: lm.melodia.titulo, notas: lm.melodia.notas, origen: 'lumi' }); const mid = lm.melodia.id; setTimeout(() => { pararVoz(); const lc = document.querySelector('.lumichat'); if (lc) lc.remove(); abrirMelodica(mid); }, 3800); }
     if (lm.mostrar) { S.chat.push({ q: 'tarjeta', emoji: lm.mostrar.emoji, t: lm.mostrar.texto }); pintarChat(); }
     $('mic-txt').textContent = 'Pulsa y habla';
     delete r.lumi; S.d = r;
@@ -2759,7 +2760,7 @@ function abrirMusica() {
   const div = document.createElement('div'); div.className = 'pizarra musica';
   div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1">🎵 Mi música</b><button class="pbtn" onclick="cerrarMusica()">Salir</button></div><div class="mus-zona"><div class="es-lumi baila">${lumiImg(130, 'canta')}</div>
   ${gridMedios(l, 'musica')}
-  ${esNoche() ? '' : `<div class="mus-grid" style="margin-top:10px"><button class="mus-btn" style="background:#2A2150" onclick="cerrarMusica();bailarConLumi()"><span>🗿</span>Estatuas con Lumi</button></div>`}</div>`;
+  ${esNoche() ? '' : `<div class="mus-grid" style="margin-top:10px"><button class="mus-btn" style="background:#C62828" onclick="cerrarMusica();abrirMelodica()"><span>🎹</span>Mi melódica</button><button class="mus-btn" style="background:#2A2150" onclick="cerrarMusica();bailarConLumi()"><span>🗿</span>Estatuas con Lumi</button></div>`}</div>`;
   document.body.appendChild(div);
   hablar(l.length ? '¿Qué canción te pongo?' : 'Todavía no tengo canciones. ¡Pídeselas a papá y mamá!');
 }
@@ -4977,4 +4978,177 @@ function pdfATexto(f, max) {
 function hrTiempos() {
   const t = S.hrT || {}, sg = (ms) => (Math.round((ms || 0) / 100) / 10).toString().replace('.', ',') + ' s';
   return `Archivo ${t.kb} KB · preparar ${sg(t.preparar)} · enviar ${t.envioKb} KB (${t.modo === 'texto' ? 'texto' : 'fotos'}) · lectura IA ${sg(t.ia)} · total ${sg(t.total)}`;
+}
+
+/* ===================== 3.77 · MELÓDICA CON LUMI: aprender canciones trocito a trocito ===================== */
+const NOTA_BASE = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 };
+const NOTA_NOM = ['Do', 'Do#', 'Re', 'Mib', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'Sib', 'Si'];
+const NOTA_COL = { 0: '#E53935', 2: '#FB8C00', 4: '#F2B705', 5: '#43A047', 7: '#29B6F6', 9: '#3949AB', 11: '#8E24AA' };
+const MEL = { cancion: null, frases: [], fi: 0, ni: 0, modo: '', lento: false, ctx: null, mic: null, tocando: 0, ok: 0 };
+function colNota(m) { const pc = ((m % 12) + 12) % 12; return NOTA_COL[pc] || NOTA_COL[pc - 1] || '#999'; }
+function nomNota(m) { return NOTA_NOM[((m % 12) + 12) % 12]; }
+function parseNotas(txt) {
+  return String(txt || '').split('/').map((fr) => fr.trim().split(/\s+/).filter(Boolean).map((t) => {
+    if (t === '~') return { silencio: true, dur: 1 };
+    const m = /^(do|re|mi|fa|sol|la|si)(#|b)?('|_)?([-.:]*)$/i.exec(t); if (!m) return null;
+    let midi = 60 + NOTA_BASE[m[1].toLowerCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (m[3] === "'" ? 12 : m[3] === '_' ? -12 : 0);
+    let dur = 1; for (const c of m[4] || '') { if (c === '-') dur += 1; else if (c === '.') dur += 0.5; else if (c === ':') dur -= 0.5; }
+    return { midi, dur: Math.max(0.25, dur) };
+  }).filter(Boolean)).filter((f) => f.length);
+}
+function melAudio() { if (!MEL.ctx) MEL.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (MEL.ctx.state === 'suspended') MEL.ctx.resume(); return MEL.ctx; }
+/* Sonido parecido a una melódica: lengüeta (diente de sierra + cuadrada) suavizada, con un poco de vibrato */
+function tocarNota(midi, seg, cuando) {
+  const c = melAudio(), t0 = cuando || c.currentTime, f = 440 * Math.pow(2, (midi - 69) / 12);
+  const o1 = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(), vib = c.createOscillator(), vg = c.createGain();
+  o1.type = 'sawtooth'; o2.type = 'square'; o1.frequency.value = f; o2.frequency.value = f * 1.003;
+  vib.frequency.value = 5; vg.gain.value = f * 0.004; vib.connect(vg); vg.connect(o1.frequency); vg.connect(o2.frequency);
+  lp.type = 'lowpass'; lp.frequency.value = Math.min(4000, f * 5); lp.Q.value = 0.7;
+  const mx = c.createGain(); mx.gain.value = 0.5; o1.connect(lp); o2.connect(mx); mx.connect(lp); lp.connect(g); g.connect(c.destination);
+  const fin = t0 + Math.max(0.12, seg);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.04); g.gain.setValueAtTime(0.16, fin - 0.06); g.gain.exponentialRampToValueAtTime(0.0001, fin);
+  [o1, o2, vib].forEach((o) => { o.start(t0); o.stop(fin + 0.05); });
+}
+function melPulso() { const c = MEL.cancion || {}; return 60 / ((c.tempo || 110) * (MEL.lento ? 0.65 : 1)); }
+function abrirMelodica(id) {
+  if (siNoche()) return;
+  const l = S.d.canciones || [];
+  const p0 = document.querySelector('.melodica'); if (p0) p0.remove();
+  sonido('burbuja'); avaAhora('Melódica', 'eligiendo canción');
+  const div = document.createElement('div'); div.className = 'pizarra melodica';
+  div.innerHTML = `<div class="barra-p"><b style="font-size:24px;flex:1" id="mel-tit">🎹 Mi melódica</b><button class="pbtn" id="mel-volver" style="display:none" onclick="melLista()">Canciones</button><button class="pbtn" onclick="cerrarMelodica()">Salir</button></div><div id="mel-cuerpo" class="mel-cuerpo"></div>`;
+  document.body.appendChild(div);
+  const c = id && l.find((x) => x.id === id);
+  if (c) melEmpezar(c.id); else { melLista(); hablar('¿Qué canción aprendemos con la melódica?'); }
+}
+function melLista() {
+  melParar(); MEL.cancion = null; $('mel-volver').style.display = 'none'; $('mel-tit').textContent = '🎹 Mi melódica';
+  const l = S.d.canciones || [];
+  $('mel-cuerpo').innerHTML = `<div class="mel-lista">${l.map((c) => `<button class="mus-btn" style="background:${c.navidad ? '#C62828' : c.origen === 'papas' ? '#3F5BD9' : '#2EA3A3'}" data-id="${esc(c.id)}" onclick="melEmpezar(this.dataset.id)"><span>${c.navidad ? '🎄' : c.origen === 'papas' ? '🏫' : '🎵'}</span>${esc(c.titulo)}</button>`).join('')}</div>${melTeclado()}`;
+}
+function melEmpezar(id) {
+  const c = (S.d.canciones || []).find((x) => x.id === id); if (!c) return;
+  melParar(); MEL.cancion = c; MEL.frases = parseNotas(c.notas); MEL.fi = 0; MEL.ni = 0; MEL.modo = '';
+  $('mel-volver').style.display = ''; $('mel-tit').textContent = '🎹 ' + c.titulo;
+  avaAhora('Melódica', c.titulo);
+  melPintar();
+  hablar('¡Vamos con ' + c.titulo + '! La aprendemos trocito a trocito. Primero te la toco yo.');
+  setTimeout(() => melEscuchar(true), 3200);
+}
+function melTeclado() {
+  const blancas = [55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79], negras = [56, 58, 61, 63, 66, 68, 70, 73, 75, 78];
+  let h = '<div class="mel-teclado">';
+  blancas.forEach((m, i) => { h += `<button class="mel-b" data-m="${m}" style="--c:${colNota(m)}" onpointerdown="melTecla(${m})"><i></i><span>${nomNota(m)}${m >= 72 ? "'" : ''}</span></button>`; });
+  negras.forEach((m) => { const i = blancas.indexOf(m - 1); h += `<button class="mel-n" data-m="${m}" style="left:calc(${(i + 1) * (100 / 15)}% - 2.2%)" onpointerdown="melTecla(${m})"></button>`; });
+  return h + '</div>';
+}
+function melPintar() {
+  const fr = MEL.frases, f = fr[MEL.fi] || [];
+  $('mel-cuerpo').innerHTML = `<div class="mel-trocitos">${fr.map((x, i) => `<span class="${i < MEL.fi ? 'hecho' : i === MEL.fi ? 'ahora' : ''}">${i < MEL.fi ? '⭐' : i + 1}</span>`).join('')}</div>
+  <div class="mel-notas" id="mel-notas">${f.map((n, i) => n.silencio ? '<b class="mel-sil">·</b>' : `<b data-i="${i}" class="${i < MEL.ni && MEL.modo === 'tu' ? 'ok' : ''}" style="--c:${colNota(n.midi)};--w:${0.8 + n.dur * 0.35}">${nomNota(n.midi)}${n.midi >= 72 ? "'" : n.midi < 60 ? '<small>grave</small>' : ''}</b>`).join('')}</div>
+  <div class="mel-msg" id="mel-msg">${MEL.modo === 'tu' ? (MEL.mic ? '🎤 Te escucho: toca la nota que brilla' : '👆 Toca la nota que brilla') : 'Escucha y mira las teclas'}</div>
+  <div class="mel-bots"><button class="pbtn" onclick="melMover(-1)" ${MEL.fi ? '' : 'disabled'}>◀</button><button class="pbtn verde" onclick="melEscuchar()">🔊 Escuchar</button><button class="pbtn morado" onclick="melTuTurno()">🎹 ¡Me toca!</button><button class="pbtn ${MEL.lento ? 'on' : ''}" onclick="MEL.lento=!MEL.lento;melPintar()">🐢 ${MEL.lento ? 'Despacio' : 'Normal'}</button><button class="pbtn" onclick="melTodo()">🎶 Entera</button><button class="pbtn" onclick="melMover(1)" ${MEL.fi < fr.length - 1 ? '' : 'disabled'}>▶</button></div>
+  ${melTeclado()}`;
+  if (MEL.modo === 'tu') melMarcar();
+}
+function melMarcar() {
+  document.querySelectorAll('.mel-teclado .brilla,.mel-notas .actual').forEach((e) => e.classList.remove('brilla', 'actual'));
+  const f = MEL.frases[MEL.fi] || []; while (f[MEL.ni] && f[MEL.ni].silencio) MEL.ni++;
+  const n = f[MEL.ni]; if (!n) return;
+  const k = document.querySelector(`.mel-teclado [data-m="${n.midi}"]`); if (k) k.classList.add('brilla');
+  const b = document.querySelector(`#mel-notas [data-i="${MEL.ni}"]`); if (b) b.classList.add('actual');
+}
+function melIluminar(midi, i, seg) {
+  const k = document.querySelector(`.mel-teclado [data-m="${midi}"]`), b = document.querySelector(`#mel-notas [data-i="${i}"]`);
+  [k, b].forEach((e) => { if (e) { e.classList.add('suena'); setTimeout(() => e.classList.remove('suena'), seg * 900); } });
+}
+function melTocarFrase(f, alAcabar) {
+  const c = melAudio(), p = melPulso(), id = ++MEL.tocando; let t = c.currentTime + 0.15, acc = 0;
+  f.forEach((n, i) => {
+    const seg = n.dur * p;
+    if (!n.silencio) { tocarNota(n.midi, seg * 0.92, t); setTimeout(() => { if (MEL.tocando === id) melIluminar(n.midi, i, seg); }, (acc + 0.15) * 1000); }
+    t += seg; acc += seg;
+  });
+  setTimeout(() => { if (MEL.tocando === id && alAcabar) alAcabar(); }, (acc + 0.4) * 1000);
+}
+function melEscuchar(primera) {
+  pararVoz(); MEL.modo = ''; melMicOff(); melPintar();
+  melTocarFrase(MEL.frases[MEL.fi] || [], () => { const m = $('mel-msg'); if (m) m.textContent = primera ? '¡Ahora tú! Pulsa «¡Me toca!»' : 'Pulsa «¡Me toca!» cuando quieras'; if (primera) hablar('¡Ahora tú! Pulsa «Me toca».'); });
+}
+function melTodo() { pararVoz(); MEL.modo = ''; melMicOff(); melPintar(); const todo = [].concat(...MEL.frases.map((f) => f.concat([{ silencio: true, dur: 0.5 }]))); melTocarFrase(todo, () => {}); }
+function melMover(d) { melParar(); MEL.fi = Math.max(0, Math.min(MEL.frases.length - 1, MEL.fi + d)); MEL.ni = 0; MEL.modo = ''; melPintar(); }
+function melTuTurno() {
+  pararVoz(); MEL.tocando++; MEL.modo = 'tu'; MEL.ni = 0; melPintar();
+  melMicOn();
+}
+function melTecla(m) {
+  tocarNota(m, 0.35);
+  const k = document.querySelector(`.mel-teclado [data-m="${m}"]`); if (k) { k.classList.add('suena'); setTimeout(() => k.classList.remove('suena'), 300); }
+  if (MEL.modo === 'tu') melComprobar(m);
+}
+function melComprobar(m, porMic) {
+  const f = MEL.frases[MEL.fi] || [], n = f[MEL.ni]; if (!n) return;
+  const igual = porMic ? ((m - n.midi) % 12 + 12) % 12 === 0 : m === n.midi;
+  if (!igual) { if (!porMic) { const e = $('mel-msg'); if (e) e.textContent = 'Casi… busca la tecla que brilla ✨'; } return; }
+  const b = document.querySelector(`#mel-notas [data-i="${MEL.ni}"]`); if (b) b.classList.add('ok');
+  MEL.ni++; while (f[MEL.ni] && f[MEL.ni].silencio) MEL.ni++;
+  if (MEL.ni >= f.length) melTrocitoHecho(); else melMarcar();
+}
+function melTrocitoHecho() {
+  melMicOff(); MEL.modo = 'fin'; sonido('premio');
+  const ult = MEL.fi >= MEL.frases.length - 1;
+  document.querySelectorAll('.mel-teclado .brilla').forEach((e) => e.classList.remove('brilla'));
+  const e = $('mel-msg'); if (e) e.textContent = ult ? '🎉 ¡Te sabes la canción entera!' : '⭐ ¡Trocito conseguido!';
+  if (ult) { hablar(al(['¡Bravo, Ava! ¡Ya te sabes la canción entera! ¿Se la tocamos a papá y a mamá?', '¡Lo has conseguido! Eres una artista. ¡Papá Noel va a estar orgulloso!'])); if (typeof confeti === 'function') try { confeti(); } catch (x) {} return; }
+  hablar(al(['¡Muy bien, Ava! Vamos con el siguiente trocito.', '¡Genial! Te ha salido perfecto. ¡Siguiente!', '¡Qué bien suena! Sigamos.']));
+  setTimeout(() => { if (MEL.modo !== 'fin' || !document.querySelector('.melodica')) return; MEL.fi++; MEL.ni = 0; MEL.modo = ''; melPintar(); melEscuchar(); }, 3500);
+}
+/* Escucha la melódica de verdad por el micrófono y reconoce la nota (por autocorrelación) */
+async function melMicOn() {
+  if (MEL.mic) return;
+  try {
+    const c = melAudio(), st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    if (MEL.modo !== 'tu') { st.getTracks().forEach((t) => t.stop()); return; }
+    const src = c.createMediaStreamSource(st), an = c.createAnalyser(); an.fftSize = 2048; src.connect(an);
+    const buf = new Float32Array(an.fftSize); let ult = -1, veces = 0, espera = 0;
+    MEL.mic = { st, an, t: setInterval(() => {
+      if (MEL.modo !== 'tu') return;
+      an.getFloatTimeDomainData(buf);
+      const f = detectarTono(buf, c.sampleRate);
+      if (!f) { ult = -1; veces = 0; return; }
+      const m = Math.round(69 + 12 * Math.log2(f / 440));
+      if (m === ult) veces++; else { ult = m; veces = 1; }
+      if (veces === 3 && Date.now() > espera) { espera = Date.now() + 250; melComprobar(m, true); }
+    }, 45) };
+    const e = $('mel-msg'); if (e) e.textContent = '🎤 Te escucho: toca la nota que brilla';
+  } catch (e) { const m = $('mel-msg'); if (m) m.textContent = '👆 Toca la nota que brilla en la pantalla'; }
+}
+function melMicOff() { if (!MEL.mic) return; clearInterval(MEL.mic.t); try { MEL.mic.st.getTracks().forEach((t) => t.stop()); } catch (e) {} MEL.mic = null; }
+function detectarTono(b, sr) {
+  const n = b.length; let rms = 0; for (let i = 0; i < n; i++) rms += b[i] * b[i]; rms = Math.sqrt(rms / n); if (rms < 0.015) return 0;
+  const minL = Math.floor(sr / 1400), maxL = Math.floor(sr / 150), N = n - maxL; let mejor = 0, lag = 0; const c = new Float32Array(maxL + 2);
+  for (let l = minL; l <= maxL; l++) { let s = 0, e1 = 0, e2 = 0; for (let i = 0; i < N; i++) { s += b[i] * b[i + l]; e1 += b[i] * b[i]; e2 += b[i + l] * b[i + l]; } c[l] = s / Math.sqrt(e1 * e2 + 1e-9); }
+  for (let l = minL + 1; l < maxL; l++) if (c[l] > mejor) mejor = c[l];
+  if (mejor < 0.8) return 0;
+  for (let l = minL + 1; l < maxL; l++) if (c[l] >= 0.93 * mejor && c[l] >= c[l - 1] && c[l] >= c[l + 1]) { lag = l; break; }
+  if (!lag) return 0;
+  const a = c[lag - 1], bb = c[lag], cc = c[lag + 1], d = (a - cc) / (2 * (a - 2 * bb + cc) || 1);
+  return sr / (lag + (isFinite(d) ? d : 0));
+}
+function melParar() { MEL.tocando++; melMicOff(); }
+function cerrarMelodica() { melParar(); pararVoz(); const p = document.querySelector('.melodica'); if (p) p.remove(); MEL.modo = ''; render(); }
+
+/* Papá y mamá: canciones del cole para la melódica */
+function panelCancionesAdulto(x) {
+  const l = (x.canciones || []);
+  return `<div class="sec-t">🎹 Melódica de Ava</div><div class="panel-j"><p class="nota" style="margin:0 0 8px">Ava aprende las canciones con Lumi trocito a trocito, y la app la escucha tocar. Añadid las del cole copiando las notas de la hoja.</p>
+  ${l.map((c) => `<div class="med-a"><span class="med-a-i">${c.navidad ? '🎄' : c.origen === 'base' || !c.origen ? '🎵' : c.origen === 'lumi' ? '💬' : '🏫'}</span><div><b>${esc(c.titulo)}</b><small class="nota">${esc(String(c.notas).slice(0, 60))}…</small></div>${c.origen === 'papas' || c.origen === 'lumi' ? `<button class="mini gris" data-id="${esc(c.id)}" onclick="if(confirm('¿Borrar esta canción?'))act('borrarCancion',{id:this.dataset.id},'Canción borrada')">🗑</button>` : ''}</div>`).join('')}
+  <button class="btn" style="margin-top:8px" onclick="formCancion()">＋ Añadir una canción del cole</button></div>`;
+}
+function formCancion() {
+  modal(`<h3>Canción para la melódica</h3><label class="lab">Nombre</label><input class="campo" id="cn-t" placeholder="Ej. Campana sobre campana">
+  <label class="lab">Notas (como en la hoja del cole)</label><textarea class="campo" id="cn-n" rows="4" placeholder="Do Re Mi Do / Do Re Mi Do / Mi Fa Sol-"></textarea>
+  <p class="nota">Separadas por espacios. <b>/</b> separa los trocitos. <b>Do'</b> = Do agudo, <b>Sol_</b> = Sol grave. Un guion alarga la nota (<b>Sol-</b>) y dos puntos la acortan (<b>Sol:</b>). Fa# o Sib para las alteraciones.</p>
+  <button class="pbtn" onclick="const t=parseNotas($('cn-n').value);if(!t.length){toast('Escribe alguna nota');return;}const c=melAudio();let k=c.currentTime+.1;t.flat().forEach(n=>{if(!n.silencio)tocarNota(n.midi,n.dur*.5,k);k+=n.dur*.55;})">🔊 Probar cómo suena</button>
+  <button class="btn" onclick="act('cancion',{titulo:$('cn-t').value,notas:$('cn-n').value},'✓ Canción añadida');cerrarModal()">Guardar</button>`);
 }

@@ -15,7 +15,15 @@
   "repetir": 15,
   "cada": 20,
   "otraVez": "¡Qué bonito! Cuando quieras verlo otra vez, pídemelo.",
-  "resumen": "Se le cayó la paleta de arriba (diente de delante). El Ratoncito Pérez se la llevó, le dijo que había sido muy valiente, le dejó unas moneditas y un sobrecito con forma de corazón con una sorpresa debajo de la almohada, le contó que alguno de sus dientes ya se mueve y que volverán a verse pronto, y le pidió que se cepille los dientes cada noche."
+  "resumen": "Se le cayó la paleta de arriba (diente de delante). El Ratoncito Pérez se la llevó, le dijo que había sido muy valiente, le dejó unas moneditas y un sobrecito con forma de corazón con una sorpresa debajo de la almohada, le contó que alguno de sus dientes ya se mueve y que volverán a verse pronto, y le pidió que se cepille los dientes cada noche.",
+  "emoji": "🐭",
+  "titulo": "Se llevó tu diente",
+  "corto": "el del Ratoncito Pérez, cuando se te cayó el diente",
+  "claves": [
+   "diente",
+   "paleta",
+   "monedas"
+  ]
  },
  {
   "id": "noel-66f4f00e37f4",
@@ -33,7 +41,15 @@
   "repetir": 12,
   "cada": 45,
   "video": "magia/noel-66f4f00e37f4.mp4",
-  "poster": "magia/noel-66f4f00e37f4.jpg"
+  "poster": "magia/noel-66f4f00e37f4.jpg",
+  "emoji": "🦌",
+  "titulo": "Chocolate, el renito",
+  "corto": "el de Chocolate, tu renito",
+  "claves": [
+   "chocolate",
+   "renito",
+   "peluche"
+  ]
  },
  {
   "id": "noel-previo-fea1aaf8ba",
@@ -51,7 +67,18 @@
   "repetir": 3,
   "cada": 60,
   "video": "magia/noel-previo-fea1aaf8ba.mp4",
-  "poster": "magia/noel-previo-fea1aaf8ba.jpg"
+  "poster": "magia/noel-previo-fea1aaf8ba.jpg",
+  "emoji": "🛷",
+  "titulo": "Cargando el trineo",
+  "corto": "el del trineo, cuando tenía mucha prisa",
+  "claves": [
+   "trineo",
+   "prisa",
+   "cargando",
+   "cargaba",
+   "selfi"
+  ],
+  "vozCorta": "¡Ava, tengo un mensaje de Papá Noel para ti! ¡Dale al play!"
  },
  {
   "id": "noel-771b88d52f3b",
@@ -69,7 +96,21 @@
   "repetir": 6,
   "cada": 60,
   "video": "magia/noel-3e94f760f1f0.mp4",
-  "poster": "magia/noel-3e94f760f1f0.jpg"
+  "poster": "magia/noel-3e94f760f1f0.jpg",
+  "emoji": "🔮",
+  "titulo": "Los elfos en la bola mágica",
+  "corto": "el de los elfos en la bola mágica",
+  "claves": [
+   "elfo",
+   "bola",
+   "balda",
+   "castigad",
+   "mision",
+   "leche",
+   "galleta",
+   "zanahoria"
+  ],
+  "vozCorta": "¡Ava, ya está aquí la misión secreta de Papá Noel! ¡Dale al play!"
  },
  {
   "id": "noel-carta-5b1e",
@@ -95,7 +136,13 @@
   "repetir": 10,
   "cada": 45,
   "video": "magia/noel-carta-5b1e.mp4",
-  "poster": "magia/noel-carta-5b1e.jpg"
+  "poster": "magia/noel-carta-5b1e.jpg",
+  "emoji": "✉️",
+  "titulo": "Ha llegado tu carta",
+  "corto": "el de tu carta",
+  "claves": [
+   "carta"
+  ]
  },
  {
   "id": "noel-recado-8c2f",
@@ -121,7 +168,14 @@
   "repetir": 10,
   "cada": 45,
   "video": "magia/noel-recado-8c2f.mp4",
-  "poster": "magia/noel-recado-8c2f.jpg"
+  "poster": "magia/noel-recado-8c2f.jpg",
+  "emoji": "💬",
+  "titulo": "Contesta a tu mensaje",
+  "corto": "el que contesta a tu mensaje",
+  "claves": [
+   "contest",
+   "recado"
+  ]
  },
  {
   "id": "noel-pillado-3d7a",
@@ -149,7 +203,16 @@
    "si": "¡Sí, ya los he visto!",
    "no": "Todavía no",
    "noDice": "¡Pues corre a verlos todos! Luego te lo vuelvo a preguntar."
-  }
+  },
+  "emoji": "🤫",
+  "titulo": "¡Pillado en el salón!",
+  "corto": "cuando le pillé en el salón",
+  "claves": [
+   "pill",
+   "salon",
+   "arbol",
+   "secreto"
+  ]
  },
  {
   "id": "noel-llamada-9e41",
@@ -169,7 +232,15 @@
   "repetir": 10,
   "cada": 45,
   "video": "magia/noel-llamada-9e41.mp4",
-  "poster": "magia/noel-llamada-9e41.jpg"
+  "poster": "magia/noel-llamada-9e41.jpg",
+  "emoji": "📞",
+  "titulo": "La llamada de Navidad",
+  "corto": "el de la llamada",
+  "claves": [
+   "llamada",
+   "telefono",
+   "cantante"
+  ]
  },
  {
   "id": "reyes-tronos-2a6c",
@@ -187,7 +258,13 @@
   "repetir": 10,
   "cada": 45,
   "video": "magia/reyes-tronos-2a6c.mp4",
-  "poster": "magia/reyes-tronos-2a6c.jpg"
+  "poster": "magia/reyes-tronos-2a6c.jpg",
+  "emoji": "👑",
+  "titulo": "En sus tronos",
+  "corto": "el de los tronos",
+  "claves": [
+   "trono"
+  ]
  },
  {
   "id": "reyes-ventana-7f03",
@@ -205,7 +282,16 @@
   "repetir": 15,
   "cada": 45,
   "video": "magia/reyes-ventana-7f03.mp4",
-  "poster": "magia/reyes-ventana-7f03.jpg"
+  "poster": "magia/reyes-ventana-7f03.jpg",
+  "emoji": "🐪",
+  "titulo": "Llegan por tu calle",
+  "corto": "cuando llegan por tu calle con los camellos",
+  "claves": [
+   "calle",
+   "camello",
+   "ventana",
+   "llegan"
+  ]
  },
  {
   "id": "reyes-muneca-4b98",
@@ -225,6 +311,13 @@
   "repetir": 10,
   "cada": 45,
   "video": "magia/reyes-muneca-4b98.mp4",
-  "poster": "magia/reyes-muneca-4b98.jpg"
+  "poster": "magia/reyes-muneca-4b98.jpg",
+  "emoji": "🎁",
+  "titulo": "La sorpresa",
+  "corto": "el de la sorpresa",
+  "claves": [
+   "sorpresa",
+   "cantante"
+  ]
  }
 ]

@@ -44,14 +44,14 @@
   "anuncio": "¡Ava! ¡Mensaje urgentísimo de Papá Noel!",
   "sub": "Esta noche es la noche mágica…",
   "voz": "¡Ava! ¡Tengo un mensaje urgentísimo de Papá Noel! ¡Corre, toca el botón para verlo!",
-  "despues": "¡Ya lo has oído, Ava! ¿Le dejamos la leche, las galletas y las zanahorias? Cuando lo tengas preparado, ¡a la cama, que Papá Noel solo entra si estás dormidita! ¡Feliz Navidad!",
+  "despues": "¡Ya lo has oído, Ava! ¡Los elfos se van esta noche con Papá Noel! ¿Les damos un besito de despedida? Y luego la misión: la leche, las galletas y las zanahorias. Cuando lo tengas preparado, ¡a la cama, que Papá Noel solo entra si estás dormidita! ¡Feliz Navidad!",
   "otraVez": "¡Jojojó! Aquí lo tienes otra vez. Y luego… ¡a dormir!",
-  "resumen": "En Nochebuena Papá Noel, junto a su trineo lleno de regalos y sus renos, le dijo a Ava que esperaba que lo hubiera pasado genial en la cena con toda la familia, que esa es la noche mágica, y le encargó una misión: dejarle un vasito de leche y galletas, y zanahorias para los renos porque el viaje es larguísimo; le pidió que diera un abrazo a Chocolate de su parte y que se fuera a la cama, porque solo puede entrar cuando está dormida.",
+  "resumen": "En Nochebuena Papá Noel, junto a su trineo lleno de regalos y sus renos, le dijo a Ava que esperaba que lo hubiera pasado genial en la cena con toda la familia. Sacó una bola mágica para ver a los dos elfos de casa: en el árbol no estaban, estaban otra vez castigados en la balda, y cuando creían que nadie los veía se movían, se reían, uno le tapaba la boca al otro, se abrazaban y saludaban. Le contó que esa noche los elfos se vuelven con él al Polo Norte y le pidió que les diera un besito de despedida. Después le encargó una misión: dejarle un vasito de leche y galletas, y zanahorias para los renos porque el viaje es larguísimo; le pidió que diera un abrazo a Chocolate de su parte y que se fuera a la cama, porque solo puede entrar cuando está dormida.",
   "unaVez": true,
   "repetir": 10,
   "cada": 45,
-  "video": "magia/noel-771b88d52f3b.mp4",
-  "poster": "magia/noel-771b88d52f3b.jpg"
+  "video": "magia/noel-3e94f760f1f0.mp4",
+  "poster": "magia/noel-3e94f760f1f0.jpg"
  },
  {
   "id": "noel-carta-5b1e",

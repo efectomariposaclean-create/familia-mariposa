@@ -178,14 +178,56 @@
   ]
  },
  {
-  "id": "noel-pillado-3d7a",
+  "id": "noel-chocolate-6d2b",
   "para": "ava",
   "desde": "2026-12-25T07:00:00+01:00",
   "hasta": "2026-12-25T21:00:00+01:00",
   "de": "de Papá Noel",
-  "anuncio": "¡Buenos días, Ava! ¡Feliz Navidad!",
+  "anuncio": "¡Es hoy, es hoy, es hoy!",
+  "sub": "Papá Noel te grabó un vídeo anoche… ¡aquí, en tu casa!",
+  "voz": "¡Buenos días! ¡Buenos días, Ava! ¡Que es hoy! ¡Es hoy, es hoy, es hoy! ¡Hoy es el día!",
+  "despues": "¡Que se queda, Ava! ¡Chocolate se queda contigo! ¡Dale un abrazo muy, muy fuerte!",
+  "otraVez": "¡Qué bonito! ¿Has cuidado hoy de Chocolate? ¡Dale un mimo de mi parte!",
+  "resumen": "La noche de Navidad, mientras Ava dormía, Papá Noel pasó por su casa y se grabó en el pasillo, hablando bajito para no despertarla, con su saco de regalos y un farol. Venía a recoger a Chocolate, el renito de peluche, pero lo alumbró con el farol y vio que estaba abrazadito a ella; Chocolate le miró con esos ojitos y no se lo pudo llevar, así que se queda a vivir con Ava. Le dio una misión: cuidarlo mucho, portarse muy bien y ayudar en casa. Luego se fue de puntillas hacia el árbol del salón a dejar los regalos. Chocolate es suyo y nadie se lo va a quitar.",
+  "unaVez": true,
+  "repetir": 21,
+  "cada": 45,
+  "video": "magia/noel-chocolate-6d2b.mp4",
+  "poster": "magia/noel-chocolate-6d2b.jpg",
+  "emoji": "🤎",
+  "titulo": "¡Chocolate se queda!",
+  "corto": "el de tu pasillo, cuando Chocolate se queda contigo",
+  "claves": [
+   "chocolate",
+   "se queda",
+   "quedarse",
+   "quedar",
+   "cuidar",
+   "pasillo",
+   "farol"
+  ],
+  "vozCorta": "¡Ava, que es hoy! ¡Dale al play, corre!",
+  "tono": "alegre",
+  "insisteCada": 6,
+  "insiste": [
+   "¡Ava! ¡Eh, Ava! ¡Que es Navidad! ¿Estás despierta? ¡Que es hoy, es hoy!",
+   "A ver, abre un ojito… ¡Muy bien! ¡Y ahora el otro! ¡Venga, dormilona, que es hoy!",
+   "¡Cosquillas, cosquillas, cosquillas! ¡Ja, ja! ¡Arriba, marmota!",
+   "Oye, Ava… ¿Y Chocolate? ¿Sigue ahí contigo? ¡Papá Noel te grabó un vídeo anoche, aquí, en tu casa! ¡Corre, dale al play!",
+   "¡Una! ¡Dos! ¡Y tres! ¡Arriba! ¡Es hoy, es hoy, es hoy!",
+   "¡Ay, que no puedo esperar más! ¡Estoy dando saltitos! ¡Porfa, Ava, porfa, porfa, dale al play!"
+  ]
+ },
+ {
+  "id": "noel-pillado-3d7a",
+  "para": "ava",
+  "desde": "2026-12-25T07:00:00+01:00",
+  "hasta": "2026-12-25T21:00:00+01:00",
+  "trasVisto": "noel-chocolate-6d2b",
+  "de": "de Papá Noel",
+  "anuncio": "¡Chsss…! ¡Tengo un secreto!",
   "sub": "Anoche mi cámara mágica pilló a alguien en tu salón…",
-  "voz": "¡Buenos días, Ava! ¡Feliz Navidad! ¡Despierta, dormilona! Anoche dejé mi cámara mágica encendida… ¡y pillé a Papá Noel en tu salón! ¡Toca el botón para verlo!",
+  "voz": "¡Sin hacer ruido, dice! ¡Ja, ja! ¡Pues mi cámara mágica le pilló en tu salón! ¡Chsss…! Es un secreto, ¿eh? ¡Dale al play!",
   "despues": "¡Ups! Papá Noel me pidió que fuera un secreto… ¡pero es que no me he podido aguantar! ¡Corre, vamos a ver qué te ha dejado en el árbol!",
   "otraVez": "¡Jijí! Aquí tienes otra vez a Papá Noel pillado. ¡Pero que no se entere!",
   "resumen": "La noche de Navidad la cámara mágica de Lumi pilló a Papá Noel dejando regalos junto al árbol del salón de Ava; él se dio cuenta, se puso el dedo en los labios y dijo: Lumi, esto es un secreto, no se lo puedes enseñar a Ava. Luego guiñó un ojo y se fue.",
@@ -212,7 +254,8 @@
    "salon",
    "arbol",
    "secreto"
-  ]
+  ],
+  "tono": "alegre"
  },
  {
   "id": "noel-llamada-9e41",
@@ -222,16 +265,16 @@
   "trasVisto": "noel-pillado-3d7a",
   "trasSi": true,
   "de": "de Papá Noel",
-  "anuncio": "¡Ay, Ava! ¡Justo me acaba de llegar un mensaje de Papá Noel!",
-  "sub": "Y dice que tiene una sorpresa…",
-  "voz": "¡Ay, Ava! ¡Justo me acaba de llegar un mensaje de Papá Noel! ¡Dice que tiene una sorpresa para ti! ¡Toca el botón para verlo!",
-  "despues": "¡Qué ilusión, Ava! ¡Unas cantantes amigas tuyas te mandan un besazo! ¡Feliz Navidad!",
+  "anuncio": "¡Papá Noel ya ha llegado a su casa!",
+  "sub": "Y tiene una sorpresa para ti…",
+  "voz": "¡Ay, Ava, Ava! ¡Que Papá Noel ya ha llegado a su casa y te ha mandado otro mensaje! ¡Dice que tiene una sorpresa para ti! ¡Dale al play!",
+  "despues": "¡Qué ilusión, Ava! ¡Unas cantantes amigas tuyas te mandan un besazo! Y ahora, ¡a jugar con tus regalos y a cuidar mucho de Chocolate! ¡Feliz Navidad!",
   "otraVez": "¡Jojojó! Aquí lo tienes otra vez.",
   "resumen": "El día de Navidad Papá Noel felicitó a Ava, le dijo que esperaba que le hubieran encantado los regalos y que estaba hablando por teléfono con unas cantantes amigas suyas: les encantaría ir a verla, pero estaban con sus familias; irán en cuanto puedan y le mandan un besazo enorme.",
   "unaVez": true,
   "repetir": 10,
   "cada": 45,
-  "video": "magia/noel-llamada-9e41.mp4",
+  "video": "magia/noel-llamada-9e41b.mp4",
   "poster": "magia/noel-llamada-9e41.jpg",
   "emoji": "📞",
   "titulo": "La llamada de Navidad",
@@ -240,7 +283,8 @@
    "llamada",
    "telefono",
    "cantante"
-  ]
+  ],
+  "tono": "alegre"
  },
  {
   "id": "reyes-tronos-2a6c",

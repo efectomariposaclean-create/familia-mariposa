@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.64';
-const VERSION_APP = '3.78';
+const VERSION_APP = '3.79';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -199,9 +199,16 @@ function pideVoz(t, tono) {
   return Promise.race([q, new Promise((_, no) => setTimeout(() => no(new Error('tarda')), 9000))]);
 }
 /* Deja preparada una frase larga de Lumi para que suene al momento */
-function precargaVoz(t) {
-  if (!t || VOZ_CACHE[t] || !(S.d && S.d.vozNatural) || !API || API === 'PENDIENTE') return;
-  VOZ_CACHE[t] = pideVoz(t); VOZ_CACHE[t].catch(() => { delete VOZ_CACHE[t]; });
+function precargaVoz(t, tono) {
+  const k = (tono || '') + '|' + t;
+  if (!t || VOZ_CACHE[k] || !(S.d && S.d.vozNatural) || !API || API === 'PENDIENTE') return;
+  /* si falla, lo intenta otra vez antes de tirar de la voz del aparato (que suena a robot) */
+  VOZ_CACHE[k] = pideVoz(t, tono).catch(() => pideVoz(t, tono)); VOZ_CACHE[k].catch(() => { delete VOZ_CACHE[k]; });
+}
+/* 3.79 · Hay aparatos que dejan sonar la app nada más abrirla y otros piden un toque antes: lo prueba con un silencio */
+function pruebaSonido() {
+  if (AUD_OK) return Promise.resolve(true);
+  return new Promise((si) => { try { const a = new Audio(SILENCIO); a.play().then(() => { AUD_OK = true; si(true); }).catch(() => si(false)); setTimeout(() => si(false), 2500); } catch (e) { si(false); } });
 }
 function hablar(t, tono) {
   if (!t) return;
@@ -212,7 +219,7 @@ function hablar(t, tono) {
   VOZ_EST = 'pidiendo';
   document.body.classList.add('lumi-habla');
   const suplente = () => { if (id !== VOZ_ID) return; document.body.classList.remove('lumi-habla'); hablarDispositivo(t); };
-  ((!tono && !S.vozPrueba && VOZ_CACHE[t]) || pideVoz(t, tono))
+  ((!S.vozPrueba && VOZ_CACHE[(tono || '') + '|' + t]) || pideVoz(t, tono))
     .then((audio) => {
       if (id !== VOZ_ID) return;
       AUD.src = 'data:audio/mp3;base64,' + audio; VOZ_EST = 'sonando';
@@ -1982,10 +1989,10 @@ function lumiSvg(size) {
   <path d="M36 52c-4 6-4 14 0 18M38 70c6 6 10 7 14 6" stroke="#2A2150" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="53" cy="76" r="2.4" fill="#2A2150"/>
 </svg>`;
 }
-function lumiDice(t, sinVoz) {
+function lumiDice(t, sinVoz, tono) {
   S.lumiTexto = t;
   const b = $('lumi-bocadillo'); if (b) { b.textContent = t; b.classList.remove('salta'); void b.offsetWidth; b.classList.add('salta'); }
-  if (!sinVoz) hablar(t);
+  if (!sinVoz) hablar(t, tono);
 }
 function saludoLumi(d) {
   const hr = new Date().getHours();
@@ -3717,41 +3724,70 @@ function vozCortaMagia(m) { return m.vozCorta || ('¡Ava! ¡Tienes un mensaje ' 
 function callarOido() { try { if (ESCUCHA && ESCUCHA.cancelar) ESCUCHA.cancelar(); } catch (e) {} try { if (MAGIA.oreja) MAGIA.oreja(); } catch (e) {} }
 function anunciarMagia(m, corto) {
   callarOido(); pararVoz();
-  const c = document.createElement('div'); c.id = 'magia'; c.className = 'magia-capa';
+  const c = document.createElement('div'); c.id = 'magia'; c.className = 'magia-capa' + (MAGIA.seguida ? ' seguida' : ''); MAGIA.seguida = false;
   /* La tablet no deja sonar nada hasta el primer toque: si aún no la ha tocado, primero toca a Lumi y así la oye entera */
   const ua = navigator.userActivation, lista = AUD_OK || (ua && ua.hasBeenActive);
   c.innerHTML = `<div class="magia-chispas"></div><div class="magia-tarj"><div class="magia-lumi">${lumiImg(130, 'celebra')}</div><h2>${esc(m.anuncio || '¡Tienes un mensaje mágico!')}</h2><p id="magia-p">${lista ? esc(m.sub || 'Toca para verlo') : '👆 ¡Toca a Lumi, que te quiere decir una cosa!'}</p><button class="magia-ver" id="magia-play" ${lista ? '' : 'style="visibility:hidden"'} onclick="verMagia(magiaActiva())">▶️ ¡Verlo!</button></div>`;
   document.body.appendChild(c);
   try { sonido('ok'); } catch (e) {}
   const larga = corto ? '¿Lo vemos entero? ¡Dale al play cuando quieras!' : (m.voz || m.anuncio || '¡Tienes un mensaje mágico!');
-  precargaVoz(larga); if (m.despues) precargaVoz(m.despues);
+  /* 3.79 · Despertador: con «insiste», Lumi va soltando frases distintas cada pocos segundos hasta que Ava le da al play */
+  const frases = m.insiste && !corto ? [larga].concat(m.insiste) : null, tope = m.repetir || 12; let ni = 0;
+  precargaVideo(m.video);
+  precargaVoz(larga, m.tono); if (frases) precargaVoz(frases[1], m.tono); if (m.despues) precargaVoz(m.despues, m.tono);
   let dicha = false;
-  const decir = () => { try { if ($('magia') === c && !MAGIA.abierto) { lumiHablaMagia(dicha ? vozCortaMagia(m) : larga); dicha = true; } } catch (e) {} };
-  if (lista) setTimeout(decir, 600);
-  else c.addEventListener('click', function primero() { c.removeEventListener('click', primero); $('magia-play').style.visibility = ''; $('magia-p').textContent = m.sub || 'Toca para verlo'; decir(); });
-  let n = 0; clearInterval(MAGIA.rep);
-  MAGIA.rep = setInterval(() => { if ($('magia') !== c || MAGIA.abierto) { clearInterval(MAGIA.rep); return; } if (!dicha || VOZ_EST) return; if (++n > (m.repetir || 12)) { clearInterval(MAGIA.rep); return; } decir(); }, Math.max(45, m.cada || 45) * 1000);
+  const decir = () => { try { if ($('magia') === c && !MAGIA.abierto) {
+    if (frases) { lumiHablaMagia(frases[ni % frases.length], m.tono); ni++; precargaVoz(frases[ni % frases.length], m.tono); }
+    else lumiHablaMagia(dicha ? vozCortaMagia(m) : larga, m.tono);
+    dicha = true; } } catch (e) {} };
+  const activar = () => { $('magia-play').style.visibility = ''; $('magia-p').textContent = m.sub || 'Toca para verlo'; decir(); };
+  if (lista) setTimeout(decir, frases ? 200 : 600);
+  else {
+    const primero = () => { c.removeEventListener('click', primero); if ($('magia') === c && !dicha) activar(); };
+    c.addEventListener('click', primero);
+    pruebaSonido().then((ok) => { if (ok) primero(); });
+  }
+  clearInterval(MAGIA.rep);
+  if (frases) {
+    const lumi = c.querySelector('.magia-lumi'); lumi.classList.add('saltitos');
+    lumi.addEventListener('click', () => { if (!dicha || VOZ_EST) return; if (ni >= tope) ni = 0; decir(); }); /* si la toca, vuelve a hablar */
+    let q = 0; const seg = Math.max(4, m.insisteCada || 7);
+    MAGIA.rep = setInterval(() => { if ($('magia') !== c || MAGIA.abierto) { clearInterval(MAGIA.rep); return; } if (!dicha || VOZ_EST) { q = 0; return; } if (++q < seg || ni >= tope) return; q = 0; decir(); }, 1000);
+    return;
+  }
+  let n = 0;
+  MAGIA.rep = setInterval(() => { if ($('magia') !== c || MAGIA.abierto) { clearInterval(MAGIA.rep); return; } if (!dicha || VOZ_EST) return; if (++n > tope) { clearInterval(MAGIA.rep); return; } decir(); }, Math.max(45, m.cada || 45) * 1000);
 }
-function lumiHablaMagia(t) { try { pararVoz(); } catch (e) {} window.HABLA_MAGIA = true; try { hablar(t); } finally { window.HABLA_MAGIA = false; } }
+/* 3.79 · El vídeo se va descargando mientras Lumi habla, y el siguiente mientras se ve el anterior: arrancan al momento */
+const VID = {};
+function precargaVideo(u) {
+  if (!u || VID[u]) return; VID[u] = 'bajando';
+  fetch(u).then((r) => { if (!r.ok) throw new Error('sin vídeo'); return r.blob(); }).then((b) => { VID[u] = URL.createObjectURL(b); }).catch(() => { delete VID[u]; });
+}
+function fuenteVideo(u) { return VID[u] && VID[u] !== 'bajando' ? VID[u] : u; }
+function sueltaVideo(u) { const x = VID[u]; if (x && x !== 'bajando') { delete VID[u]; setTimeout(() => { try { URL.revokeObjectURL(x); } catch (e) {} }, 4000); } }
+function siguienteMagia(m) { return (MAGIA.lista || []).find((x) => x.trasVisto === m.id && !magiaVista(x.id)); }
+function lumiHablaMagia(t, tono) { try { pararVoz(); } catch (e) {} window.HABLA_MAGIA = true; try { hablar(t, tono); } finally { window.HABLA_MAGIA = false; } }
 function verMagia(m) {
   if (!m) return; callarOido(); try { melParar(); } catch (e) {}
   MAGIA.abierto = true; clearInterval(MAGIA.rep); MAGIA.actual = m; if (!m.unaVez) magiaMarcar(m.id);
   const a = $('magia'); if (a) a.remove(); const b = $('magia-boton'); if (b) b.remove();
   pararVoz(); /* Lumi se calla antes de que hable él */
-  precargaVoz(fraseTras(m));
+  precargaVoz(fraseTras(m), m.tono);
+  const sig = siguienteMagia(m); if (sig && !MAGIA.repeticion) setTimeout(() => { precargaVideo(sig.video); precargaVoz(sig.voz || sig.anuncio, sig.tono); }, 1500);
   const c = document.createElement('div'); c.id = 'magia'; c.className = 'magia-capa video';
-  c.innerHTML = `<video id="magia-v" src="${esc(m.video)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} playsinline controls autoplay></video><button class="magia-cerrar" onclick="cerrarMagia()" aria-label="Cerrar">✕</button>`;
+  c.innerHTML = `<video id="magia-v" src="${esc(fuenteVideo(m.video))}" data-v="${esc(m.video)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} playsinline controls autoplay></video><button class="magia-cerrar" onclick="cerrarMagia()" aria-label="Cerrar">✕</button>`;
   document.body.appendChild(c);
   const v = $('magia-v'); v.onplay = () => pararVoz(); v.play().catch(() => {});
   v.ontimeupdate = () => { if (v.duration && v.currentTime > v.duration * 0.7) magiaMarcar(m.id); };
-  v.onended = () => { magiaMarcar(m.id); v.onended = null; setTimeout(() => { if ($('magia') === c) cerrarMagia(true); }, 900); }; /* se cierra solo */
+  v.onended = () => { magiaMarcar(m.id); v.onended = null; c.classList.add('sale'); setTimeout(() => { if ($('magia') === c) cerrarMagia(true); }, 420); }; /* se funde y se cierra solo */
   v.onerror = () => { if ($('magia') !== c) return; MAGIA.fallo = true; cerrarMagia(); };
 }
 function fraseTras(m) { return MAGIA.repeticion ? (m.otraVez || '¡Qué bonito! Cuando quieras verlo otra vez, pídemelo.') : (m.despues || '¡Qué emoción! ¿Has visto lo que te ha dicho?'); }
 function cerrarMagia(acabado) {
   if (!MAGIA.abierto) return;
   const c = $('magia'), v = $('magia-v'); if (v) { v.onerror = v.onended = v.ontimeupdate = v.onplay = null; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} }
-  if (c) c.remove(); MAGIA.abierto = false; const m = MAGIA.actual;
+  if (c) c.remove(); MAGIA.abierto = false; const m = MAGIA.actual; if (m) sueltaVideo(m.video);
   if (MAGIA.fallo) { MAGIA.fallo = false; MAGIA.cola = []; MAGIA.elige = null; MAGIA.repeticion = false; MAGIA.pausa = Date.now() + 60000; lumiDice('Uy, Ava, el vídeo no se ha podido abrir. Creo que falla internet. Díselo a papá o a mamá y ahora lo intentamos otra vez.'); return; }
   /* Viene del selector: el siguiente de la cola, o le vuelve a preguntar */
   if (MAGIA.elige) {
@@ -3763,9 +3799,30 @@ function cerrarMagia(acabado) {
     MAGIA.cortes = MAGIA.cortes || {}; MAGIA.cortes[m.id] = (MAGIA.cortes[m.id] || 0) + 1;
     if (MAGIA.cortes[m.id] < 2) { anunciarMagia(m, true); return; }
     magiaMarcar(m.id); MAGIA.hablando = true; lumiDice('Vale, Ava. Te lo guardo. Cuando quieras verlo, me lo pides.');
-  } else if (m) { MAGIA.hablando = true; try { lumiDice(fraseTras(m)); } catch (e) {} }
+  } else if (m && acabado && !MAGIA.repeticion) { lumiTrasVideo(m); return; }
+  else if (m) { MAGIA.hablando = true; try { lumiDice(fraseTras(m), false, m.tono); } catch (e) {} }
   MAGIA.repeticion = false;
   trasVoz(() => { MAGIA.hablando = false; comprobarMagia(); }, 25000); /* el siguiente aviso espera a que Lumi acabe */
+}
+
+/* 3.79 · Lo que dice Lumi al terminar el vídeo, en su propia pantalla, y de ahí pasa sola a lo siguiente */
+function lumiTrasVideo(m) {
+  const f = fraseTras(m); MAGIA.hablando = true; S.lumiTexto = f;
+  const c = document.createElement('div'); c.id = 'magia'; c.className = 'magia-capa tras';
+  c.innerHTML = `<div class="magia-chispas"></div><div class="magia-tarj"><div class="magia-lumi">${lumiImg(150, 'celebra')}</div><p>${esc(f)}</p></div>`;
+  document.body.appendChild(c);
+  let hecho = false;
+  const sigue = () => {
+    if (hecho) return; hecho = true; pararVoz();
+    const fin = () => { c.remove(); MAGIA.hablando = false; comprobarMagia(); MAGIA.seguida = false; };
+    if ($('magia') !== c) { MAGIA.hablando = false; comprobarMagia(); return; }
+    const x = magiaActiva();
+    if (x && !magiaVista(x.id)) { MAGIA.seguida = true; MAGIA.t = Date.now(); fin(); } /* hay otro: cambia de pantalla sin pasar por el inicio */
+    else { c.classList.add('sale'); setTimeout(fin, 300); }
+  };
+  setTimeout(() => c.addEventListener('click', sigue), 1500); /* si la toca, no espera a que acabe */
+  lumiHablaMagia(f, m.tono); const t0 = Date.now();
+  trasVoz(() => setTimeout(sigue, Math.max(350, 2600 - (Date.now() - t0))), 25000); /* sin voz, da tiempo a leerlo */
 }
 
 /* ===================== 3.78 · «QUIERO VER OTRA VEZ EL VÍDEO»: Lumi pregunta cuál y se lo enseña con fotos ===================== */
@@ -3861,7 +3918,7 @@ function preguntaMagia() {
   c.innerHTML = `<div class="magia-chispas"></div><div class="magia-tarj"><div class="magia-lumi">${lumiImg(130, 'celebra')}</div><h2>${esc(p.texto)}</h2><div class="magia-resp"><button class="magia-ver" id="magia-si">${esc(p.si || '¡Sí!')}</button><button class="magia-ver magia-no" id="magia-no">${esc(p.no || 'Todavía no')}</button></div></div>`;
   document.body.appendChild(c);
   try { sonido('ok'); } catch (e) {}
-  const decir = () => { try { if ($('magia') && !MAGIA.abierto) lumiHablaMagia(p.voz || p.texto); } catch (e) {} };
+  const decir = () => { try { if ($('magia') && !MAGIA.abierto) lumiHablaMagia(p.voz || p.texto, m.tono); } catch (e) {} };
   setTimeout(decir, 600); let n = 0; clearInterval(MAGIA.rep);
   MAGIA.rep = setInterval(() => { n++; if (!$('magia') || n > (p.repetir || 6)) { clearInterval(MAGIA.rep); return; } decir(); }, Math.max(45, p.cada || 60) * 1000);
   let oido = false;

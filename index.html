@@ -14,17 +14,36 @@
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lexend:wght@400;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=3.80">
+<link rel="stylesheet" href="styles.css?v=3.81">
 </head>
 <body>
 <div id="barra"></div>
 <div id="app"><div class="cargando"><img src="icons/icon-192.png" alt="" width="120" height="120"><p>Cargando…</p></div></div>
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=3.80"></script>
-<script src="app.js?v=3.80"></script>
+<script src="config.js?v=3.81"></script>
+<script src="app.js?v=3.81"></script>
 <script>
-if ('serviceWorker' in navigator) { var fmTeniaSW = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then(function (r) { try { r.update(); } catch (e) {} }).catch(function(){}); navigator.serviceWorker.addEventListener('controllerchange', function () { if (fmTeniaSW && !window.__fmRecarga) { window.__fmRecarga = 1; (function esperar() { if (document.getElementById('magia-v')) { setTimeout(esperar, 2000); return; } location.reload(); })(); } }); }
+/* 3.81 · Busca versión nueva también al volver a la app (no solo al abrirla de cero) y la pone cuando nadie la está usando */
+if ('serviceWorker' in navigator) {
+  var fmTeniaSW = !!navigator.serviceWorker.controller, fmReg = null, fmMira = Date.now(), fmToque = 0;
+  ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { fmToque = Date.now(); }, true); });
+  var fmBusca = function () { if (fmReg && !document.hidden && Date.now() - fmMira > 60000) { fmMira = Date.now(); fmReg.update().catch(function () {}); } };
+  var fmOcupada = function () {
+    var q = function (s) { return document.querySelector(s); }, quieta = fmToque ? Date.now() - fmToque : 1e9, act = document.activeElement;
+    if (q('#magia') || q('#lumi-prep') || q('#modal.show') || q('body.lumi-habla') || (typeof ESCUCHA !== 'undefined' && ESCUCHA)) return true;
+    if (act && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) return true;
+    if ([].some.call(document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea'), function (e) { return e.offsetParent && e.value && e.value !== e.defaultValue; })) return true;
+    if (q('.pizarra:not(.lumichat)')) return true;
+    return quieta < (q('.lumichat') ? 60000 : 8000);
+  };
+  navigator.serviceWorker.register('sw.js').then(function (r) { fmReg = r; try { r.update(); } catch (e) {} }).catch(function () {});
+  document.addEventListener('visibilitychange', fmBusca); setInterval(fmBusca, 600000);
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!fmTeniaSW || window.__fmRecarga) return; window.__fmRecarga = 1;
+    (function esperar() { if (fmOcupada()) { setTimeout(esperar, 2000); return; } location.reload(); })();
+  });
+}
 </script>
 </body>
 </html>

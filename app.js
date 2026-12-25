@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.64';
-const VERSION_APP = '3.80';
+const VERSION_APP = '3.81';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -2288,7 +2288,7 @@ function dictaFin(ok) {
 /* ---------- chat con Lumi ---------- */
 function ponPose(p) { document.querySelectorAll('.chat-lumi .lumi-img').forEach((i) => { i.src = 'img/lumi-' + p + '.webp'; }); }
 function abrirLumi() {
-  if (!MAGIA.lista) fetch('magia.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((l) => { MAGIA.lista = Array.isArray(l) ? l : []; MAGIA.t = Date.now(); }).catch(() => {});
+  if (!MAGIA.lista) fetch('magia.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((l) => { MAGIA.lista = Array.isArray(l) ? l : []; MAGIA.t = Date.now(); ponBotonVideos(); }).catch(() => {});
   /* 3.78 · En Nochebuena y la noche de Reyes, aunque sea tarde, Lumi le puede enseñar otra vez los vídeos */
   if (esNoche() && nocheMagica()) { const lv = videosDe(personajeNoche()); if (lv.length) { if (lv.length > 1) elegirVideo(lv); else { MAGIA.repeticion = true; verMagia(lv[0]); } return; } }
   if (siNoche()) return;
@@ -2296,13 +2296,13 @@ function abrirLumi() {
   /* Cada vez que entra, conversación nueva */
   S.lumiSesion = Date.now().toString(36); S.chat = [];
   const div = document.createElement('div'); div.className = 'pizarra lumichat';
-  div.innerHTML = `<div class="barra-p"><b style="font-size:22px;flex:1">Hablar con Lumi</b><button class="pbtn" onclick="toggleTeclado()" aria-label="Teclado">⌨️</button><button class="pbtn" onclick="cerrarLumi()">Salir</button></div>
+  div.innerHTML = `<div class="barra-p"><b style="font-size:22px;flex:1">Hablar con Lumi</b><button class="pbtn morado" id="chat-videos" style="display:none" onclick="verVideosLumi()">🎬 Vídeos</button><button class="pbtn" onclick="toggleTeclado()" aria-label="Teclado">⌨️</button><button class="pbtn" onclick="cerrarLumi()">Salir</button></div>
   <div class="chat-zona"><div class="chat-lumi">${lumiImg(170, esNoche() ? 'noche' : 'hola')}</div><div class="chat-der"><div id="chat-palabra"></div><div id="chat-msgs" class="chat-msgs"></div></div></div>
   <div class="chat-voz"><button class="mic grande" onclick="hablarConLumi()" aria-label="Pulsa y habla con Lumi">🎤</button><span id="mic-txt">Pulsa y habla</span></div>
   <div class="chat-input" id="chat-teclado" style="display:none"><input id="chat-t" class="campo" placeholder="Escribe aquí…" onkeydown="if(event.key==='Enter')enviarLumi()"><button class="pbtn verde" onclick="enviarLumi()">Enviar</button></div>`;
   document.body.appendChild(div);
   avaAhora('Hablando con Lumi', '');
-  pintarChat();
+  pintarChat(); ponBotonVideos();
   preparaCharla();
   if (!S.chat.length) { const t = S.d.lumiActiva ? al(HOLAS) : '¡Hola, Ava! Soy Lumi. Todavía estoy aprendiendo a hablar, pero pronto podremos charlar.'; S.chat.push({ q: 'lumi', t }); pintarChat(); precargaVoz(t); hablar(t); }
 }
@@ -2377,8 +2377,21 @@ function mostrarPalabra(p) {
   z.innerHTML = `<div class="palabra-card"><div class="letras">${[...p].map((l, i) => `<span style="animation-delay:${i * .5}s">${esc(l)}</span>`).join('')}</div><button class="pbtn" onclick="deletrear('${esc(p)}')">🔊 Otra vez</button></div>`;
 }
 function deletrear(p) { hablar([...p].map((l) => (LETRAS[l] || l)).join(', ') + '. ' + p + '.'); mostrarPalabra(p); }
+function nuevoTurno() {
+  S.turnoL = (S.turnoL || 0) + 1; clearInterval(S.piensaT); clearInterval(S.hablaT); clearTimeout(S.muleT);
+  if (S.chat) S.chat = S.chat.filter((m) => m.q !== 'lumi pensando');
+  return S.turnoL;
+}
+/* 3.81 · Botón 🎬 dentro de la charla: los vídeos se abren con un toque, sin depender del micrófono */
+function ponBotonVideos() { const b = $('chat-videos'); if (b) b.style.display = videosDe('').length ? '' : 'none'; }
+function verVideosLumi() {
+  const gs = sagas(); if (!gs.length) return;
+  nuevoTurno(); callarOido(); pararVoz(); pintarChat(); ponPose('hola'); sonido('pop'); if ($('mic-txt')) $('mic-txt').textContent = 'Pulsa y habla';
+  if (gs.length > 1) elegirSaga(); else verSaga(gs[0].k);
+}
 function enviarLumi() {
   const i = $('chat-t'); const t = i.value.trim(); if (!t) return;
+  const turno = nuevoTurno(); /* 3.81 · si había otra respuesta en camino, ya no cuenta: solo se contesta a lo último */
   if (pideMagia(t)) { i.value = ''; return; }
   i.value = ''; S.chat.push({ q: 'nina', t }); S.chat.push({ q: 'lumi pensando', t: 'Lumi está pensando…' }); pintarChat();
   /* 3.40 · Si tarda, Lumi va diciendo que está buscando */
@@ -2389,6 +2402,7 @@ function enviarLumi() {
   const porVoz = !!S.charla; clearTimeout(S.muleT);
   if (porVoz && Math.random() < .7) S.muleT = setTimeout(() => { if (VOZ_EST === '' && S.chat.some((m) => m.q === 'lumi pensando')) muletilla(); }, 900);
   call('lumi', { texto: t, sesion: S.lumiSesion, magia: mg, rapido: true }, (r) => {
+    if (turno !== S.turnoL) { if (!r.rapido) { delete r.lumi; S.d = r; } return; }
     clearTimeout(S.muleT);
     ponPose('hola');
     S.chat = S.chat.filter((m) => m.q !== 'lumi pensando');
@@ -2408,7 +2422,7 @@ function enviarLumi() {
     if (!r.rapido) { delete r.lumi; S.d = r; } /* con el servidor nuevo, lo demás se pone al día al salir de la charla */
   }, true);
 }
-function cerrarLumi() { S.charla = false; callarOido(); pararVoz(); clearTimeout(S.muleT); const p = document.querySelector('.lumichat'); if (p) p.remove(); render(); if (S.chat && S.chat.length > 1) setTimeout(() => refrescar(true), 300); }
+function cerrarLumi() { S.charla = false; nuevoTurno(); callarOido(); pararVoz(); clearTimeout(S.muleT); const p = document.querySelector('.lumichat'); if (p) p.remove(); render(); if (S.chat && S.chat.length > 1) setTimeout(() => refrescar(true), 300); }
 const PIENSA = ['Dame un segundo, que estoy pensando…', 'Estoy buscando en mi baúl… 🧰', 'Uy, ¿dónde lo guardé? 🤔', 'Mirando en mi galería mágica… ✨', '¡Ya casi lo tengo!'];
 /* 3.40 · Lumi te lo prepara: enseña que está buscando y abre la pantalla que toca, sin salir de la app */
 function lumiPrepara(a) {
@@ -4069,8 +4083,12 @@ function pideMagia(t) {
   if (/\b(manda|mandale|envia|enviale|escrib|dile|dirle|decirle|cuentale)/.test(x)) return false;
   const objeto = /\bvideos?\b|(el|los|tu|su|mis?|ese|un) mensajes?\b|\bpelis?\b/.test(x);
   const repetir = /otra vez|volver a ver|vuelve a poner|volver a poner|de nuevo|repite|repetir/.test(x);
-  const verbo = repetir || /quiero ver|puedo ver|podemos ver|vamos a ver|\bver (el|los|un|unos|otro|mis|tus)\b|\bverl[oa]s?\b|ensena|ensename|\bpon(me|melo|melos|er|ernos|nos)?\b/.test(x);
-  if (!verbo || !(objeto || (p && repetir))) return false;
+  const verbo = repetir || /quiero ver|puedo ver|podemos ver|vamos a ver|\bver (el|los|un|unos|otro|mis|tus)\b|\bverl[oa]s?\b|ensena|ensename|\bpon(e|es|er|ernos|nos|me|melo|melos|le|lo|los|ga|gas|gan)?\b|\b(abre|abreme|saca|sacame)\b/.test(x);
+  /* 3.81 · A los niños les sale «pone el vídeo a Papá Noel», «ponme Papá Noel» o solo «el vídeo de Papá Noel»: si la frase es corta y nombra a uno, es que lo quiere ver */
+  const corta = x.trim().split(/\s+/).length <= 8 && !/\b(quien|cuando|como|por que|porque|cuanto|he visto|has visto|hemos visto|vi|vimos|gusto|gustado|hizo|hace|dijo|dice|no|carta|regalos?)\b/.test(x);
+  const otraCosa = /cancion|musica|villancico|dibuj|colore|pintar|cuento|juego|jugar|ficha|foto|cabalgata/.test(x);
+  const pedido = !!p && corta && !otraCosa && (objeto || (verbo && (p.k !== 'raton' || /ratoncito|perez/.test(x))));
+  if (!pedido && (!verbo || !(objeto || (p && repetir)))) return false;
   /* «un vídeo de gatitos» no es un mensaje mágico: eso lo lleva Lumi */
   if (!p && !/magic|mensaje|otra vez|de nuevo|volver/.test(x)) { const de = /\b(?:videos?|pelis?) (?:de|del|sobre|con) ([a-z]+)/.exec(x); if (de && !['lumi', 'antes', 'ayer', 'hoy', 'esta', 'este', 'los', 'la', 'el'].includes(de[1])) return false; }
   const seguir = () => {

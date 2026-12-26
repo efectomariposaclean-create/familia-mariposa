@@ -113,14 +113,14 @@ const FRANJAS = [['09:00', '09:45'], ['09:45', '10:30'], ['10:30', '11:15'], ['1
 const COLORES = ['#2E6F95', '#3F7D4E', '#8E44AD', '#C0392B', '#D35400', '#16808A', '#34495E', '#B83B7A'];
 const ESCALAS = { 'in-sb': [['', '—'], ['IN', 'Insuficiente'], ['SU', 'Suficiente'], ['BI', 'Bien'], ['NT', 'Notable'], ['SB', 'Sobresaliente']], logro: [['', '—'], ['NC', 'No conseguido'], ['EP', 'En proceso'], ['CO', 'Conseguido'], ['DE', 'Destacado']], num: [['', '—']].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => [String(n), String(n)])) };
 const NIVELES_EV_OLD = [['', '—'], ['IN', 'Insuficiente'], ['SU', 'Suficiente'], ['BI', 'Bien'], ['NT', 'Notable'], ['SB', 'Sobresaliente']];
-/* Datos de partida del piloto: 1º A, curso 2026-2027 */
+/* Datos de partida: un ejemplo, sin nombres de verdad */
 function inicial() {
   return {
-    perfil: { nombre: 'Covadonga', email: '', color: COLORES[0], tema: 'claro', curso: '2026-2027', asignaturas: ['Lengua', 'Matemáticas', 'Ciencias', 'Artística', 'Tutoría'], hash: '' },
-    clases: [{ id: 'c1a', nombre: '1º A', tutora: true,
+    perfil: { nombre: 'Profe', email: '', color: COLORES[0], tema: 'claro', curso: '2026-2027', asignaturas: ['Lengua', 'Matemáticas', 'Ciencias', 'Artística', 'Tutoría'], hash: '' },
+    clases: [{ id: 'c1a', nombre: 'Mi clase', tutora: true,
       horario: { L: ['Lengua', 'Matemáticas', 'Ciencias', 'Educación Física', 'Recreo', 'Inglés', 'MAE / Religión'], M: ['Matemáticas', 'Lengua', 'Ciencias', 'Inglés', 'Recreo', 'Inglés', 'Artística'], X: ['Lengua', 'Inglés', 'Matemáticas', 'MAE / Religión', 'Recreo', 'Tecnología', 'Lengua'], J: ['Lengua', 'Matemáticas', 'Música', 'Ciencias', 'Recreo', 'Matemáticas', 'Educación Física'], V: ['Lengua', 'Educación Física', 'Música', 'Matemáticas', 'Recreo', 'Ciencias', 'Lengua'] },
-      profes: { 'Inglés': 'Nadia', 'Música': 'Pablo', 'Educación Física': 'Mariola', 'Tecnología': 'Sagrario', 'MAE / Religión': 'Raquel' }, misAsig: ['Lengua', 'Matemáticas', 'Ciencias', 'Artística', 'Tutoría'] }],
-    alumnos: [{ id: 'ava', claseId: 'c1a', nombre: 'Ava', apodo: '', conexion: null }],
+      profes: { 'Inglés': 'Otro profe', 'Música': 'Otro profe', 'Educación Física': 'Otro profe', 'Tecnología': 'Otro profe', 'MAE / Religión': 'Otro profe' }, misAsig: ['Lengua', 'Matemáticas', 'Ciencias', 'Artística', 'Tutoría'] }],
+    alumnos: [{ id: 'ejemplo', claseId: 'c1a', nombre: 'Alumno de ejemplo', apodo: '', conexion: null }],
     lista: {}, notas: [], evals: {}, agenda: [], leidos: 0
   };
 }

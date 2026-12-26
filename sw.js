@@ -1,6 +1,6 @@
 // Guarda las pantallas para que la app abra al momento (aunque haya poca cobertura); los datos se piden al servidor
-var CACHE = 'fm-3.81';
-var ARCHIVOS = ['./', 'index.html', 'styles.css?v=3.81', 'app.js?v=3.81', 'config.js?v=3.81', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+var CACHE = 'fm-3.81b';
+var ARCHIVOS = ['./', 'index.html', 'styles.css?v=3.81', 'app.js?v=3.81b', 'config.js?v=3.81', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARCHIVOS.map(function (u) { return new Request(u, { cache: 'reload' }); })); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.startsWith('fm-') && k !== CACHE; }).map(function (k) { return caches.delete(k); })); }));

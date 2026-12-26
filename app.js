@@ -744,7 +744,7 @@ function formEvento(fecha, e) {
   <label class="lab">Día</label><input class="campo" id="ev-f" type="date" value="${esc(e.fecha || fecha || d.fecha)}">
   <div class="fila2"><div><label class="lab">Empieza</label><input class="campo" id="ev-i" type="time" value="${esc(e.inicio || '')}"></div><div><label class="lab">Termina</label><input class="campo" id="ev-fin" type="time" value="${esc(e.fin || '')}"></div></div>
   <p class="nota">Sin hora = todo el día. Una salida de toda la familia el día entero no penaliza las tareas de ese día.</p>
-  <label class="lab">Dirección <small class="nota">(si es fuera de casa)</small></label><input class="campo" id="ev-l" value="${esc(e.lugar || '')}" placeholder="Ej. Centro de Salud de San Martín de la Vega">
+  <label class="lab">Dirección <small class="nota">(si es fuera de casa)</small></label><input class="campo" id="ev-l" value="${esc(e.lugar || '')}" placeholder="Ej. Centro de Salud">
   <label class="lab">Nota</label><input class="campo" id="ev-n" value="${esc(e.nota || '')}" placeholder="Opcional">
   <button class="btn" onclick="guardaEvento('${esc(e.id || '')}')">Guardar</button>
   ${e.id ? `<button class="btn peligro" onclick="borraEvento('${esc(e.id)}')">Borrar</button>` : ''}
@@ -879,7 +879,7 @@ function panelMenu(x) {
   const c = x.cole; if (!c || c.menuSemana === undefined) return '';
   let h = `<details class="det"><summary>🍽️ Menú del comedor${c.menuHoy ? ' · hoy: ' + esc(c.menuHoy.slice(0, 40)) + (c.menuHoy.length > 40 ? '…' : '') : ''}</summary><div class="panel-j" style="margin-top:8px">`;
   h += `<ul class="lista menu-l">${c.menuSemana.map((m) => `<li><span><b>${esc(m.txt)}</b><br><small class="nota">${esc(m.menu || 'Sin apuntar')}</small></span><button class="mini gris" data-f="${m.fecha}" data-m="${esc(m.menu)}" onclick="formMenuDia(this.dataset.f,this.dataset.m)">✏️</button></li>`).join('')}</ul>`;
-  h += `<label class="mini">📄 Subir el menú del mes (PDF o foto)<input type="file" accept="image/*,application/pdf" style="display:none" onchange="subirMenu(this)"></label><a class="mini gris" href="https://www.educa2.madrid.org/web/centro.cp.sanmarcos.sanmartindelavega/comedor-escolar" target="_blank" rel="noopener">🔗 Web del comedor del cole</a><p class="nota" style="margin:6px 0 0">Claude lo lee y lo apunta día a día. Lo veis en Hoy, lo ve quien cuida de Ava y Lumi se lo cuenta.</p></div></details>`;
+  h += `<label class="mini">📄 Subir el menú del mes (PDF o foto)<input type="file" accept="image/*,application/pdf" style="display:none" onchange="subirMenu(this)"></label><p class="nota" style="margin:6px 0 0">Claude lo lee y lo apunta día a día. Lo veis en Hoy, lo ve quien cuida de Ava y Lumi se lo cuenta.</p></div></details>`;
   return h;
 }
 async function subirMenu(inp) {
@@ -898,7 +898,7 @@ function panelComunicados(x) {
 function panelHorarioCole(x) {
   const hc = x.cole; if (!hc || !hc.horario) return '';
   const dias = ['L', 'M', 'X', 'J', 'V'], nom = { L: 'Lun', M: 'Mar', X: 'Mié', J: 'Jue', V: 'Vie' }, hoyL = 'DLMXJVS'[new Date().getDay()], ah = claseAhora(hc);
-  let h = `<details class="det"><summary>🗓️ Horario de clase (${esc(hc.clase || '1º A')})</summary><div style="overflow:auto"><table class="hor-c"><tr><th></th>${dias.map((d) => `<th class="${d === hoyL ? 'hoy' : ''}">${nom[d]}</th>`).join('')}</tr>`;
+  let h = `<details class="det"><summary>🗓️ Horario de clase (${esc(hc.clase || 'su clase')})</summary><div style="overflow:auto"><table class="hor-c"><tr><th></th>${dias.map((d) => `<th class="${d === hoyL ? 'hoy' : ''}">${nom[d]}</th>`).join('')}</tr>`;
   FRANJAS_COLE.forEach((f, i) => { h += `<tr><th>${f[0]}</th>${dias.map((d) => { const a = (hc.horario[d] || [])[i] || ''; return `<td class="${d === hoyL ? 'hoy' : ''}${ah && d === hoyL && ah.ini === f[0] ? ' ya' : ''}${a === 'Recreo' ? ' rec' : ''}">${esc(a)}</td>`; }).join('')}</tr>`; });
   return h + '</table></div></details>';
 }

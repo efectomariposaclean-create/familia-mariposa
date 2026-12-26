@@ -35,7 +35,7 @@ function quienTxt(id) { if (!S.d || !S.d.yo) return id; if (id === S.d.yo.id) re
 
 /* ---------- sesión y servidor ---------- */
 const SERVIDOR_ESPERADO = '3.64';
-const VERSION_APP = '3.81';
+const VERSION_APP = '3.82';
 function versionMenor(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; }
 /* ---------- seguridad: sesión con llave (token) en vez de guardar el PIN ---------- */
 function nombreDispositivo() {
@@ -517,7 +517,7 @@ function valorarT(id) {
 function validarT(id, ok) {
   const t = (S.d.porValidar || []).concat(S.d.hoy).find((x) => x.id === id); if (!t) return;
   if (ok) { act('validar', { id, ok: true }, '¡Validada! Ya suma sus monedas', () => sonido('coin')); return; }
-  preguntar('¿No está hecha?', `<b>${esc(t.nombre)}</b> vuelve a pendiente y ${esc(nombreDe(t.hechoPor))} pierde 1 moneda por marcarla sin hacer.`, 'No está hecha', () => act('validar', { id, ok: false }, 'Vuelve a pendiente'));
+  preguntar('¿No está hecha?', `<b>${esc(t.nombre)}</b> vuelve a pendiente. Mientras os organizáis, no resta monedas.`, 'No está hecha', () => act('validar', { id, ok: false }, 'Vuelve a pendiente'));
 }
 function validarTodo() { const ids = (S.d.porValidar || []).map((t) => t.id); act('validarTodo', { ids }, '¡Todo validado!', () => { sonido('premio'); confeti(20); }); }
 function filaValidar(t) {
@@ -611,7 +611,7 @@ function marcar(id) {
 }
 function rescate(id) {
   const t = buscarTarea(id), x = t.dias >= 1 ? t.mult : 2;
-  preguntar('¿Rescatar esta tarea?', `Haces <b>${esc(t.nombre)}</b> por ${esc(S.d.otro.nombre)}. Cuando lo valide, tú ganas ${t.monedas * x} monedas y ${esc(S.d.otro.nombre)} pierde ${t.monedas}.`, 'Sí, la rescato', () => {
+  preguntar('¿Rescatar esta tarea?', `Haces <b>${esc(t.nombre)}</b> por ${esc(S.d.otro.nombre)}. Cuando lo valide, tú ganas ${t.monedas * x} monedas. De momento, ${esc(S.d.otro.nombre)} no pierde nada.`, 'Sí, la rescato', () => {
     act('rescatar', { id }, `¡Rescate! Suma +${t.monedas * x} cuando ${S.d.otro.nombre} lo valide`, () => { sonido('premio'); confeti(); });
   });
 }
@@ -626,13 +626,13 @@ function opciones(id) {
   if (false) h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('relevo',{id:this.dataset.id},'Petición enviada a ${esc(d.otro.nombre)}')">🙏 Pedir a ${esc(d.otro.nombre)} que la haga · si acepta, le pasas ${t.monedas}</button>`;
   if (['pendiente', 'relevo'].includes(t.estado)) {
     h += `<button class="btn sec" data-id="${id}" onclick="cerrarModal();act('cuidadora',{id:this.dataset.id},'Anotado: la hizo otra persona')">La ha hecho otra persona (abuela, cuidadora…) · ni suma ni resta</button>`;
-    h += `<button class="btn sec" data-id="${id}" onclick="noLaHice(this.dataset.id)">No la he hecho porque no he querido · −1</button>`;
+    h += `<button class="btn sec" data-id="${id}" onclick="noLaHice(this.dataset.id)">No la he hecho porque no he querido · no resta</button>`;
   }
   h += '<button class="btn sec" onclick="cerrarModal()">Cancelar</button>';
   modal(h);
 }
 function noLaHice(id) {
-  modal(`<h3>¿Por qué no se ha hecho?</h3><p class="nota">Se resta 1 moneda y queda el motivo, para que lo veáis los dos.</p><input class="campo" id="nh-m" placeholder="Me fui a pádel, no me apetecía…"><div class="chips">${['me fui a pádel', 'no me apetecía', 'se me olvidó', 'preferí descansar'].map((m) => `<button class="chip" onclick="$('nh-m').value=this.textContent">${m}</button>`).join('')}</div><button class="btn" data-id="${id}" onclick="if(!$('nh-m').value.trim()){toast('Pon el motivo');return;}cerrarModal();act('noHecha',{id:this.dataset.id,motivo:$('nh-m').value},'Anotado: −1 moneda')">Anotar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
+  modal(`<h3>¿Por qué no se ha hecho?</h3><p class="nota">De momento no resta monedas. Queda el motivo, para que lo veáis los dos.</p><input class="campo" id="nh-m" placeholder="Me fui a pádel, no me apetecía…"><div class="chips">${['me fui a pádel', 'no me apetecía', 'se me olvidó', 'preferí descansar'].map((m) => `<button class="chip" onclick="$('nh-m').value=this.textContent">${m}</button>`).join('')}</div><button class="btn" data-id="${id}" onclick="if(!$('nh-m').value.trim()){toast('Pon el motivo');return;}cerrarModal();act('noHecha',{id:this.dataset.id,motivo:$('nh-m').value},'Anotado')">Anotar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
 }
 function nuevoMenu() {
   modal(`<h3>Añadir</h3><button class="btn" onclick="formTarea()">Una tarea</button><button class="btn sec" onclick="formEvento()">Algo en el calendario</button><button class="btn sec" onclick="formNota()">Una nota</button><button class="btn sec" onclick="cerrarModal();S.tab='listas';S.lis='compra';render()">Algo que falta comprar</button><button class="btn sec" onclick="cerrarModal()">Cancelar</button>`);
@@ -1900,14 +1900,14 @@ function tabNotas() {
 /* Reglas del juego · cada vez que cambie una regla, se actualiza aquí en la misma versión */
 const REGLAS = [
   ['🏠', 'Tareas', 'La app reparte sola las tareas según el horario de cada uno. De lunes a viernes, de 9:00 a 16:00, y durante reuniones o servicios, Enrique no tiene tareas de casa. Si un plan es de los dos («con María», «con Enrique», «[Los dos]», «[Familia]»), ninguno de los dos tiene tareas en ese rato. «Oficina en casa» se recorta sola alrededor de cualquier otro plan (reuniones, servicios, compras, citas, idas y vueltas); si el hueco que queda es de menos de 15 minutos, no sale. Cuando cambia algo del horario de Enrique o de María (desde la app, por voz o porque llega del calendario), la app enseña «Tenías esto / Ahora» y pregunta «¿Lo cambio?»: con «Sí» recoloca el día y reparte las tareas que choquen; con «No» lo deja como estaba. Las tareas de mañana (hacer la cama, ventilar…) van antes de las 9:00 o el fin de semana por la mañana. Si Ava tiene otra actividad con ida y vuelta, ese día no hay que recogerla del cole. Marcar una tarea hecha da sus monedas.'],
-  ['✅', 'Validar', 'Lo que marca uno lo valida el otro antes de dormir. Si nadie la valida, cuenta sola. Marcar algo sin hacerlo resta 1 moneda.'],
+  ['✅', 'Validar', 'Lo que marca uno lo valida el otro antes de dormir. Si nadie la valida, cuenta sola. Si marcas algo sin hacerlo, vuelve a pendiente; de momento no resta monedas.'],
   ['⏩', 'Adelantar', 'Si dejas algo hecho antes de su hora (o de otro día), lo marcas y suma sus monedas. Ese día ya no vuelve a salir.'],
   ['🔄', 'Recalcular', 'Si algo cambia en el día, pulsa «Recalcular». La app pregunta, tarea por tarea, quién la hace: Yo, el otro, Cuidadora o Aplazar. Cada tarea se puede aplazar como máximo 2 veces; después hay que hacerla. Las tareas nunca desaparecen.'],
   ['🤝', 'Pasar una tarea al otro', ['«No puedo» (trabajo, cita, imprevisto): el otro tiene que aceptar. Si acepta, no pierdes nada y él cobra el doble. Si no acepta, vuelve a ti.', '«No quiero»: pagas 8 monedas (carta «Cambiar una tarea hoy»). Sin monedas, no se puede.']],
-  ['🦸', 'Rescatar', 'Si el otro no hace una tarea a su hora y la haces tú, cobras el doble y él pierde lo que valía. Si llevaba 3 días o más atrasada, cobras el triple.'],
+  ['🦸', 'Rescatar', 'Si el otro no hace una tarea a su hora y la haces tú, cobras el doble. De momento, el otro no pierde nada. Si llevaba 3 días o más atrasada, cobras el triple.'],
   ['👫', 'Juntos', 'Si la hacéis entre los dos, cada uno cobra lo normal (llevar o recoger a Ava juntos: 2 para cada uno). «Ava a dormir: cuento y rutina» es de los dos por defecto.'],
   ['👵', 'Cuidadora o abuelos', 'Si la hace otra persona, nadie gana ni pierde.'],
-  ['⏰', 'Sin hacer', 'Lo diario que se queda sin hacer resta sus monedas por la noche. La ropa y las limpiezas pasan al día siguiente como atrasadas.'],
+  ['⏰', 'Sin hacer', 'Mientras os organizáis, lo que se queda sin hacer no resta monedas. La ropa y las limpiezas pasan al día siguiente como atrasadas.'],
   ['🔥', 'Racha semanal', 'Si terminas la semana (lunes a domingo) sin ninguna tarea tuya atrasada, ganas +5 monedas el domingo por la noche. Cada semana seguida suma 1 más (+6, +7…), hasta +10. Cada uno tiene su racha.'],
   ['🎾', 'Pádel', 'Cada partido de pádel de Enrique en el calendario cuesta 20 monedas y se descuenta solo al apuntarlo. Si lo borras antes, te las devuelve. María no juega al pádel: a ella no se le cobra.'],
   ['🔒', 'Bloqueo', 'Quien está en negativo o tiene tareas atrasadas (pasadas de su plazo, la ropa 2 días) no puede canjear cartas hasta ponerse al día. El bloqueo es solo para esa persona: el otro juega con normalidad.'],
